@@ -1,6 +1,5 @@
 // lib/src/core/services/localization_service.dart
 import 'package:flutter/foundation.dart';
-import 'dart:js_interop';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
@@ -47,28 +46,17 @@ class GreetingData {
 class LocalizationService {
   static GreetingData? _cached;
 
-  /// Detect country from browser locale (e.g., 'en-KE' → 'KE').
+  /// Detect country code from the platform locale (e.g. 'en_KE' → 'KE').
   static String _detectCountryCode() {
-    if (!kIsWeb) return 'ZA';
     try {
-      // Use JS Intl to get locale
-      final locale = _getBrowserLocale();
-      if (locale.contains('-') && locale.split('-').last.length == 2) {
-        return locale.split('-').last.toUpperCase();
+      // PlatformDispatcher.instance.locale is available on all platforms
+      final locale = PlatformDispatcher.instance.locale;
+      final country = locale.countryCode;
+      if (country != null && country.length == 2) {
+        return country.toUpperCase();
       }
     } catch (_) {}
     return 'ZA';
-  }
-
-  @JS('navigator.language')
-  external static String get _jsLanguage;
-
-  static String _getBrowserLocale() {
-    try {
-      return _jsLanguage;
-    } catch (_) {
-      return 'en-ZA';
-    }
   }
 
   static Future<GreetingData> fetchGreeting() async {
