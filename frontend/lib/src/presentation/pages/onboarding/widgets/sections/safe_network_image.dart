@@ -136,49 +136,22 @@ class _AuthenticatedSvgImageState extends State<AuthenticatedSvgImage> {
     }
 
     try {
-      // Check if URL is already a proxied URL - fetch directly instead of re-proxying
-      String urlToFetch = widget.originalUrl;
-      if (widget.originalUrl.contains('hosiacademy.africa') &&
-          widget.originalUrl.contains('proxy/image')) {
-        // Already a proxy URL - fetch directly with Dio to avoid double-proxying
-        final dio = Dio();
-        final response = await dio.get(
-          widget.originalUrl,
-          options: Options(responseType: ResponseType.bytes),
-        );
-        if (response.data != null) {
-          Uint8List bytes;
-          final data = response.data;
-          if (data is Uint8List) {
-            bytes = data;
-          } else if (data is List) {
-            bytes = Uint8List.fromList(List<int>.from(data));
-          } else if (data is String) {
-            bytes = Uint8List.fromList(utf8.encode(data));
-          } else {
-            throw Exception('Unexpected response type: ${data.runtimeType}');
-          }
-          _svgBytesCache[widget.originalUrl] = bytes;
-          if (mounted)
-            setState(() {
-              _bytes = bytes;
-              _loading = false;
-            });
-        } else {
-          if (mounted)
-            setState(() {
-              _failed = true;
-              _loading = false;
-            });
-        }
-        return;
-      }
+      // If the URL already points to our proxy endpoint, fetch it directly.
+      // This handles both same-origin and cross-origin proxy URLs.
+      final urlToFetch = widget.originalUrl;
+      final isAlreadyProxied = urlToFetch.contains('/proxy/image');
 
-      final response = await ApiClient.get(
-        '/api/v1/courses/masterclasses/proxy/image/',
-        queryParameters: {'url': widget.originalUrl},
-        options: Options(responseType: ResponseType.bytes),
-      );
+      final dio = Dio();
+      final response = isAlreadyProxied
+          ? await dio.get(
+              urlToFetch,
+              options: Options(responseType: ResponseType.bytes),
+            )
+          : await ApiClient.get(
+              '/api/v1/courses/masterclasses/proxy/image/',
+              queryParameters: {'url': urlToFetch},
+              options: Options(responseType: ResponseType.bytes),
+            );
       if (response.data != null) {
         Uint8List bytes;
         final data = response.data;

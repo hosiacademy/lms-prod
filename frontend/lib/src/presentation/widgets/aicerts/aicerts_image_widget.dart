@@ -1,8 +1,8 @@
 // lib/src/presentation/widgets/aicerts/aicerts_image_widget.dart
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/services/aicerts_image_service.dart';
+import '../../pages/onboarding/widgets/sections/safe_network_image.dart';
 
 /// AICERTS Image Widget
 ///
@@ -118,10 +118,14 @@ class AICERTSImageWidget extends StatelessWidget {
     }
 
     if (isSvg || forceSvg) {
-      return SvgPicture.network(
-        url,
+      // Use AuthenticatedSvgImage to fetch SVG bytes via Dio then render with
+      // SvgPicture.memory — more reliable than SvgPicture.network for SVGs that
+      // use CSS class selectors in <style> blocks (as AICerts SVGs do).
+      return AuthenticatedSvgImage(
+        originalUrl: url,
         fit: fit,
-        placeholderBuilder: (context) => placeholder ?? _buildPlaceholder(context),
+        width: width,
+        height: height,
       );
     }
 

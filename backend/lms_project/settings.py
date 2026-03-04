@@ -7,9 +7,13 @@ Facilitators & Trainers Analytics and Assignment System.
 """
 import os
 import logging
+import mimetypes
 from datetime import timedelta
 from pathlib import Path
 from decouple import config, Csv
+
+# Ensure SVG files are served with the correct MIME type (critical for Flutter Web)
+mimetypes.add_type("image/svg+xml", ".svg", True)
 
 logger = logging.getLogger(__name__)
 
