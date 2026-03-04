@@ -36,7 +36,8 @@ import '../splash/splash_modal.dart';
 import '../splash/signin_prompt_modal.dart';
 
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key});
+  final VoidCallback? onHeroReady;
+  const OnboardingPage({super.key, this.onHeroReady});
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -90,6 +91,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
           _featuredCourses = courses;
           _isLoadingFeatured = false;
         });
+        widget.onHeroReady?.call();
       }
     } catch (e) {
       if (!_isDisposed && mounted) {
@@ -97,6 +99,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
           _featuredError = 'Failed to load featured courses.';
           _isLoadingFeatured = false;
         });
+        widget.onHeroReady?.call(); // dismiss splash even on error
       }
     }
   }
@@ -727,6 +730,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     _toggleLoginSheet();
                   }
                 },
+                onExplore: _onSignInPromptClose,
                 onClose: _onSignInPromptClose,
               ),
             ),

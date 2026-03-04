@@ -3,155 +3,295 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/services/localization_service.dart';
 
-/// Modal prompt encouraging users to sign in or sign up
-class SignInPromptModal extends StatelessWidget {
+/// Second splash modal: Asks if user is a Hosi Academy member.
+/// Members can skip onboarding and go straight to Sign In.
+/// New users can explore the onboarding page.
+/// Shows a localised greeting in the user's country language.
+class SignInPromptModal extends StatefulWidget {
   final VoidCallback onSignIn;
+  final VoidCallback onExplore; // "I'm new" → close modal, stay on onboarding
   final VoidCallback onClose;
 
   const SignInPromptModal({
     super.key,
     required this.onSignIn,
+    required this.onExplore,
     required this.onClose,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+  State<SignInPromptModal> createState() => _SignInPromptModalState();
+}
 
+class _SignInPromptModalState extends State<SignInPromptModal> {
+  GreetingData? _greeting;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGreeting();
+  }
+
+  Future<void> _loadGreeting() async {
+    final g = await LocalizationService.fetchGreeting();
+    if (mounted) setState(() { _greeting = g; _loading = false; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
+    final isSmall = screenWidth < 600;
+    final modalWidth = isSmall ? screenWidth * 0.92 : 420.0;
+
+    final g = _greeting ?? GreetingData.fallback();
 
     return Material(
       color: Colors.transparent,
       child: Stack(
         children: [
-          // Overlay
+          // Tap outside to close
           Positioned.fill(
             child: GestureDetector(
-              onTap: onClose,
+              onTap: widget.onClose,
               child: Container(
-                color: Colors.black.withValues(alpha: isDark ? 0.7 : 0.4),
+                color: const Color(0xFF050C14).withValues(alpha: 0.75),
               ).animate().fadeIn(duration: 300.ms),
             ),
           ),
 
-          // Dialog
+          // Modal card
           Center(
             child: Container(
-              width: isSmallScreen ? screenWidth * 0.9 : 400,
-              padding: const EdgeInsets.all(32),
+              width: modalWidth,
               decoration: BoxDecoration(
-                color: colorScheme.surface,
-                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF132030), AppTheme.hosiMidnight],
+                ),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: AppTheme.hosiPeach.withValues(alpha: 0.2),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
+                    color: Colors.black.withValues(alpha: 0.5),
+                    blurRadius: 60,
                   ),
                 ],
-                border: Border.all(
-                  color: colorScheme.outline.withValues(alpha: 0.1),
-                ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Icon
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.lock_open_rounded,
-                      size: 32,
-                      color: colorScheme.primary,
-                    ),
-                  )
-                      .animate()
-                      .scale(duration: 400.ms, curve: Curves.easeOutBack),
-
-                  const SizedBox(height: 24),
-
-                  // Title
-                  Text(
-                    'Unlock Full Access',
-                    style: GoogleFonts.poppins(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                    textAlign: TextAlign.center,
-                  ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.2, end: 0),
-
-                  const SizedBox(height: 12),
-
-                  // Description
-                  Text(
-                    'Sign in or create an account to access premium masterclasses, track your progress, and join the community.',
-                    style: GoogleFonts.openSans(
-                      fontSize: 14,
-                      color: colorScheme.onSurface.withValues(alpha: 0.7),
-                      height: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ).animate().fadeIn(delay: 300.ms),
-
-                  const SizedBox(height: 32),
-
-                  // Sign In Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: onSignIn,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primary,
-                        foregroundColor: colorScheme.onPrimary,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: Stack(
+                  children: [
+                    // Subtle Kente corner accents
+                    Positioned(
+                      top: 0, left: 0, right: 0,
+                      child: Container(
+                        height: 4,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [AppTheme.hosiBrown, AppTheme.hosiPeach, AppTheme.hosiBrown],
+                          ),
                         ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'Sign In / Register',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward_rounded, size: 18),
-                        ],
+                    ),
+
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        isSmall ? 28 : 36,
+                        32,
+                        isSmall ? 28 : 36,
+                        32,
                       ),
-                    ),
-                  ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.2, end: 0),
+                      child: _loading
+                          ? const SizedBox(
+                              height: 200,
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: AppTheme.hosiPeach,
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Flag + country greeting
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      g.flag,
+                                      style: const TextStyle(fontSize: 28),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          g.localGreeting,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppTheme.hosiPeach,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${g.officialGreeting}  ·  ${g.localLanguage}',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            color: Colors.white.withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ).animate().fadeIn(delay: 100.ms).slideY(begin: -0.1, end: 0),
 
-                  const SizedBox(height: 16),
+                                const SizedBox(height: 20),
 
-                  // Close Button
-                  TextButton(
-                    onPressed: onClose,
-                    style: TextButton.styleFrom(
-                      foregroundColor:
-                          colorScheme.onSurface.withValues(alpha: 0.6),
+                                // Kente divider
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    _kenteBlock(AppTheme.hosiPeach, 24),
+                                    _kenteBlock(AppTheme.hosiBrown, 16),
+                                    _kenteBlock(AppTheme.hosiPeach.withValues(alpha: 0.3), 8),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '✦',
+                                      style: TextStyle(
+                                        color: AppTheme.hosiPeach.withValues(alpha: 0.5),
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _kenteBlock(AppTheme.hosiPeach.withValues(alpha: 0.3), 8),
+                                    _kenteBlock(AppTheme.hosiBrown, 16),
+                                    _kenteBlock(AppTheme.hosiPeach, 24),
+                                  ],
+                                ).animate().fadeIn(delay: 200.ms),
+
+                                const SizedBox(height: 20),
+
+                                Text(
+                                  'Are you a Hosi Academy member?',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: isSmall ? 17 : 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ).animate().fadeIn(delay: 250.ms),
+
+                                const SizedBox(height: 8),
+
+                                Text(
+                                  'Members go straight to their portal.\nNew here? Explore our programmes first.',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                    height: 1.5,
+                                  ),
+                                ).animate().fadeIn(delay: 300.ms),
+
+                                const SizedBox(height: 28),
+
+                                // Yes → Sign In
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 50,
+                                  child: ElevatedButton.icon(
+                                    onPressed: widget.onSignIn,
+                                    icon: const Icon(Icons.login_rounded, size: 18),
+                                    label: const Text(
+                                      'Yes, sign me in',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppTheme.hosiPeach,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                  ),
+                                ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.15, end: 0),
+
+                                const SizedBox(height: 12),
+
+                                // No → Explore
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 50,
+                                  child: OutlinedButton.icon(
+                                    onPressed: widget.onExplore,
+                                    icon: Icon(
+                                      Icons.explore_rounded,
+                                      size: 18,
+                                      color: AppTheme.hosiPeach.withValues(alpha: 0.8),
+                                    ),
+                                    label: Text(
+                                      "No, I'm new — let me explore",
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.hosiPeach.withValues(alpha: 0.8),
+                                      ),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      side: BorderSide(
+                                        color: AppTheme.hosiPeach.withValues(alpha: 0.3),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                  ),
+                                ).animate().fadeIn(delay: 500.ms).slideY(begin: 0.15, end: 0),
+
+                                const SizedBox(height: 16),
+
+                                TextButton(
+                                  onPressed: widget.onClose,
+                                  child: Text(
+                                    'Maybe later',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.white.withValues(alpha: 0.3),
+                                    ),
+                                  ),
+                                ).animate().fadeIn(delay: 600.ms),
+                              ],
+                            ),
                     ),
-                    child: const Text('Maybe Later'),
-                  ).animate().fadeIn(delay: 500.ms),
-                ],
+                  ],
+                ),
               ),
             ),
-          ).animate().scale(duration: 300.ms, curve: Curves.easeOutBack),
+          ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack),
         ],
       ),
     );
   }
+
+  Widget _kenteBlock(Color color, double width) => Container(
+        width: width,
+        height: 3,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(2),
+        ),
+        margin: const EdgeInsets.symmetric(horizontal: 1),
+      );
 }

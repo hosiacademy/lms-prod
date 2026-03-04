@@ -9,12 +9,12 @@ from .views import (
     CityViewSet,
     CountryOverrideViewSet,
     LocalizationConfigAPIView,
-    LanguageSyncView
+    LanguageSyncView,
+    GreetingAPIView,
 )
 
 app_name = 'localization'
 
-# Create router for resource-based endpoints
 router = DefaultRouter()
 router.register(r'languages', LanguageViewSet, basename='language')
 router.register(r'countries', CountryViewSet, basename='country')
@@ -23,13 +23,8 @@ router.register(r'cities', CityViewSet, basename='city')
 router.register(r'overrides', CountryOverrideViewSet, basename='override')
 
 urlpatterns = [
-    # Include all router-generated URLs (e.g., /languages/, /countries/, /overrides/)
     path('', include(router.urls)),
-
-    # Master config endpoint (recommended for Flutter initial load)
-    # Supports ?country=ZA&lang=zu
     path('config/', LocalizationConfigAPIView.as_view(), name='localization-config'),
-
-    # Admin-only sync endpoint (future language pack sync)
-    path('sync/', LanguageSyncView.as_view(), name='language-sync'),  # POST
+    path('sync/', LanguageSyncView.as_view(), name='language-sync'),
+    path('greeting/', GreetingAPIView.as_view(), name='greeting'),
 ]
