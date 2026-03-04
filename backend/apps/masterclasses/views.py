@@ -1,8 +1,41 @@
 from django.shortcuts import render, get_object_or_404
 from django.http import JsonResponse, HttpResponse
+import re
 import requests
 from django.db.models import Q
 from .models import Masterclass
+
+
+def _inline_svg_css(svg_bytes):
+    """
+    Convert CSS class selectors in SVG <style> blocks to inline style attributes.
+    flutter_svg does not support CSS class-based styling, so we must inline them
+    before serving. Example: <rect class="cls-1"> with .cls-1{fill:#fff} becomes
+    <rect style="fill:#fff">.
+    """
+    try:
+        svg_text = svg_bytes.decode('utf-8', errors='replace')
+
+        # Extract all class→style mappings from <style> blocks
+        class_styles = {}
+        for style_block in re.findall(r'<style[^>]*>(.*?)</style>', svg_text, re.DOTALL | re.IGNORECASE):
+            for cls, props in re.findall(r'\.([\w-]+)\s*\{([^}]+)\}', style_block):
+                class_styles[cls.strip()] = props.strip()
+
+        if not class_styles:
+            return svg_bytes
+
+        def replace_class_attr(m):
+            classes = m.group(1).split()
+            styles = [class_styles[c] for c in classes if c in class_styles]
+            if not styles:
+                return m.group(0)
+            return f'style="{"; ".join(styles)}"'
+
+        result = re.sub(r'class="([^"]+)"', replace_class_attr, svg_text)
+        return result.encode('utf-8')
+    except Exception:
+        return svg_bytes
 
 def masterclass_list(request):
     """List all masterclasses with filtering - return JSON for API"""
@@ -146,15 +179,20 @@ def proxy_aicerts_image(request):
         if url.lower().endswith('.svg') or request.GET.get('format') == 'svg':
             content_type = 'image/svg+xml'
             
-        response = HttpResponse(resp.content, content_type=content_type)
-        
+        content = resp.content
+        # Inline CSS class styles so flutter_svg can render them
+        if content_type == 'image/svg+xml':
+            content = _inline_svg_css(content)
+
+        response = HttpResponse(content, content_type=content_type)
+
         # Essential for Flutter Web
         response['Access-Control-Allow-Origin'] = '*'
         response['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
-        
+
         # Cache for performance
         response['Cache-Control'] = 'public, max-age=86400'
-        
+
         return response
     except Exception as e:
         return HttpResponse(f"Error fetching image: {str(e)}", status=500)
