@@ -1,0 +1,98 @@
+# apps/users/serializers.py
+
+from rest_framework import serializers
+from .models import User  # ← Only import the existing User model
+
+
+class UserSerializer(serializers.ModelSerializer):
+    """
+    Serializer for reading/displaying existing User instances from the Infix LMS database.
+    Uses the real fields from the 'users' table.
+    """
+    full_name = serializers.CharField(source='name', read_only=True)
+    profile_picture = serializers.CharField(source='image', read_only=True)  # most commonly used in frontend
+
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email', 'full_name', 'name', 'role_id',
+            'photo', 'image', 'avatar', 'profile_picture',
+            'headline', 'phone', 'address', 'city', 'country', 'zip', 'dob',
+            'about', 'short_details',
+            'facebook', 'twitter', 'linkedin', 'instagram', 'youtube',
+            'balance', 'currency_id', 'special_commission',
+            'payout', 'payout_icon', 'payout_email',
+            'bank_name', 'branch_name', 'bank_account_number', 'account_holder_name', 'bank_type',
+            'zoom_api_key_of_user', 'zoom_api_serect_of_user',
+            'is_active', 'is_staff', 'is_superuser',
+            'date_joined', 'last_login'
+        ]
+        read_only_fields = [
+            'id', 'balance', 'date_joined', 'last_login',
+            'is_staff', 'is_superuser'
+        ]
+
+    def to_representation(self, instance):
+        """
+        Add human-readable role name.
+        Common mapping: 1=Admin, 2=Instructor, 3=Student
+        """
+        ret = super().to_representation(instance)
+        role_map = {1: 'Admin', 2: 'Instructor', 3: 'Student'}
+        ret['role_name'] = role_map.get(instance.role_id, 'Unknown')
+        return ret
+
+
+class UserCreateSerializer(serializers.ModelSerializer):
+    """
+    Serializer for creating new users (local registration or future sync).
+    Handles password securely.
+    """
+    password = serializers.CharField(
+        write_only=True,
+        required=True,
+        style={'input_type': 'password'},
+        help_text="Leave empty if syncing from external source"
+    )
+
+    class Meta:
+        model = User
+        fields = [
+            'username', 'email', 'password', 'name', 'phone',
+            'role_id', 'headline', 'about', 'payout_email'
+        ]
+        extra_kwargs = {
+            'password': {'write_only': True},
+            'email': {'required': True},
+            'name': {'required': True}
+        }
+
+    def create(self, validated_data):
+        password = validated_data.pop('password')
+        user = User(**validated_data)
+        user.set_password(password)
+        user.save()
+        return user
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop('password', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        if password:
+            instance.set_password(password)
+        instance.save()
+        return instance
+
+
+class UserUpdateSerializer(serializers.ModelSerializer):
+    """
+    For partial updates (profile editing by user or admin)
+    """
+    class Meta:
+        model = User
+        fields = [
+            'name', 'headline', 'phone', 'address', 'city', 'country', 'zip',
+            'about', 'short_details', 'facebook', 'twitter', 'linkedin',
+            'instagram', 'youtube', 'payout_email', 'bank_name',
+            'branch_name', 'bank_account_number', 'account_holder_name'
+        ]

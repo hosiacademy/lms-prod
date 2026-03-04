@@ -1,0 +1,108 @@
+--- User Setup & Enrollment Fix for Richard ---
+Step 1: Get or Create User...
+User not found. Creating via create_user...
+User Creation Error: null value in column "hourly_rate" of relation "users" violates not-null constraint
+DETAIL:  Failing row contains (130, pbkdf2_sha256$600000$Whk06CbRwoEoYC7ZSzgHZZ$wOlbrr0JPwHDvFP5MaWj..., null, f, richardm, , , richard.masukume@gmail.com, f, t, 2026-02-19 04:26:14.462784+00, 3, null, null, null, null, null, null, mail, 0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null, 19, en, English, 0, 112, 1, PayPal, public/uploads/payout/pay_1.png, demo@paypal.com, null, null, null, null, null, null, null, null, 2026-02-19 04:26:14.752765+00, 2026-02-19 04:26:14.752773+00, null, null, null, null, null, null, null, null, null, manual, f, t, en, null, UTC, 1, null, 1, null, null, null, null, null, null, null, null, f, null, null, null).
+
+Traceback (most recent call last):
+  File "C:\Users\HosiTech\lms-monorepo\backend\fix_enrollment.py", line 37, in fix_enrollment
+    user = User.objects.get(email=email)
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\query.py", line 637, in get
+    raise self.model.DoesNotExist(
+        "%s matching query does not exist." % self.model._meta.object_name
+    )
+apps.users.models.User.DoesNotExist: User matching query does not exist.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\backends\utils.py", line 89, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+psycopg2.errors.NotNullViolation: null value in column "hourly_rate" of relation "users" violates not-null constraint
+DETAIL:  Failing row contains (130, pbkdf2_sha256$600000$Whk06CbRwoEoYC7ZSzgHZZ$wOlbrr0JPwHDvFP5MaWj..., null, f, richardm, , , richard.masukume@gmail.com, f, t, 2026-02-19 04:26:14.462784+00, 3, null, null, null, null, null, null, mail, 0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null, 19, en, English, 0, 112, 1, PayPal, public/uploads/payout/pay_1.png, demo@paypal.com, null, null, null, null, null, null, null, null, 2026-02-19 04:26:14.752765+00, 2026-02-19 04:26:14.752773+00, null, null, null, null, null, null, null, null, null, manual, f, t, en, null, UTC, 1, null, 1, null, null, null, null, null, null, null, null, f, null, null, null).
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\HosiTech\lms-monorepo\backend\fix_enrollment.py", line 42, in fix_enrollment
+    user = User.objects.create_user(
+        username=username,
+    ...<7 lines>...
+        # email_verified_at=timezone.now()
+    )
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\contrib\auth\models.py", line 161, in create_user
+    return self._create_user(username, email, password, **extra_fields)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\contrib\auth\models.py", line 155, in _create_user
+    user.save(using=self._db)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\contrib\auth\base_user.py", line 76, in save
+    super().save(*args, **kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\base.py", line 814, in save
+    self.save_base(
+    ~~~~~~~~~~~~~~^
+        using=using,
+        ^^^^^^^^^^^^
+    ...<2 lines>...
+        update_fields=update_fields,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\base.py", line 877, in save_base
+    updated = self._save_table(
+        raw,
+    ...<4 lines>...
+        update_fields,
+    )
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\base.py", line 1020, in _save_table
+    results = self._do_insert(
+        cls._base_manager, using, fields, returning_fields, raw
+    )
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\base.py", line 1061, in _do_insert
+    return manager._insert(
+           ~~~~~~~~~~~~~~~^
+        [self],
+        ^^^^^^^
+    ...<3 lines>...
+        raw=raw,
+        ^^^^^^^^
+    )
+    ^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\query.py", line 1805, in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\models\sql\compiler.py", line 1822, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\backends\utils.py", line 102, in execute
+    return super().execute(sql, params)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\backends\utils.py", line 67, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\backends\utils.py", line 80, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\backends\utils.py", line 84, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\utils.py", line 91, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "C:\Users\HosiTech\lms-monorepo\backend\venv\Lib\site-packages\django\db\backends\utils.py", line 89, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+django.db.utils.IntegrityError: null value in column "hourly_rate" of relation "users" violates not-null constraint
+DETAIL:  Failing row contains (130, pbkdf2_sha256$600000$Whk06CbRwoEoYC7ZSzgHZZ$wOlbrr0JPwHDvFP5MaWj..., null, f, richardm, , , richard.masukume@gmail.com, f, t, 2026-02-19 04:26:14.462784+00, 3, null, null, null, null, null, null, mail, 0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0, null, null, 19, en, English, 0, 112, 1, PayPal, public/uploads/payout/pay_1.png, demo@paypal.com, null, null, null, null, null, null, null, null, 2026-02-19 04:26:14.752765+00, 2026-02-19 04:26:14.752773+00, null, null, null, null, null, null, null, null, null, manual, f, t, en, null, UTC, 1, null, 1, null, null, null, null, null, null, null, null, f, null, null, null).
+

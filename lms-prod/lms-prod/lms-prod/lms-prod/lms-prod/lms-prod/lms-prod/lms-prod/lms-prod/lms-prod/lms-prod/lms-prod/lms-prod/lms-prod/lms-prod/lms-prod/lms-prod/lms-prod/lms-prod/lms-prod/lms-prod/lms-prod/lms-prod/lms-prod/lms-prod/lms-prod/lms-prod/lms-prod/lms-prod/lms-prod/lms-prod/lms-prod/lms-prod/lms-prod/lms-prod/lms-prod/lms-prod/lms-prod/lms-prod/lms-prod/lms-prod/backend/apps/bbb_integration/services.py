@@ -1,0 +1,537 @@
+"""
+BigBlueButton API Service
+Handles all BBB API interactions for creating, managing, and monitoring live sessions
+"""
+
+import hashlib
+import urllib.parse
+from datetime import datetime
+from typing import Dict, Optional, List
+import requests
+from django.conf import settings
+from django.utils import timezone
+from .models import BBBServer, LiveSession, SessionRecording, SessionAttendance
+
+
+class BBBService:
+    """Service class for interacting with BigBlueButton API"""
+
+    def __init__(self, bbb_server: BBBServer = None):
+        """
+        Initialize BBB service with a specific server or auto-select one
+
+        Args:
+            bbb_server: Specific BBB server to use, or None to auto-select
+        """
+        if bbb_server:
+            self.server = bbb_server
+        else:
+            # Auto-select server with lowest load
+            self.server = self._select_server()
+
+        if not self.server:
+            raise ValueError("No active BBB server available")
+
+        self.api_url = self.server.api_url.rstrip('/')
+        self.secret = self.server.secret
+
+    def _select_server(self) -> Optional[BBBServer]:
+        """Select BBB server with lowest current load"""
+        return BBBServer.objects.filter(
+            is_active=True
+        ).order_by('current_load').first()
+
+    def _generate_checksum(self, call: str, params: str) -> str:
+        """
+        Generate BBB API checksum
+
+        Args:
+            call: API method name
+            params: Query string parameters
+
+        Returns:
+            SHA256 checksum
+        """
+        query_string = call + params + self.secret
+        return hashlib.sha256(query_string.encode()).hexdigest()
+
+    def _build_url(self, call: str, params: Dict) -> str:
+        """
+        Build complete BBB API URL with checksum
+
+        Args:
+            call: API method name
+            params: Dictionary of parameters
+
+        Returns:
+            Complete API URL with checksum
+        """
+        # Build query string
+        query_string = urllib.parse.urlencode(params)
+
+        # Generate checksum
+        checksum = self._generate_checksum(call, query_string)
+
+        # Build final URL
+        return f"{self.api_url}/{call}?{query_string}&checksum={checksum}"
+
+    def create_meeting(self, session: LiveSession) -> Dict:
+        """
+        Create a BBB meeting
+
+        Args:
+            session: LiveSession instance
+
+        Returns:
+            API response data
+        """
+        params = {
+            'name': session.title,
+            'meetingID': session.meeting_id,
+            'attendeePW': session.attendee_password,
+            'moderatorPW': session.moderator_password,
+            'record': 'true' if session.record else 'false',
+            'autoStartRecording': 'true' if session.auto_start_recording else 'false',
+            'allowStartStopRecording': 'true' if session.allow_start_stop_recording else 'false',
+            'maxParticipants': str(session.max_participants),
+            'logoutURL': session.logout_url or '',
+            'welcome': session.welcome_message or f'Welcome to {session.title}!',
+        }
+
+        # Add BBB configuration from settings
+        if hasattr(settings, 'BBB_CONFIG'):
+            bbb_config = settings.BBB_CONFIG
+            params.update({
+                'webcamsOnlyForModerator': 'true' if bbb_config.get('WEBCAMS_ONLY_FOR_MODERATOR') else 'false',
+                'muteOnStart': 'true' if bbb_config.get('MUTE_ON_START') else 'false',
+                'lockSettingsDisableCam': 'true' if bbb_config.get('LOCK_SETTINGS_DISABLE_CAM') else 'false',
+                'lockSettingsDisableMic': 'true' if bbb_config.get('LOCK_SETTINGS_DISABLE_MIC') else 'false',
+            })
+
+        url = self._build_url('create', params)
+        response = requests.get(url, timeout=30)
+
+        return self._parse_xml_response(response.text)
+
+    def get_join_url(self, session: LiveSession, user_name: str, is_moderator: bool = False) -> str:
+        """
+        Generate join URL for a participant
+
+        Args:
+            session: LiveSession instance
+            user_name: Name of the user joining
+            is_moderator: Whether user joins as moderator
+
+        Returns:
+            Join URL
+        """
+        params = {
+            'fullName': user_name,
+            'meetingID': session.meeting_id,
+            'password': session.moderator_password if is_moderator else session.attendee_password,
+            'redirect': 'true',
+        }
+
+        return self._build_url('join', params)
+
+    def is_meeting_running(self, meeting_id: str) -> bool:
+        """
+        Check if a meeting is currently running
+
+        Args:
+            meeting_id: BBB meeting ID
+
+        Returns:
+            True if meeting is running
+        """
+        params = {'meetingID': meeting_id}
+        url = self._build_url('isMeetingRunning', params)
+
+        try:
+            response = requests.get(url, timeout=10)
+            data = self._parse_xml_response(response.text)
+            return data.get('running', 'false') == 'true'
+        except Exception:
+            return False
+
+    def end_meeting(self, session: LiveSession) -> Dict:
+        """
+        End a BBB meeting
+
+        Args:
+            session: LiveSession instance
+
+        Returns:
+            API response data
+        """
+        params = {
+            'meetingID': session.meeting_id,
+            'password': session.moderator_password,
+        }
+
+        url = self._build_url('end', params)
+        response = requests.get(url, timeout=30)
+
+        # Update session status
+        session.status = 'ended'
+        session.actual_end = timezone.now()
+        session.save()
+
+        return self._parse_xml_response(response.text)
+
+    def get_meeting_info(self, meeting_id: str, moderator_password: str) -> Dict:
+        """
+        Get detailed meeting information
+
+        Args:
+            meeting_id: BBB meeting ID
+            moderator_password: Moderator password
+
+        Returns:
+            Meeting information
+        """
+        params = {
+            'meetingID': meeting_id,
+            'password': moderator_password,
+        }
+
+        url = self._build_url('getMeetingInfo', params)
+        response = requests.get(url, timeout=30)
+
+        return self._parse_xml_response(response.text)
+
+    def get_recordings(self, meeting_id: str = None) -> List[Dict]:
+        """
+        Get recordings for a meeting or all recordings
+
+        Args:
+            meeting_id: Optional meeting ID to filter recordings
+
+        Returns:
+            List of recording data
+        """
+        params = {}
+        if meeting_id:
+            params['meetingID'] = meeting_id
+
+        url = self._build_url('getRecordings', params)
+        response = requests.get(url, timeout=30)
+        data = self._parse_xml_response(response.text)
+
+        # Extract recordings from response
+        recordings = data.get('recordings', {}).get('recording', [])
+        if isinstance(recordings, dict):
+            recordings = [recordings]
+
+        return recordings
+
+    def publish_recording(self, record_id: str, publish: bool = True) -> Dict:
+        """
+        Publish or unpublish a recording
+
+        Args:
+            record_id: Recording ID
+            publish: True to publish, False to unpublish
+
+        Returns:
+            API response data
+        """
+        params = {
+            'recordID': record_id,
+            'publish': 'true' if publish else 'false',
+        }
+
+        url = self._build_url('publishRecordings', params)
+        response = requests.get(url, timeout=30)
+
+        return self._parse_xml_response(response.text)
+
+    def delete_recording(self, record_id: str) -> Dict:
+        """
+        Delete a recording permanently
+
+        Args:
+            record_id: Recording ID
+
+        Returns:
+            API response data
+        """
+        params = {'recordID': record_id}
+        url = self._build_url('deleteRecordings', params)
+        response = requests.get(url, timeout=30)
+
+        return self._parse_xml_response(response.text)
+
+    def sync_recordings(self, session: LiveSession) -> int:
+        """
+        Sync recordings from BBB to database
+
+        Args:
+            session: LiveSession instance
+
+        Returns:
+            Number of recordings synced
+        """
+        recordings = self.get_recordings(session.meeting_id)
+        synced_count = 0
+
+        for recording_data in recordings:
+            record_id = recording_data.get('recordID')
+            if not record_id:
+                continue
+
+            # Check if recording already exists
+            recording, created = SessionRecording.objects.get_or_create(
+                record_id=record_id,
+                defaults={
+                    'session': session,
+                    'name': recording_data.get('name', session.title),
+                    'published': recording_data.get('published', 'false') == 'true',
+                    'start_time': self._parse_timestamp(recording_data.get('startTime')),
+                    'end_time': self._parse_timestamp(recording_data.get('endTime')),
+                    'duration_minutes': int(recording_data.get('playback', {}).get('duration', 0)) // 60,
+                    'playback_url': recording_data.get('playback', {}).get('format', {}).get('url', ''),
+                    'playback_format': recording_data.get('playback', {}).get('format', {}).get('type', 'presentation'),
+                }
+            )
+
+            if created:
+                synced_count += 1
+                session.has_recording = True
+                session.save()
+
+        return synced_count
+
+    def _parse_xml_response(self, xml_text: str) -> Dict:
+        """
+        Parse XML response from BBB API
+
+        Args:
+            xml_text: XML response text
+
+        Returns:
+            Parsed data as dictionary
+        """
+        try:
+            import xml.etree.ElementTree as ET
+            root = ET.fromstring(xml_text)
+
+            def element_to_dict(element):
+                result = {}
+                for child in element:
+                    if len(child) == 0:
+                        result[child.tag] = child.text
+                    else:
+                        result[child.tag] = element_to_dict(child)
+                return result
+
+            return element_to_dict(root)
+        except Exception as e:
+            return {'error': str(e), 'raw': xml_text}
+
+    def _parse_timestamp(self, timestamp_str: str) -> datetime:
+        """
+        Parse BBB timestamp to datetime
+
+        Args:
+            timestamp_str: Timestamp string (milliseconds since epoch)
+
+        Returns:
+            datetime object
+        """
+        try:
+            timestamp_ms = int(timestamp_str)
+            return datetime.fromtimestamp(timestamp_ms / 1000, tz=timezone.utc)
+        except (ValueError, TypeError):
+            return timezone.now()
+
+
+class InstructorSessionManager:
+    """Manager for instructor-specific session operations"""
+
+    @staticmethod
+    def create_session_for_course(
+        instructor,
+        course_id: int,
+        course_type: str,
+        title: str,
+        scheduled_start: datetime,
+        scheduled_end: datetime,
+        description: str = '',
+        **kwargs
+    ) -> LiveSession:
+        """
+        Create a new live session for a course
+
+        Args:
+            instructor: User instance (instructor)
+            course_id: Course ID
+            course_type: Type of course (course, masterclass, learnership)
+            title: Session title
+            scheduled_start: When session starts
+            scheduled_end: When session ends
+            description: Session description
+            **kwargs: Additional session settings
+
+        Returns:
+            Created LiveSession instance
+        """
+        # Select BBB server
+        service = BBBService()
+
+        # Create session
+        session = LiveSession.objects.create(
+            instructor=instructor,
+            course_id=course_id,
+            course_type=course_type,
+            title=title,
+            description=description,
+            scheduled_start=scheduled_start,
+            scheduled_end=scheduled_end,
+            bbb_server=service.server,
+            status='scheduled',
+            **kwargs
+        )
+
+        return session
+
+    @staticmethod
+    def start_session(session: LiveSession) -> str:
+        """
+        Start a live session and get moderator join URL
+
+        Args:
+            session: LiveSession instance
+
+        Returns:
+            Moderator join URL
+        """
+        service = BBBService(session.bbb_server)
+
+        # Create meeting in BBB
+        service.create_meeting(session)
+
+        # Update session status
+        session.status = 'live'
+        session.actual_start = timezone.now()
+        session.save()
+
+        # Increment server load
+        session.bbb_server.current_load += 1
+        session.bbb_server.save()
+
+        # Generate join URL for instructor
+        instructor_name = session.instructor.get_full_name() or session.instructor.email
+        join_url = service.get_join_url(session, instructor_name, is_moderator=True)
+
+        return join_url
+
+    @staticmethod
+    def end_session(session: LiveSession) -> None:
+        """
+        End a live session
+
+        Args:
+            session: LiveSession instance
+        """
+        service = BBBService(session.bbb_server)
+        service.end_meeting(session)
+
+        # Decrement server load
+        if session.bbb_server.current_load > 0:
+            session.bbb_server.current_load -= 1
+            session.bbb_server.save()
+
+        # Sync recordings
+        service.sync_recordings(session)
+        
+        # Auto-accrue for Instructor
+        from apps.facilitators.models import FacilitatorProfile, FacilitatorAttendance, CourseAssignment
+        from django.contrib.contenttypes.models import ContentType
+        
+        try:
+            profile = FacilitatorProfile.objects.get(user=session.instructor)
+            
+            # Find closest assignment
+            # Map course_type to ContentType if needed
+            ctype = None
+            if session.course_type == 'masterclass':
+                ctype = ContentType.objects.get(app_label='masterclasses', model='masterclass')
+            elif session.course_type == 'learnership':
+                ctype = ContentType.objects.get(app_label='learnerships', model='learnershipprogramme')
+                
+            assignment = None
+            if ctype:
+                assignment = CourseAssignment.objects.filter(
+                    facilitator=profile,
+                    content_type=ctype,
+                    object_id=session.course_id,
+                    status__in=['assigned', 'ongoing']
+                ).first()
+            
+            if not assignment:
+                # Fallback to legacy Course if course_type is 'course'
+                assignment = CourseAssignment.objects.filter(
+                    facilitator=profile,
+                    course_id=session.course_id,
+                    status__in=['assigned', 'ongoing']
+                ).first()
+
+            if assignment:
+                attendance, created = FacilitatorAttendance.objects.get_or_create(
+                    facilitator=profile,
+                    assignment=assignment,
+                    type='online',
+                    status='active',
+                    defaults={'clock_in': session.actual_start or timezone.now()}
+                )
+                attendance.clock_out = session.actual_end or timezone.now()
+                attendance.process_clock_out(justification=f"Online Session: {session.title}")
+                
+        except Exception as e:
+            # Don't break session ending if accrual fails
+            print(f"DEBUG: Failed auto-accrual for session {session.id}: {e}")
+
+    @staticmethod
+    def get_session_join_url(session: LiveSession, user, is_moderator: bool = False) -> str:
+        """
+        Get join URL for a user
+
+        Args:
+            session: LiveSession instance
+            user: User instance
+            is_moderator: Whether user should join as moderator
+
+        Returns:
+            Join URL
+        """
+        service = BBBService(session.bbb_server)
+        user_name = user.get_full_name() or user.email
+
+        # Track attendance
+        SessionAttendance.objects.get_or_create(
+            session=session,
+            user=user,
+            defaults={'joined_as_moderator': is_moderator}
+        )
+
+        return service.get_join_url(session, user_name, is_moderator)
+
+    @staticmethod
+    def get_instructor_sessions(instructor, status: str = None) -> List[LiveSession]:
+        """
+        Get all sessions for an instructor
+
+        Args:
+            instructor: User instance
+            status: Optional status filter
+
+        Returns:
+            QuerySet of LiveSession instances
+        """
+        queryset = LiveSession.objects.filter(instructor=instructor)
+
+        if status:
+            queryset = queryset.filter(status=status)
+
+        return queryset.order_by('-scheduled_start')

@@ -1,0 +1,1031 @@
+// lib/src/core/api/api_client.dart
+
+import 'package:dio/dio.dart';
+import 'package:pretty_dio_logger/pretty_dio_logger.dart';
+
+import '../config/environment.dart';
+import '../services/auth_service.dart';
+import '../../data/models/masterclass.dart';
+import '../../data/models/course.dart';
+import '../../data/models/learnership.dart';
+
+class ApiClient {
+  static final Dio _dio = Dio(
+    BaseOptions(
+      baseUrl: Environment.apiBaseUrl,
+      connectTimeout: Duration(seconds: Environment.apiTimeout),
+      receiveTimeout: Duration(seconds: Environment.apiTimeout),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+    ),
+  );
+
+  static void initialize() {
+    // Add Authentication Interceptor
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          // Skip auth header for login endpoint to prevent potential issues
+          if (!options.path.contains('/auth/login')) {
+            final token = await AuthService.getAccessToken();
+            if (token != null && token.isNotEmpty) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
+          }
+          return handler.next(options);
+        },
+      ),
+    );
+
+    _dio.interceptors.add(
+      PrettyDioLogger(
+        requestHeader: true,
+        requestBody: true,
+        responseBody: true,
+        responseHeader: false,
+        error: true,
+        compact: true,
+        maxWidth: 90,
+      ),
+    );
+  }
+
+  // Generic GET
+  static Future<Response> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) async {
+    try {
+      return await _dio.get(
+        path,
+        queryParameters: queryParameters,
+        options: options,
+      );
+    } on DioException catch (e) {
+      print('GET $path failed: ${e.message}');
+      if (e.response != null) {
+        print('Status: ${e.response?.statusCode}');
+        print('Data: ${e.response?.data}');
+      }
+      rethrow;
+    }
+  }
+
+  // Generic POST
+  static Future<Response> post(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) async {
+    try {
+      return await _dio.post(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: options,
+      );
+    } on DioException catch (e) {
+      print('POST $path failed: ${e.message}');
+      rethrow;
+    }
+  }
+
+  // ==============================
+  // PAYMENT & ENROLLMENT METHODS
+  // ==============================
+
+  static Future<Map<String, dynamic>> getAvailablePaymentProviders({
+    required String country,
+    required double amount,
+    required String currency,
+  }) async {
+    final response = await get(
+      '/api/v1/payments/providers/',
+      queryParameters: {
+        'country': country,
+        'amount': amount,
+        'currency': currency,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> initiatePayment({
+    required String programId,
+    required String type,
+    required double amount,
+    required Map<String, dynamic> metadata,
+    String? orderId,
+    String? provider,
+    String? country,
+    String? currency,
+  }) async {
+    final payload = {
+      'program_id': programId,
+      'type': type,
+      'amount': amount,
+      'metadata': metadata,
+      if (orderId != null) 'order_id': orderId,
+      if (provider != null) 'provider_code': provider,
+      if (country != null) 'country': country,
+      if (currency != null) 'currency': currency,
+      ...metadata,
+    };
+
+    final response = await post('/api/v1/payments/initiate/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> createEnrollment(
+      Map<String, dynamic> data) async {
+    final response = await post('/api/v1/payments/enrollments/', data: data);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> createBulkEnrollment(
+      Map<String, dynamic> data) async {
+    final response =
+        await post('/api/v1/payments/bulk-enrollments/', data: data);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> proceedToPayment({
+    required int enrollmentId,
+    bool isBulk = false,
+  }) async {
+    final path = isBulk
+        ? '/api/v1/payments/bulk-enrollments/$enrollmentId/proceed_to_payment/'
+        : '/api/v1/payments/enrollments/$enrollmentId/proceed_to_payment/';
+    final response = await post(path, data: {});
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> createProvisionalEnrollment({
+    required String programId,
+    required String type,
+    required Map<String, dynamic> userData,
+    required String method,
+    required double amount,
+  }) async {
+    final payload = {
+      'program_id': programId,
+      'type': type,
+      'method': method,
+      'amount': amount,
+      'user_data': userData,
+      'status': 'provisional',
+    };
+
+    final response =
+        await post('/api/v1/enrollments/provisional/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> finalizeEnrollment({
+    required String reference,
+    required String programType,
+    required int programId,
+    required Map<String, dynamic> metadata,
+  }) async {
+    final payload = {
+      'reference': reference,
+      'program_type': programType,
+      'program_id': programId,
+      'metadata': metadata,
+    };
+
+    final response = await post('/api/v1/enrollments/finalize/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> verifyPaymentStatus(
+      String reference) async {
+    final response = await get('/api/v1/payments/verify/$reference/');
+    return response.data;
+  }
+
+  static Future<Map<String, dynamic>> simulatePaymentSuccess(
+      String transactionId) async {
+    final response = await post(
+        '/api/v1/payments/simulate-success/$transactionId/',
+        data: {});
+    return response.data as Map<String, dynamic>;
+  }
+
+  // ==============================
+  // NEW METHODS – added to support EnrollmentService
+  // ==============================
+
+  /// Creates a new user (via apps.users.urls)
+  static Future<Map<String, dynamic>> createUser({
+    required String firstName,
+    required String lastName,
+    required String email,
+    String? username,
+    String? password,
+    String? idNumber,
+    String? phone,
+  }) async {
+    final payload = {
+      'first_name': firstName,
+      'last_name': lastName,
+      'email': email,
+      if (username != null) 'username': username,
+      if (password != null) 'password': password,
+      if (idNumber != null) 'id_number': idNumber,
+      if (phone != null) 'phone': phone,
+    };
+
+    final response = await post(
+      '/api/v1/users/', // from path("api/v1/", include("apps.users.urls"))
+      data: payload,
+    );
+
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Get current user's enrollments
+  static Future<List<Map<String, dynamic>>> getMyEnrollments() async {
+    final response = await get('/api/v1/payments/enrollments/');
+    if (response.data is List) {
+      return List<Map<String, dynamic>>.from(response.data);
+    } else if (response.data is Map && response.data.containsKey('results')) {
+      return List<Map<String, dynamic>>.from(response.data['results']);
+    }
+    return [];
+  }
+
+  /// Get SSO URL for an enrollment
+  static Future<String?> getEnrollmentSSOUrl(int enrollmentId) async {
+    final response =
+        await get('/api/v1/payments/enrollments/$enrollmentId/get_sso_url/');
+    return response.data['sso_url'] as String?;
+  }
+
+  /// Get Learnership enrollments with prerequisite status
+  static Future<List<Map<String, dynamic>>> getLearnershipEnrollments() async {
+    final response = await get('/api/v1/learnerships/enrollments/');
+    if (response.data is List) {
+      return List<Map<String, dynamic>>.from(response.data);
+    } else if (response.data is Map && response.data.containsKey('results')) {
+      return List<Map<String, dynamic>>.from(response.data['results']);
+    }
+    return [];
+  }
+
+  /// Get prerequisite status for a learnership enrollment
+  static Future<Map<String, dynamic>> getPrerequisitesStatus(
+      int learnershipEnrollmentId) async {
+    final response = await get(
+        '/api/v1/learnerships/enrollments/$learnershipEnrollmentId/prerequisites_status/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Upload prerequisite evidence
+  static Future<Map<String, dynamic>> uploadPrerequisiteEvidence({
+    required int enrollmentId,
+    required String prerequisiteKey,
+    required String prerequisiteName,
+    required dynamic file, // MultipartFile or similar
+    String? description,
+  }) async {
+    final formData = FormData.fromMap({
+      'enrollment': enrollmentId,
+      'prerequisite_key': prerequisiteKey,
+      'prerequisite_name': prerequisiteName,
+      'evidence_file': file,
+      if (description != null) 'evidence_description': description,
+    });
+
+    final response =
+        await post('/api/v1/learnerships/evidence/', data: formData);
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Checks if an email exists (via apps.users.urls)
+  static Future<bool> checkEmailExists(String email) async {
+    final response = await get(
+      '/api/v1/users/check-email/',
+      queryParameters: {'email': email},
+    );
+    final data = response.data as Map<String, dynamic>;
+    return data['exists'] as bool;
+  }
+
+  /// Creates a provisional learnership enrollment record
+  static Future<Map<String, dynamic>> createProvisionalLearnershipEnrollment({
+    required int programId,
+    required String userId,
+    required String transactionReference,
+    required int expiresInDays,
+    required bool isCorporate,
+    Map<String, dynamic>? companyData,
+  }) async {
+    final payload = {
+      'program_id': programId,
+      'user_id': userId,
+      'transaction_reference': transactionReference,
+      'expires_in_days': expiresInDays,
+      'is_corporate': isCorporate,
+      if (companyData != null) 'company': companyData,
+    };
+
+    final response = await post(
+      '/api/v1/enrollments/provisional/learnership/', // matches your apps.enrollments.urls
+      data: payload,
+    );
+
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Confirms a provisional learnership enrollment (admin verification)
+  static Future<Map<String, dynamic>> confirmProvisionalLearnershipEnrollment(
+    int provisionalId,
+  ) async {
+    final response = await post(
+      '/api/v1/enrollments/provisional/$provisionalId/confirm/',
+      data: {},
+    );
+
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Retrieves details of a provisional learnership enrollment
+  static Future<Map<String, dynamic>> getProvisionalLearnershipEnrollment(
+    int provisionalId,
+  ) async {
+    final response = await get(
+      '/api/v1/enrollments/provisional/$provisionalId/',
+    );
+
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Triggers a reimbursement/refund for a payment
+  static Future<Map<String, dynamic>> reimbursePayment(
+    String transactionReference,
+  ) async {
+    final payload = {
+      'transaction_reference': transactionReference,
+      // Optional: add reason or amount if your backend requires it
+      // 'reason': 'Learnership prerequisites not met',
+    };
+
+    final response = await post(
+      '/api/v1/payments/reimburse/', // matches path("api/v1/payments/", include("apps.payments.urls"))
+      data: payload,
+    );
+
+    return response.data as Map<String, dynamic>;
+  }
+
+  // ==============================
+  // LOCATION DATA METHODS
+  // ==============================
+
+  static Future<List<Map<String, dynamic>>> getAfricanCountries() async {
+    final response = await get('/api/v1/localization/countries/');
+    final items = _extractList(response.data);
+    return List<Map<String, dynamic>>.from(items);
+  }
+
+  static Future<List<Map<String, dynamic>>> getAfricanCities(
+      int countryId) async {
+    final response = await get(
+      '/api/v1/localization/cities/',
+      queryParameters: {'country_id': countryId},
+    );
+    final items = _extractList(response.data);
+    return List<Map<String, dynamic>>.from(items);
+  }
+
+  // ==============================
+  // ADMIN METHODS
+  // ==============================
+
+  static Future<Map<String, dynamic>> getAdminPayments({
+    String? status,
+    String? filter,
+    String? searchQuery,
+  }) async {
+    final query = <String, dynamic>{};
+
+    if (status != null) query['status'] = status;
+    if (filter != null) query['filter'] = filter;
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      query['search'] = searchQuery;
+    }
+
+    final response = await get(
+      '/api/v1/payments/admin/payments/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> verifyPayment({
+    required String paymentId,
+    required String status,
+    String? notes,
+  }) async {
+    final payload = {
+      'status': status,
+      if (notes != null) 'notes': notes,
+    };
+
+    final response = await post(
+      '/api/v1/payments/admin/payments/$paymentId/verify/',
+      data: payload,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getOperationalAdminData({
+    String? searchQuery,
+  }) async {
+    final query = <String, dynamic>{};
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      query['search'] = searchQuery;
+    }
+
+    final response = await get(
+      '/api/v1/payments/admin/operations/data/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getMarketingAnalytics({int limit = 10}) async {
+    final response = await get(
+      '/api/v1/student-portal/analytics/marketing/',
+      queryParameters: {'limit': limit},
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> verifyProvisionalEnrollment({
+    required int enrollmentId,
+    required String status,
+    String? notes,
+  }) async {
+    final payload = {
+      'status': status,
+      if (notes != null) 'notes': notes,
+    };
+
+    final response = await post(
+      '/api/v1/payments/admin/operations/provisional/$enrollmentId/verify/',
+      data: payload,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getHRDashboardData() async {
+    final response = await get('/api/v1/payments/admin/hr/dashboard/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getExecutiveAnalytics({
+    String? period,
+  }) async {
+    final query = <String, dynamic>{};
+    if (period != null) query['period'] = period;
+
+    final response = await get(
+      '/api/v1/payments/admin/executive/analytics/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getSalesMarketingAnalytics({
+    String? period,
+  }) async {
+    final query = <String, dynamic>{};
+    if (period != null) query['period'] = period;
+
+    final response = await get(
+      '/api/v1/payments/admin/sales-marketing/analytics/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getInstructorPayrollData() async {
+    final response =
+        await get('/api/v1/payments/admin/hr/payroll/instructors/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> updateInstructorRate({
+    required int userId,
+    required double hourlyRate,
+  }) async {
+    final payload = {'hourly_rate': hourlyRate};
+    final response = await post(
+      '/api/v1/payments/admin/hr/payroll/instructors/$userId/rate/',
+      data: payload,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<List<Map<String, dynamic>>> getUsersByRole(int roleId) async {
+    final response = await get(
+      '/api/v1/profiles/',
+      queryParameters: {'role_id': roleId},
+    );
+    final items = _extractList(response.data);
+    return List<Map<String, dynamic>>.from(items);
+  }
+
+  // ==============================
+  // FACILITATOR / INSTRUCTOR METHODS
+  // ==============================
+
+  static Future<Map<String, dynamic>> getMyInstructorProfile() async {
+    final response = await get('/api/v1/facilitators/profiles/me/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<List<Map<String, dynamic>>>
+      getFacilitatorOvertimeRequests() async {
+    // MOCKED: Backend support removed temporarily
+    return [];
+  }
+
+  static Future<Map<String, dynamic>> createOvertimeRequest({
+    required int assignmentId,
+    required String date,
+    required double hours,
+    required String reason,
+  }) async {
+    // MOCKED: Backend support removed temporarily
+    return {'status': 'submitted', 'message': 'Request logged (mock)'};
+  }
+
+  static Future<List<Map<String, dynamic>>> getFacilitatorEarnings() async {
+    // MOCKED: Backend support removed temporarily
+    return [];
+  }
+
+  static Future<Map<String, dynamic>> approveOvertime(int requestId,
+      {String? notes}) async {
+    // MOCKED
+    return {'success': true};
+  }
+
+  static Future<Map<String, dynamic>> rejectOvertime(int requestId,
+      {String? notes}) async {
+    // MOCKED
+    return {'success': true};
+  }
+
+  static Future<Map<String, dynamic>> toggleFacilitatorSuspension(
+      int profileId) async {
+    // MOCKED
+    return {'success': true, 'is_suspended': false};
+  }
+
+  static Future<Map<String, dynamic>> updateFacilitatorRate(
+      int profileId, double rate) async {
+    // MOCKED
+    return {'success': true, 'hourly_rate': rate};
+  }
+
+  // ==============================
+  // LISTING METHODS
+  // ==============================
+
+  static Future<List<Masterclass>> getMasterclasses({
+    String? streamType,
+    String? tier,
+    String? focusArea,
+    double? minPrice,
+    double? maxPrice,
+    int page = 1,
+  }) async {
+    final query = <String, dynamic>{'page': page};
+
+    if (streamType != null) query['stream_type'] = streamType;
+    if (tier != null) query['tier'] = tier;
+    if (focusArea != null) query['focus_area'] = focusArea;
+    if (minPrice != null) query['min_price'] = minPrice;
+    if (maxPrice != null) query['max_price'] = maxPrice;
+
+    final response =
+        await get('/api/v1/courses/masterclasses/', queryParameters: query);
+    final items = _extractList(response.data);
+    return items.map((e) => Masterclass.fromJson(e)).toList();
+  }
+
+  static Future<List<Course>> getIndustryTraining({
+    String? industry,
+    String? roleType,
+    String? certificationLevel,
+    String? country,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    final query = <String, dynamic>{
+      'page': page,
+      'page_size': pageSize,
+    };
+    if (industry != null) query['industry'] = industry;
+    if (roleType != null) query['role_type'] = roleType;
+    if (certificationLevel != null)
+      query['certification_level'] = certificationLevel;
+    if (country != null) query['country'] = country;
+
+    final response = await get('/api/v1/industry-training/active-courses/',
+        queryParameters: query);
+    final items = _extractList(response.data);
+    return items.map((e) => Course.fromJson(e)).toList();
+  }
+
+  static Future<List<Learnership>> getLearnerships({
+    String? specialization,
+    String? country,
+    String? status,
+    String? nqfLevel,
+    String? deliveryMode,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    final query = <String, dynamic>{
+      'page': page,
+      'page_size': pageSize,
+    };
+    if (specialization != null) query['specialization'] = specialization;
+    if (country != null) query['country'] = country;
+    if (status != null) query['status'] = status;
+    if (nqfLevel != null) query['nqf_level'] = nqfLevel;
+    if (deliveryMode != null) query['delivery_mode'] = deliveryMode;
+
+    final response =
+        await get('/api/v1/learnerships/programmes/', queryParameters: query);
+    final items = _extractList(response.data);
+    return items.map((e) => Learnership.fromJson(e)).toList();
+  }
+
+  /// Get learnerships assigned to the current instructor
+  static Future<List<Learnership>> getInstructorLearnerships() async {
+    final response =
+        await get('/api/v1/learnerships/programmes/my_learnerships/');
+    final items = _extractList(response.data);
+    return items.map((e) => Learnership.fromJson(e)).toList();
+  }
+
+  // ==============================
+  // STUDENT PROFILE METHODS
+  // ==============================
+
+  /// Check if the current user is an existing student with prior enrollments
+  /// Returns student data to skip personal information collection
+  static Future<Map<String, dynamic>> checkExistingStudent() async {
+    final response =
+        await get('/api/v1/student-portal/profile/check_existing_student/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<void> enrollUserInCourse({
+    required String userId,
+    required int courseId,
+  }) async {
+    final payload = {
+      'user_id': userId,
+      'course_id': courseId,
+    };
+    await post('/api/v1/enrollments/enroll/', data: payload);
+  }
+
+  static Future<Map<String, dynamic>> getFacilitatorMe() async {
+    final response = await get('/api/v1/facilitators/profiles/me/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> clockIn({
+    required int profileId,
+    required int assignmentId,
+    String type = 'onsite',
+    double? latitude,
+    double? longitude,
+  }) async {
+    final payload = {
+      'assignment_id': assignmentId,
+      'type': type,
+      'latitude': latitude,
+      'longitude': longitude,
+    };
+    final response = await post(
+      '/api/v1/facilitators/profiles/$profileId/clock_in/',
+      data: payload,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> clockOut({
+    required int profileId,
+    String? justification,
+  }) async {
+    final payload = {'justification': justification};
+    final response = await post(
+      '/api/v1/facilitators/profiles/$profileId/clock_out/',
+      data: payload,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<List<Map<String, dynamic>>> getAttendanceLogs() async {
+    final response = await get('/api/v1/facilitators/attendance/');
+    return List<Map<String, dynamic>>.from(_extractList(response.data));
+  }
+
+  static Future<Map<String, dynamic>> getExecutiveInsights() async {
+    final response =
+        await get('/api/v1/facilitators/analytics/executive-insights/');
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  static List<dynamic> _extractList(dynamic body) {
+    if (body is Map<String, dynamic>) {
+      if (body.containsKey('results')) return body['results'] as List<dynamic>;
+      if (body.containsKey('data')) return body['data'] as List<dynamic>;
+      if (body.containsKey('countries'))
+        return body['countries'] as List<dynamic>;
+      if (body.containsKey('states')) return body['states'] as List<dynamic>;
+      if (body.containsKey('cities')) return body['cities'] as List<dynamic>;
+    }
+    if (body is List<dynamic>) return body;
+    return [];
+  }
+
+  static Future<List<Map<String, dynamic>>> getPublicInstructors() async {
+    final response = await get(
+      '/api/v1/facilitators/profiles/public_list/',
+      queryParameters: {'limit': 20, 'offset': 0},
+    );
+    final items = _extractList(response.data);
+    return List<Map<String, dynamic>>.from(items);
+  }
+
+  // ==============================
+  // TEST USER METHODS
+  // ==============================
+
+  static Future<List<Map<String, dynamic>>> getTestUsers() async {
+    try {
+      final response = await get('/api/v1/users/test-users/');
+      return List<Map<String, dynamic>>.from(_extractList(response.data));
+    } catch (e) {
+      // Return empty list if endpoint not implemented yet
+      return [];
+    }
+  }
+
+  static Future<Map<String, dynamic>> createTestStudent({
+    required String email,
+    required String firstName,
+    required String lastName,
+  }) async {
+    final payload = {
+      'email': email,
+      'first_name': firstName,
+      'last_name': lastName,
+      'role': 'learner',
+    };
+    final response =
+        await post('/api/v1/users/test-users/hosi-student/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> createTestInstructor({
+    required String email,
+    required String firstName,
+    required String lastName,
+  }) async {
+    final payload = {
+      'email': email,
+      'first_name': firstName,
+      'last_name': lastName,
+      'role': 'instructor',
+    };
+    final response =
+        await post('/api/v1/users/test-users/hosi-instructor/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<void> deleteTestUser(String email) async {
+    try {
+      await _dio.delete(
+        '/api/v1/users/test-users/',
+        queryParameters: {'email': email},
+      );
+    } catch (e) {
+      throw Exception('Failed to delete user: $e');
+    }
+  }
+
+  // ==============================
+  // STUDENT PORTAL METHODS
+  // ==============================
+
+  static Future<Map<String, dynamic>> getContentTypes() async {
+    final response = await get('/api/v1/student-portal/content-types/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getStudentProfile() async {
+    final response = await get('/api/v1/student-portal/profile/me/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  // --- Wishlist ---
+
+  static Future<List<dynamic>> getWishlist({String? trainingType}) async {
+    final query = <String, dynamic>{};
+    if (trainingType != null) query['type'] = trainingType;
+
+    final response =
+        await get('/api/v1/student-portal/wishlist/', queryParameters: query);
+    return _extractList(response.data);
+  }
+
+  static Future<Map<String, dynamic>> addToWishlist({
+    required int contentTypeId,
+    required int objectId,
+    required String trainingType,
+    String? notes,
+  }) async {
+    // Note: The backend view logic for 'add_to_wishlist' is on the catalog item viewset,
+    // but the serializers expect a straight POST to wishlist endpoint or a detail action.
+    // Let's use the catalog action if possible, or standard POST.
+    // Based on backend code:
+    // CourseCatalogViewSet has an action `add_to_wishlist` on detail route.
+    // BUT we need the ID of the catalog item.
+    // Alternatively, WishlistViewSet has a standard create. Let's use standard create.
+
+    final payload = {
+      'content_type': contentTypeId,
+      'object_id': objectId,
+      'training_type': trainingType,
+      if (notes != null) 'notes': notes,
+    };
+
+    // Using standard POST to wishlist endpoint
+    // Check if backend supports raw create on WishlistViewSet (it seems so, serializer has fields)
+    // Wait, WishlistSerializer has read_only fields for content_type/object_id in Meta? No.
+    // Let's try standard POST. If fails, we might need to use catalog endpoint.
+
+    final response =
+        await post('/api/v1/student-portal/wishlist/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<void> removeFromWishlist(int wishlistId) async {
+    await _dio.delete('/api/v1/student-portal/wishlist/$wishlistId/');
+  }
+
+  static Future<Map<String, dynamic>> moveWishlistItemToCart(
+      int wishlistId) async {
+    final response = await post(
+        '/api/v1/student-portal/wishlist/$wishlistId/move_to_cart/',
+        data: {});
+    return response.data as Map<String, dynamic>;
+  }
+
+  // --- Cart ---
+
+  static Future<Map<String, dynamic>> getActiveCart() async {
+    final response = await get('/api/v1/student-portal/cart/active/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> addToCart({
+    required int cartId,
+    required int contentTypeId,
+    required int objectId,
+    required String trainingType,
+    bool fromWishlist = false,
+  }) async {
+    final payload = {
+      'content_type_id': contentTypeId,
+      'object_id': objectId,
+      'training_type': trainingType,
+      'from_wishlist': fromWishlist,
+    };
+
+    final response = await post('/api/v1/student-portal/cart/$cartId/add_item/',
+        data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<void> removeFromCart(int cartId, int itemId) async {
+    await _dio.delete(
+      '/api/v1/student-portal/cart/$cartId/remove_item/',
+      data: {
+        'item_id': itemId
+      }, // Using delete with body as per view implementation
+    );
+  }
+
+  static Future<void> clearCart(int cartId) async {
+    await post('/api/v1/student-portal/cart/$cartId/clear/', data: {});
+  }
+
+  static Future<Map<String, dynamic>> checkoutCart({
+    required int cartId,
+    bool usePreviousDetails = false,
+    bool isCorporate = false,
+  }) async {
+    final payload = {
+      'use_previous_company_details': usePreviousDetails,
+      'is_corporate_enrollment': isCorporate,
+    };
+
+    final response = await post('/api/v1/student-portal/cart/$cartId/checkout/',
+        data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  // ==============================
+  // AICERTS SSO METHODS
+  // ==============================
+
+  /// Fetches a server-signed SSO URL for an AICERTs course.
+  ///
+  /// Calls the backend [SSORedirectView] at `/api/v1/aicerts/sso/redirect/`
+  /// which generates the HMAC signature server-side, keeping the
+  /// [AICERTS_SECRET_KEY] out of the compiled app binary.
+  ///
+  /// The backend returns a 302 redirect to the AICERTs SSO URL.
+  /// We capture the `Location` header value and return it as a string,
+  /// so the caller can load it into a WebView or open it in a browser.
+  ///
+  /// Get AICerts enrollments for the current user
+  static Future<List<Map<String, dynamic>>> getAICertsEnrollments() async {
+    final response = await get('/api/v1/aicerts/enrollments/');
+    if (response.data is List) {
+      return List<Map<String, dynamic>>.from(response.data);
+    } else if (response.data is Map && response.data.containsKey('results')) {
+      return List<Map<String, dynamic>>.from(response.data['results']);
+    }
+    return [];
+  }
+
+  /// Get SSO URL for an AICerts enrollment (by enrollment ID)
+  static Future<String?> getAicertsEnrollmentSSOUrl(int enrollmentId) async {
+    try {
+      final response =
+          await get('/api/v1/aicerts/enrollments/$enrollmentId/sso-url/');
+      return response.data['sso_url'] as String? ??
+          response.data['redirect_url'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Retry AICerts enrollment sync for a given enrollment
+  static Future<bool> retryAICertsEnrollmentSync(int enrollmentId) async {
+    try {
+      await post(
+        '/api/v1/aicerts/enrollments/$enrollmentId/retry-sync/',
+        data: {},
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Throws [Exception] with a user-readable message on 400/403 errors.
+  /// Re-throws [DioException] on other network failures.
+  static Future<String> getAicertsSSOUrl(int courseId) async {
+    try {
+      final response = await _dio.get(
+        '/api/v1/aicerts/sso/redirect/',
+        queryParameters: {'course_id': courseId},
+        options: Options(
+          followRedirects: false,
+          validateStatus: (status) => status != null && status < 400,
+        ),
+      );
+      final redirectUrl = response.headers.value('location');
+      if (redirectUrl == null || redirectUrl.isEmpty) {
+        throw Exception('SSO redirect URL not returned from backend');
+      }
+      return redirectUrl;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 400) {
+        throw Exception('User not synced with AICERTs yet');
+      }
+      if (e.response?.statusCode == 403) {
+        throw Exception('Not enrolled in this course');
+      }
+      rethrow;
+    }
+  }
+}

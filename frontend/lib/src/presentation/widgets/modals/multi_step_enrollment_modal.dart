@@ -1,0 +1,1957 @@
+// lib/src/presentation/widgets/modals/multi_step_enrollment_modal.dart
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../data/models/masterclass.dart';
+import '../../../data/models/course.dart';
+import '../../../core/api/api_client.dart';
+import '../../../core/services/currency_service.dart';
+import '../../../core/utils/african_phone_validator.dart';
+import '../../pages/payment/payment_provider_selection_page.dart';
+import '../student_portal/cascading_location_dropdowns.dart';
+import '../../blocs/student_portal/location_bloc.dart';
+import '../../../data/models/location.dart' as location_models;
+import '../../../core/services/auth_service.dart';
+
+class MultiStepEnrollmentModal extends StatefulWidget {
+  final Masterclass? masterclass;
+  final List<Course>? courses;
+  final VoidCallback? onEnrollmentComplete;
+
+  const MultiStepEnrollmentModal({
+    super.key,
+    this.masterclass,
+    this.courses,
+    this.onEnrollmentComplete,
+  }) : assert(masterclass != null || courses != null,
+            'Either masterclass or courses must be provided');
+
+  @override
+  State<MultiStepEnrollmentModal> createState() =>
+      _MultiStepEnrollmentModalState();
+}
+
+class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
+  int _currentStep = 0;
+  int _quantity = 1;
+  bool _isCorporate = false;
+  bool _isOnline = false;
+  bool _isProcessing = false;
+
+  final _formKey0 = GlobalKey<FormState>(); // Step 0 Form
+  final _formKey1 = GlobalKey<FormState>(); // Step 1 Form
+  final _formKey2 = GlobalKey<FormState>(); // Step 2 Form
+
+  // Corporate controllers
+  final _companyNameController = TextEditingController();
+  final _companyRegistrationController = TextEditingController();
+  final _companyTaxNumberController = TextEditingController();
+  final _companyEmailController = TextEditingController();
+  final _companyPhoneController = TextEditingController();
+  final _companyWebsiteController = TextEditingController();
+  final _companyAddressController = TextEditingController();
+  final _companyPostalCodeController = TextEditingController();
+  final _billingContactNameController = TextEditingController();
+  final _billingContactEmailController = TextEditingController();
+  final _billingContactPhoneController = TextEditingController();
+  final _companyIndustryController = TextEditingController();
+
+  // Company location
+  location_models.Country? _selectedCompanyCountry;
+  location_models.State? _selectedCompanyState;
+  location_models.City? _selectedCompanyCity;
+  String _companyPhoneIsoCode = 'ZA';
+  String _billingContactPhoneIsoCode = 'ZA';
+
+  String? _selectedCompanySize = '1-10';
+  String? _selectedPaymentTerms = 'immediate';
+
+  // Learners data
+  List<LearnerFormData> _learners = [];
+  int _currentLearnerIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    CurrencyService.instance.initialize();
+    CurrencyService.instance.addListener(_onCurrencyChanged);
+    _learners.add(LearnerFormData());
+
+    // Set initial ISO codes from masterclass/course if available
+    final initialIso = widget.masterclass?.countryCode ??
+        (widget.courses?.isNotEmpty == true
+            ? widget.courses![0].countryCode
+            : null) ??
+        'ZA';
+    _companyPhoneIsoCode = initialIso;
+    _billingContactPhoneIsoCode = initialIso;
+    for (var learner in _learners) {
+      learner.phoneIsoCode = initialIso;
+      learner.emergencyPhoneIsoCode = initialIso;
+    }
+
+    if (widget.courses != null) {
+      _isOnline = true; // Custom selection is online only
+    }
+
+    _prepopulateLearnerData();
+  }
+
+  Future<void> _prepopulateLearnerData() async {
+    final email = await AuthService.getUserEmail();
+    final name = await AuthService.getUserName();
+
+    if (email != null && name != null && _learners.isNotEmpty) {
+      setState(() {
+        _learners[0].fullNameController.text = name;
+        _learners[0].emailController.text = email;
+        _learners[0].isExistingStudent = true;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _companyNameController.dispose();
+    _companyRegistrationController.dispose();
+    _companyTaxNumberController.dispose();
+    _companyEmailController.dispose();
+    _companyPhoneController.dispose();
+    _companyWebsiteController.dispose();
+    _companyAddressController.dispose();
+    _companyPostalCodeController.dispose();
+    _billingContactNameController.dispose();
+    _billingContactEmailController.dispose();
+    _billingContactPhoneController.dispose();
+    _companyIndustryController.dispose();
+
+    for (var learner in _learners) {
+      learner.dispose();
+    }
+
+    CurrencyService.instance.removeListener(_onCurrencyChanged);
+    super.dispose();
+  }
+
+  void _onCurrencyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _nextStep() async {
+    final formKey = _currentStep == 0
+        ? _formKey0
+        : (_currentStep == 1
+            ? _formKey1
+            : (_currentStep == 2 ? _formKey2 : null));
+    if (formKey != null && !(formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    if (_validateCurrentStep()) {
+      // If we are on learner info step (step 2), validate email existence
+      if (_currentStep == 2) {
+        setState(() => _isProcessing = true);
+        try {
+          final learner = _learners[_currentLearnerIndex];
+          final email = learner.emailController.text.trim().toLowerCase();
+          final exists = await ApiClient.checkEmailExists(email);
+          if (exists) {
+            if (mounted) {
+              _showError(
+                  'Learner email "$email" is already registered. Please sign in or use a different email.');
+            }
+            setState(() => _isProcessing = false);
+            return;
+          }
+        } catch (e) {
+          debugPrint('Error checking email: $e');
+        } finally {
+          if (mounted) setState(() => _isProcessing = false);
+        }
+      }
+
+      if (_currentStep == 2 && _currentLearnerIndex < _quantity - 1) {
+        setState(() {
+          _currentLearnerIndex++;
+        });
+        return;
+      }
+
+      setState(() {
+        _currentStep++;
+      });
+    }
+  }
+
+  void _previousStep() {
+    if (_currentStep == 2 && _currentLearnerIndex > 0) {
+      setState(() {
+        _currentLearnerIndex--;
+      });
+      return;
+    }
+    setState(() {
+      _currentStep--;
+    });
+  }
+
+  bool _validateCurrentStep() {
+    switch (_currentStep) {
+      case 0: // Quantity
+        return true;
+
+      case 1: // Type + Corporate details
+        if (_isCorporate) {
+          if (_companyNameController.text.trim().isEmpty) {
+            _showError('Company Name is required');
+            return false;
+          }
+          if (_companyRegistrationController.text.trim().isEmpty) {
+            _showError('Company Registration Number is required');
+            return false;
+          }
+          if (_companyTaxNumberController.text.trim().isEmpty) {
+            _showError('Tax/VAT Number is required for invoicing');
+            return false;
+          }
+          if (_companyEmailController.text.trim().isEmpty) {
+            _showError('Company Email is required');
+            return false;
+          }
+          if (_companyPhoneController.text.trim().isEmpty) {
+            _showError('Company Phone is required');
+            return false;
+          }
+          if (_companyAddressController.text.trim().isEmpty) {
+            _showError('Company Address is required for invoicing');
+            return false;
+          }
+          if (_selectedCompanyCountry == null) {
+            _showError('Company Country is required');
+            return false;
+          }
+          if (_companyPostalCodeController.text.trim().isEmpty) {
+            _showError('Company Postal Code is required for invoicing');
+            return false;
+          }
+          if (_billingContactNameController.text.trim().isEmpty) {
+            _showError('Billing Contact Name is required');
+            return false;
+          }
+          if (_billingContactEmailController.text.trim().isEmpty) {
+            _showError('Billing Contact Email is required');
+            return false;
+          }
+          if (_billingContactPhoneController.text.trim().isEmpty) {
+            _showError('Billing Contact Phone is required');
+            return false;
+          }
+        }
+
+        while (_learners.length < _quantity) {
+          _learners.add(LearnerFormData());
+        }
+        while (_learners.length > _quantity) {
+          _learners.removeLast().dispose();
+        }
+
+        return true;
+
+      case 2: // Learner details
+        final learner = _learners[_currentLearnerIndex];
+        if (!learner.validate()) {
+          if (learner.fullNameController.text.trim().isEmpty) {
+            _showError('Full Name is required');
+          } else if (learner.emailController.text.trim().isEmpty) {
+            _showError('Email is required');
+          } else if (learner.phoneController.text.trim().isEmpty) {
+            _showError('Phone is required');
+          } else if (learner.idNumberController.text.trim().isEmpty) {
+            _showError('ID / Passport number is required');
+          } else if (learner.dobController.text.trim().isEmpty) {
+            _showError('Date of Birth is required');
+          } else if (learner.selectedGender == null) {
+            _showError('Gender is required');
+          } else if (learner.selectedCountry == null) {
+            _showError('Country is required');
+          } else if (!learner.termsAccepted) {
+            _showError('Please accept the terms and conditions');
+          } else {
+            _showError('Please check for errors in the form');
+          }
+          return false;
+        }
+        return true;
+
+      case 3: // Review
+        return true;
+
+      default:
+        return true;
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
+
+  Future<void> _proceedToPayment() async {
+    if (_isProcessing) return;
+
+    setState(() => _isProcessing = true);
+
+    try {
+      final metadata = _collectAllFormData();
+
+      final firstLearner = _learners.first;
+      final programId = widget.masterclass?.id.toString() ??
+          widget.courses?.map((c) => c.id).join(',') ??
+          'custom_bundle';
+
+      final finalAmount = _totalAmount;
+      final currency = CurrencyService.instance.userCurrency;
+      final country = _isCorporate
+          ? (_selectedCompanyCountry?.code ?? 'ZA')
+          : (_learners.first.selectedCountry?.code ?? 'ZA');
+      final type =
+          widget.masterclass != null ? 'masterclass' : 'custom_selection';
+
+      // 1. Minimal Metadata for Payment Intent (to create Order/User)
+      final paymentMetadata = {
+        'enrollment_type': type,
+        'program_id': programId,
+        'is_corporate': _isCorporate,
+        'country': country,
+        'currency': currency,
+        // Backend needs email to find/create user
+        if (_isCorporate)
+          'corporate_details': {
+            'contact_email': _companyEmailController.text.trim(),
+            'company_name': _companyNameController.text.trim(),
+          }
+        else
+          'individual_details': {
+            'email': firstLearner.emailController.text.trim(),
+            'full_name': firstLearner.fullNameController.text.trim(),
+          }
+      };
+
+      // 2. Full Payload for Enrollment Finalization (sent AFTER payment)
+      final enrollmentPayload = {
+        ...metadata,
+        'enrollment_type': type,
+        'program_id': programId,
+        'is_corporate': _isCorporate,
+        'country': country,
+        'currency': currency,
+        'amount': finalAmount,
+      };
+
+      final response = await ApiClient.initiatePayment(
+        programId: programId,
+        type: type,
+        amount: finalAmount,
+        metadata: paymentMetadata,
+      );
+
+      if (!mounted) return;
+
+      await PaymentProviderSelectionPage.show(
+        context,
+        reference: response['reference'] as String,
+        amount: finalAmount,
+        currency: currency,
+        country: country,
+        programId: programId,
+        programType: type,
+        paymentMetadata: paymentMetadata,
+        enrollmentPayload: enrollmentPayload,
+      );
+    } catch (e) {
+      if (mounted) {
+        _showError('Failed to start payment: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
+  double get _baseAmount {
+    if (widget.masterclass != null) {
+      return widget.masterclass!.priceUsd ?? 0.0;
+    }
+    // Custom selection courses: use price from API (already in local currency)
+    // or fall back to USD $100 per course
+    return widget.courses
+            ?.fold<double>(0.0, (sum, c) => sum + (c.price ?? 100.0)) ??
+        0.0;
+  }
+
+  double get _totalAmount {
+    final discount = (widget.masterclass != null && _isOnline) ? 200.0 : 0.0;
+    return (_baseAmount - discount) * _quantity;
+  }
+
+  Map<String, dynamic> _collectAllFormData() {
+    final learners = _learners.map((learner) {
+      return {
+        'full_name': learner.fullNameController.text.trim(),
+        'email': learner.emailController.text.trim(),
+        'phone': AfricanPhoneValidator.formatWithCountryCode(
+            learner.phoneController.text.trim(), learner.phoneIsoCode),
+        'id_number': learner.idNumberController.text.trim(),
+        'dob': learner.dobController.text.trim(),
+        'gender': learner.selectedGender,
+        'address': learner.addressController.text.trim(),
+        'state': learner.selectedState?.name,
+        'city':
+            learner.selectedCity?.name ?? learner.cityController.text.trim(),
+        'country': learner.selectedCountry?.name ?? learner.selectedCountryName,
+        'country_code': learner.selectedCountry?.code,
+        'postal_code': learner.postalCodeController.text.trim(),
+        'occupation': learner.occupationController.text.trim(),
+        'education_level': learner.selectedEducationLevel,
+        'institution': learner.institutionController.text.trim(),
+        'emergency_contact_name': learner.emergencyNameController.text.trim(),
+        'emergency_contact_phone': AfricanPhoneValidator.formatWithCountryCode(
+            learner.emergencyPhoneController.text.trim(),
+            learner.emergencyPhoneIsoCode),
+        'emergency_contact_relationship': learner.selectedEmergencyRelationship,
+        'dietary_requirements': learner.dietaryController.text.trim().isEmpty
+            ? 'n/a'
+            : learner.dietaryController.text.trim(),
+        'accessibility_needs':
+            learner.accessibilityController.text.trim().isEmpty
+                ? 'n/a'
+                : learner.accessibilityController.text.trim(),
+        'additional_notes': learner.notesController.text.trim().isEmpty
+            ? 'n/a'
+            : learner.notesController.text.trim(),
+        'terms_accepted': learner.termsAccepted,
+      };
+    }).toList();
+
+    final baseAmount = _baseAmount;
+
+    final discount =
+        widget.masterclass != null ? (_isOnline ? 200.0 : 0.0) : 0.0;
+
+    final data = {
+      'quantity': _quantity,
+      'is_corporate': _isCorporate,
+      'attendance_mode': _isOnline ? 'online' : 'physical',
+      'learners': learners,
+      'currency': CurrencyService.instance.userCurrency,
+      'original_amount_usd': baseAmount,
+      'discount_amount': discount,
+      'final_price_per_unit': baseAmount - discount,
+    };
+
+    if (_isCorporate) {
+      data['company'] = {
+        'name': _companyNameController.text.trim(),
+        'registration_number': _companyRegistrationController.text.trim(),
+        'tax_number': _companyTaxNumberController.text.trim(),
+        'email': _companyEmailController.text.trim(),
+        'phone': _companyPhoneController.text.trim(),
+        'website': _companyWebsiteController.text.trim(),
+        'address': _companyAddressController.text.trim(),
+        'state': _selectedCompanyState?.name,
+        'city': _selectedCompanyCity?.name,
+        'country': _selectedCompanyCountry?.name,
+        'country_code': _selectedCompanyCountry?.code,
+        'postal_code': _companyPostalCodeController.text.trim(),
+        'billing_contact_name': _billingContactNameController.text.trim(),
+        'billing_contact_email': _billingContactEmailController.text.trim(),
+        'billing_contact_phone': _billingContactPhoneController.text.trim(),
+        'industry': _companyIndustryController.text.trim(),
+        'company_size': _selectedCompanySize,
+        'payment_terms': _selectedPaymentTerms,
+      };
+    }
+
+    return data;
+  }
+
+  Future<void> _selectDate(
+      BuildContext context, LearnerFormData learner) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now().subtract(const Duration(days: 365 * 20)),
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+    );
+
+    if (picked != null && mounted) {
+      setState(() {
+        learner.dobController.text = DateFormat('yyyy-MM-dd').format(picked);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Dialog(
+      backgroundColor: colors.surface,
+      insetPadding: const EdgeInsets.all(16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800, maxHeight: 650),
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+                color: colors.outline.withValues(alpha: 0.2), width: 1),
+          ),
+          child: Column(
+            children: [
+              _buildHeader(colors),
+              Expanded(
+                child: Container(
+                  color: colors.surface,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: _buildStepContent(colors),
+                  ),
+                ),
+              ),
+              _buildNavigationButtons(colors),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(ColorScheme colors) {
+    final steps = ['Details', 'Type', 'Learner Info', 'Review'];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.masterclass != null
+                        ? 'Enroll in ${widget.masterclass!.title}'
+                        : 'Enroll in Course Bundle (${widget.courses!.length} items)',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Step ${_currentStep + 1} of ${steps.length}',
+                    style: TextStyle(fontSize: 14, color: colors.onSurface),
+                  ),
+                ],
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: List.generate(steps.length, (index) {
+              final isActive = index == _currentStep;
+              final isCompleted = index < _currentStep;
+              return Expanded(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isCompleted || isActive
+                              ? colors.primary
+                              : colors.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    if (index < steps.length - 1) const SizedBox(width: 4),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepContent(ColorScheme colors) {
+    switch (_currentStep) {
+      case 0:
+        return Form(key: _formKey0, child: _buildQuantityStep(colors));
+      case 1:
+        return Form(key: _formKey1, child: _buildEnrollmentTypeStep(colors));
+      case 2:
+        return Form(key: _formKey2, child: _buildLearnerInfoStep(colors));
+      case 3:
+        return _buildReviewStep(colors);
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildQuantityStep(ColorScheme colors) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.masterclass != null)
+          _buildMasterclassInfoCard(colors)
+        else
+          _buildCoursesInfoCard(colors),
+        const SizedBox(height: 24),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Number of Participants',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: _quantity > 1
+                          ? () => setState(() => _quantity--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                      iconSize: 32,
+                    ),
+                    const SizedBox(width: 16),
+                    Text(
+                      '$_quantity',
+                      style: const TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    IconButton(
+                      onPressed: () => setState(() => _quantity++),
+                      icon: const Icon(Icons.add_circle_outline),
+                      iconSize: 32,
+                    ),
+                    const Spacer(),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Total Amount',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        Text(
+                          CurrencyService.instance
+                              .formatUSDAmount(_totalAmount),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (_quantity > 1) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Price per participant: ${CurrencyService.instance.formatUSDAmount((_baseAmount) - (widget.masterclass != null && _isOnline ? 200 : 0))}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        // Attendance Mode Selection
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Attendance Mode',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildAttendanceModeCard(
+                        'Physical',
+                        Icons.apartment,
+                        'Attend at the venue',
+                        !_isOnline,
+                        () => setState(() => _isOnline = false),
+                        colors,
+                      ),
+                    ),
+                    if (widget.masterclass?.hasOnlineOption ?? true) ...[
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildAttendanceModeCard(
+                          'Online',
+                          Icons.laptop,
+                          widget.masterclass != null
+                              ? 'Join via BBB (\$200 Off)'
+                              : 'Join via Zoom/BBB',
+                          _isOnline,
+                          () {
+                            if (widget.courses == null) {
+                              setState(() => _isOnline = true);
+                            }
+                          },
+                          colors,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (widget.courses != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      'Note: Custom selection courses are online only.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAttendanceModeCard(
+    String title,
+    IconData icon,
+    String subtitle,
+    bool isSelected,
+    VoidCallback onTap,
+    ColorScheme colors,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? colors.primary.withValues(alpha: 0.1)
+              : colors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected
+                ? colors.primary
+                : colors.outline.withValues(alpha: 0.3),
+            width: 2,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              color: isSelected
+                  ? colors.primary
+                  : colors.onSurface.withValues(alpha: 0.5),
+              size: 32,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: isSelected ? colors.primary : colors.onSurface,
+              ),
+            ),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 11,
+                color: colors.onSurface.withValues(alpha: 0.6),
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMasterclassInfoCard(ColorScheme colors) {
+    final mc = widget.masterclass;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (mc?.streamType == 'professional')
+                        ? Colors.green.withValues(alpha: 0.1)
+                        : Colors.orange.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    mc!.streamType.toUpperCase(),
+                    style: TextStyle(
+                      color: mc.streamType == 'professional'
+                          ? Colors.green
+                          : Colors.orange,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  CurrencyService.instance.formatUSDAmount(mc.priceUsd ?? 0),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              mc.title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            if (mc.focusArea != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                mc.focusArea!,
+                style: TextStyle(fontSize: 14, color: colors.onSurface),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                if (widget.masterclass != null &&
+                    widget.masterclass!.startDate != null)
+                  _buildInfoChip(
+                    Icons.calendar_today,
+                    DateFormat('dd MMM yyyy')
+                        .format(widget.masterclass!.startDate!),
+                  ),
+                if (widget.masterclass != null &&
+                    widget.masterclass!.city != null)
+                  _buildInfoChip(
+                    Icons.location_on,
+                    '${widget.masterclass!.city}, ${widget.masterclass!.country ?? ""}',
+                  ),
+                if (widget.masterclass != null &&
+                    widget.masterclass!.venue != null)
+                  _buildInfoChip(Icons.business, widget.masterclass!.venue!),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCoursesInfoCard(ColorScheme colors) {
+    final totalCourses = widget.courses?.length ?? 0;
+    final totalPrice =
+        widget.courses?.fold(0.0, (sum, c) => sum + (c.price ?? 100.0)) ?? 0.0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Text(
+                    'COURSE BUNDLE',
+                    style: TextStyle(
+                      color: Colors.blue,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  CurrencyService.instance.formatPrice(totalPrice),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Custom Selection ($totalCourses Courses)',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            ...widget.courses!.take(3).map((c) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.check_circle_outline,
+                          size: 16, color: Colors.green),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          c.title,
+                          style: const TextStyle(fontSize: 14),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+            if (totalCourses > 3)
+              Text(
+                '+ ${totalCourses - 3} more courses',
+                style: TextStyle(fontSize: 12, color: colors.primary),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoChip(IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: Colors.grey[600]),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEnrollmentTypeStep(ColorScheme colors) {
+    return BlocProvider(
+      create: (context) => LocationBloc(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Select Enrollment Type',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: colors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _buildTypeCard(
+                  'Individual',
+                  Icons.person,
+                  'For individual learners',
+                  !_isCorporate,
+                  () => setState(() => _isCorporate = false),
+                  colors,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _buildTypeCard(
+                  'Corporate',
+                  Icons.business,
+                  'For company enrollments',
+                  _isCorporate,
+                  () => setState(() => _isCorporate = true),
+                  colors,
+                ),
+              ),
+            ],
+          ),
+          if (_isCorporate) ...[
+            const SizedBox(height: 24),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Company Information for Billing',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    TextField(
+                      controller: _companyNameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Company Name *',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _companyRegistrationController,
+                      decoration: const InputDecoration(
+                        labelText: 'Registration Number *',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _companyEmailController,
+                      decoration: const InputDecoration(
+                        labelText: 'Email *',
+                        border: OutlineInputBorder(),
+                      ),
+                      keyboardType: TextInputType.emailAddress,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildPhoneField(
+                      controller: _companyPhoneController,
+                      label: 'Company Phone *',
+                      currentIso: _companyPhoneIsoCode,
+                      onIsoChanged: (String newIso) {
+                        setState(() => _companyPhoneIsoCode = newIso);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _companyAddressController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Address *',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    BlocProvider(
+                      create: (context) => LocationBloc(),
+                      child: CascadingLocationDropdowns(
+                        key: const ValueKey('company_location_dropdown'),
+                        initialCountry: _selectedCompanyCountry,
+                        initialState: _selectedCompanyState,
+                        initialCity: _selectedCompanyCity,
+                        onLocationChanged: (country, state, city) {
+                          setState(() {
+                            _selectedCompanyCountry = country;
+                            _selectedCompanyState = state;
+                            _selectedCompanyCity = city;
+                            if (country != null) {
+                              _companyPhoneIsoCode = country.code;
+                              _billingContactPhoneIsoCode = country.code;
+                            }
+                          });
+                        },
+                        isRequired: true,
+                        countryLabel: 'Company Country *',
+                        cityLabel: 'Company City',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _companyPostalCodeController,
+                      decoration: const InputDecoration(
+                        labelText: 'Postal Code *',
+                        border: OutlineInputBorder(),
+                        hintText: 'Required for invoicing',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _companyTaxNumberController,
+                      decoration: const InputDecoration(
+                        labelText: 'Tax/VAT Number *',
+                        border: OutlineInputBorder(),
+                        hintText: 'Required for invoicing and tax purposes',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _companyWebsiteController,
+                      decoration: const InputDecoration(
+                        labelText: 'Website (Optional)',
+                        border: OutlineInputBorder(),
+                        hintText: 'https://',
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Billing Contact Information',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _billingContactNameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Billing Contact Name *',
+                        border: OutlineInputBorder(),
+                        hintText: 'Person responsible for invoices',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _billingContactEmailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Billing Contact Email *',
+                        border: OutlineInputBorder(),
+                        hintText: 'Email for invoice delivery',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildPhoneField(
+                      controller: _billingContactPhoneController,
+                      label: 'Billing Contact Phone *',
+                      currentIso: _billingContactPhoneIsoCode,
+                      onIsoChanged: (String newIso) {
+                        setState(() => _billingContactPhoneIsoCode = newIso);
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Additional Company Details',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _companyIndustryController,
+                      decoration: const InputDecoration(
+                        labelText: 'Industry (Optional)',
+                        border: OutlineInputBorder(),
+                        hintText: 'e.g., Technology, Finance, Healthcare',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('company_size_$_selectedCompanySize'),
+                      value: _selectedCompanySize,
+                      decoration: const InputDecoration(
+                        labelText: 'Company Size',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                            value: '1-10', child: Text('1-10 employees')),
+                        DropdownMenuItem(
+                            value: '11-50', child: Text('11-50 employees')),
+                        DropdownMenuItem(
+                            value: '51-200', child: Text('51-200 employees')),
+                        DropdownMenuItem(
+                            value: '201-500', child: Text('201-500 employees')),
+                        DropdownMenuItem(
+                            value: '500+', child: Text('500+ employees')),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedCompanySize = value);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('payment_terms_$_selectedPaymentTerms'),
+                      value: _selectedPaymentTerms,
+                      decoration: const InputDecoration(
+                        labelText: 'Preferred Payment Terms',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                            value: 'immediate',
+                            child: Text('Immediate Payment')),
+                        DropdownMenuItem(
+                            value: 'net7', child: Text('Net 7 Days')),
+                        DropdownMenuItem(
+                            value: 'net15', child: Text('Net 15 Days')),
+                        DropdownMenuItem(
+                            value: 'net30', child: Text('Net 30 Days')),
+                        DropdownMenuItem(
+                            value: 'net60', child: Text('Net 60 Days')),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedPaymentTerms = value);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTypeCard(
+    String title,
+    IconData icon,
+    String description,
+    bool selected,
+    VoidCallback onTap,
+    ColorScheme colors,
+  ) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: selected ? colors.primaryContainer : colors.surface,
+          border: Border.all(
+            color: selected ? colors.primary : colors.outlineVariant,
+            width: 2,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              size: 48,
+              color: selected ? colors.primary : colors.onSurface,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: selected ? colors.primary : colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: colors.onSurface),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLearnerInfoStep(ColorScheme colors) {
+    final learner = _learners[_currentLearnerIndex];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_quantity > 1) ...[
+          Text(
+            'Learner ${_currentLearnerIndex + 1} of $_quantity',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: colors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!learner.isExistingStudent) ...[
+                  TextFormField(
+                    controller: learner.fullNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Full Name *',
+                      border: OutlineInputBorder(),
+                    ),
+                    textCapitalization: TextCapitalization.words,
+                    validator: (val) => val?.trim().isEmpty ?? true
+                        ? 'Full Name is required'
+                        : null,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.emailController,
+                    decoration: const InputDecoration(
+                      labelText: 'Email Address *',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty)
+                        return 'Email is required';
+                      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
+                          .hasMatch(val.trim())) return 'Invalid email format';
+                      return null;
+                    },
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                  ),
+                  const SizedBox(height: 16),
+                ] else ...[
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                          color: colors.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle, color: colors.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Enrolling as ${learner.fullNameController.text}',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                learner.emailController.text,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: colors.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                _buildPhoneField(
+                  controller: learner.phoneController,
+                  label: 'Phone Number *',
+                  currentIso: learner.phoneIsoCode,
+                  onIsoChanged: (String newIso) {
+                    setState(() => learner.phoneIsoCode = newIso);
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.idNumberController,
+                  decoration: const InputDecoration(
+                    labelText: 'ID / Passport Number *',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (val) => val?.trim().isEmpty ?? true
+                      ? 'ID / Passport is required'
+                      : null,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.dobController,
+                  decoration: InputDecoration(
+                    labelText: 'Date of Birth *',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.calendar_today),
+                      onPressed: () => _selectDate(context, learner),
+                    ),
+                  ),
+                  readOnly: true,
+                  validator: (val) =>
+                      val?.isEmpty ?? true ? 'Date of Birth is required' : null,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(
+                      'learner_gender_${_currentLearnerIndex}_${learner.selectedGender}'),
+                  value: learner.selectedGender,
+                  decoration: const InputDecoration(
+                    labelText: 'Gender *',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'Male', child: Text('Male')),
+                    DropdownMenuItem(value: 'Female', child: Text('Female')),
+                    DropdownMenuItem(value: 'Other', child: Text('Other')),
+                    DropdownMenuItem(
+                      value: 'Prefer not to say',
+                      child: Text('Prefer not to say'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    setState(() => learner.selectedGender = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                BlocProvider(
+                  key: ValueKey('learner_location_bloc_$_currentLearnerIndex'),
+                  create: (context) => LocationBloc(),
+                  child: CascadingLocationDropdowns(
+                    key: ValueKey('learner_location_$_currentLearnerIndex'),
+                    initialCountry: learner.selectedCountry,
+                    initialState: learner.selectedState,
+                    initialCity: learner.selectedCity,
+                    onLocationChanged: (country, state, city) {
+                      setState(() {
+                        learner.selectedCountry = country;
+                        learner.selectedState = state;
+                        learner.selectedCity = city;
+                        learner.selectedCountryName = country?.name;
+                        if (country != null) {
+                          learner.phoneIsoCode = country.code;
+                          learner.emergencyPhoneIsoCode = country.code;
+                        }
+                      });
+                    },
+                    isRequired: true,
+                    countryLabel: 'Country *',
+                    cityLabel: 'City',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.addressController,
+                  decoration: const InputDecoration(
+                    labelText: 'Physical Address',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.postalCodeController,
+                  decoration: const InputDecoration(
+                    labelText: 'Postal Code',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.occupationController,
+                  decoration: const InputDecoration(
+                    labelText: 'Occupation / Job Title',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(
+                      'learner_edu_${_currentLearnerIndex}_${learner.selectedEducationLevel}'),
+                  value: learner.selectedEducationLevel,
+                  decoration: const InputDecoration(
+                    labelText: 'Highest Education Level',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'High School',
+                      child: Text('High School'),
+                    ),
+                    DropdownMenuItem(value: 'Diploma', child: Text('Diploma')),
+                    DropdownMenuItem(
+                      value: 'Bachelor’s Degree',
+                      child: Text('Bachelor’s Degree'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Honours Degree',
+                      child: Text('Honours Degree'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Master’s Degree',
+                      child: Text('Master’s Degree'),
+                    ),
+                    DropdownMenuItem(value: 'PhD', child: Text('PhD')),
+                  ],
+                  onChanged: (value) {
+                    setState(() => learner.selectedEducationLevel = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.institutionController,
+                  decoration: const InputDecoration(
+                    labelText: 'Institution (if applicable)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Emergency Contact',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.emergencyNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Emergency Contact Name',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _buildPhoneField(
+                  controller: learner.emergencyPhoneController,
+                  label: 'Emergency Contact Phone *',
+                  currentIso: learner.emergencyPhoneIsoCode,
+                  onIsoChanged: (String newIso) {
+                    setState(() => learner.emergencyPhoneIsoCode = newIso);
+                  },
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(
+                      'learner_rel_${_currentLearnerIndex}_${learner.selectedEmergencyRelationship}'),
+                  value: learner.selectedEmergencyRelationship,
+                  decoration: const InputDecoration(
+                    labelText: 'Relationship to Emergency Contact',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'Parent', child: Text('Parent')),
+                    DropdownMenuItem(value: 'Spouse', child: Text('Spouse')),
+                    DropdownMenuItem(value: 'Sibling', child: Text('Sibling')),
+                    DropdownMenuItem(value: 'Friend', child: Text('Friend')),
+                    DropdownMenuItem(
+                        value: 'Colleague', child: Text('Colleague')),
+                    DropdownMenuItem(value: 'Other', child: Text('Other')),
+                  ],
+                  onChanged: (value) {
+                    setState(
+                      () => learner.selectedEmergencyRelationship = value,
+                    );
+                  },
+                ),
+                const SizedBox(height: 24),
+                TextFormField(
+                  controller: learner.dietaryController,
+                  decoration: const InputDecoration(
+                    labelText: 'Dietary Requirements (if any)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.accessibilityController,
+                  decoration: const InputDecoration(
+                    labelText: 'Accessibility / Special Needs',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.notesController,
+                  decoration: const InputDecoration(
+                    labelText: 'Additional Notes',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Checkbox(
+                      value: learner.termsAccepted,
+                      onChanged: (value) {
+                        setState(() {
+                          learner.termsAccepted = value ?? false;
+                        });
+                      },
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'I accept the terms and conditions and privacy policy',
+                        style: TextStyle(fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReviewStep(ColorScheme colors) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Review Your Enrollment',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: colors.onSurface,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Enrollment Summary',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: colors.primary,
+                  ),
+                ),
+                const Divider(),
+                _buildReviewRow(
+                    'Program',
+                    widget.masterclass?.title ??
+                        'Course Bundle (${widget.courses?.length ?? 0} items)'),
+                _buildReviewRow('Participants', '$_quantity'),
+                _buildReviewRow(
+                  'Total Amount',
+                  CurrencyService.instance.formatUSDAmount(_totalAmount),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _isCorporate
+                      ? 'Corporate Enrollment'
+                      : 'Individual Enrollment',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                if (_isCorporate) ...[
+                  const Divider(),
+                  _buildReviewRow('Company', _companyNameController.text),
+                  _buildReviewRow(
+                    'Country',
+                    _selectedCompanyCountry?.name ?? '—',
+                  ),
+                  _buildReviewRow(
+                    'Billing Contact',
+                    _billingContactNameController.text,
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const Text(
+                  'Learners:',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                ..._learners.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final learner = entry.value;
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      '${index + 1}. ${learner.fullNameController.text} (${learner.emailController.text})',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReviewRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.grey)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNavigationButtons(ColorScheme colors) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          if (_currentStep > 0)
+            OutlinedButton(
+              onPressed: _isProcessing ? null : _previousStep,
+              child: const Text('Back'),
+            ),
+          const Spacer(),
+          ElevatedButton(
+            onPressed: _isProcessing
+                ? null
+                : (_currentStep == 3 ? _proceedToPayment : _nextStep),
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(140, 48),
+            ),
+            child: _isProcessing
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  )
+                : Text(_currentStep == 3 ? 'Proceed to Payment' : 'Next'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhoneField({
+    required TextEditingController controller,
+    required String label,
+    required String currentIso,
+    required Function(String) onIsoChanged,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final validatorCountries =
+        AfricanPhoneValidator.africanPhoneInfo.keys.toList();
+    final info = AfricanPhoneValidator.getInfoForCountry(currentIso);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 130,
+          height: 56,
+          decoration: BoxDecoration(
+            border: Border.all(color: colors.outline.withValues(alpha: 0.5)),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: currentIso,
+              isExpanded: true,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              items: validatorCountries.map((iso) {
+                final countryInfo =
+                    AfricanPhoneValidator.getInfoForCountry(iso);
+                return DropdownMenuItem<String>(
+                  value: iso,
+                  child: Row(
+                    children: [
+                      Image.network(
+                        'https://flagcdn.com/w20/${iso.toLowerCase()}.png',
+                        width: 20,
+                        errorBuilder: (_, __, ___) =>
+                            const Icon(Icons.flag, size: 20),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(countryInfo?.countryCode ?? ''),
+                    ],
+                  ),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) onIsoChanged(val);
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextFormField(
+            controller: controller,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(info?.maxDigits ?? 15),
+            ],
+            decoration: InputDecoration(
+              labelText: label,
+              border: const OutlineInputBorder(),
+              errorStyle: const TextStyle(fontSize: 10),
+              counterText: "", // Hide counter
+            ),
+            maxLength: info?.maxDigits,
+            validator: (value) {
+              if (value == null || value.isEmpty) return 'Required';
+              final phoneInfo =
+                  AfricanPhoneValidator.getInfoForCountry(currentIso);
+              if (phoneInfo != null) {
+                final digits = value.replaceAll(RegExp(r'\D'), '');
+                if (digits.length < phoneInfo.minDigits) {
+                  return 'Minimum ${phoneInfo.minDigits} digits required';
+                }
+                if (digits.length > phoneInfo.maxDigits) {
+                  return 'Maximum ${phoneInfo.maxDigits} digits exceeded';
+                }
+              }
+              return null;
+            },
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class LearnerFormData {
+  final fullNameController = TextEditingController();
+  final emailController = TextEditingController();
+  final phoneController = TextEditingController();
+  String phoneIsoCode = 'ZA';
+  String? formattedPhoneNumber;
+  bool isPhoneValid = false;
+  bool isExistingStudent = false;
+
+  final idNumberController = TextEditingController();
+  final dobController = TextEditingController();
+  String? selectedGender;
+
+  final addressController = TextEditingController();
+  final postalCodeController = TextEditingController();
+  final cityController = TextEditingController();
+
+  location_models.Country? selectedCountry;
+  location_models.State? selectedState;
+  location_models.City? selectedCity;
+  String? selectedCountryName;
+
+  final occupationController = TextEditingController();
+  String? selectedEducationLevel;
+  final institutionController = TextEditingController();
+
+  final emergencyNameController = TextEditingController();
+  final emergencyPhoneController = TextEditingController();
+  String emergencyPhoneIsoCode = 'ZA';
+  String? formattedEmergencyPhone;
+  bool isEmergencyPhoneValid = false;
+
+  String? selectedEmergencyRelationship;
+
+  final dietaryController = TextEditingController(text: 'n/a');
+  final accessibilityController = TextEditingController(text: 'n/a');
+  final notesController = TextEditingController(text: 'n/a');
+
+  bool termsAccepted = false;
+
+  void dispose() {
+    fullNameController.dispose();
+    emailController.dispose();
+    phoneController.dispose();
+    idNumberController.dispose();
+    dobController.dispose();
+    addressController.dispose();
+    postalCodeController.dispose();
+    cityController.dispose();
+    occupationController.dispose();
+    institutionController.dispose();
+    emergencyNameController.dispose();
+    emergencyPhoneController.dispose();
+    dietaryController.dispose();
+    accessibilityController.dispose();
+    notesController.dispose();
+  }
+
+  bool validate() {
+    if (fullNameController.text.trim().isEmpty) return false;
+    if (emailController.text.trim().isEmpty) return false;
+    if (phoneController.text.trim().isEmpty) return false;
+
+    // Digit length validation
+    final info = AfricanPhoneValidator.getInfoForCountry(phoneIsoCode);
+    if (info != null) {
+      final digits = phoneController.text.replaceAll(RegExp(r'\D'), '');
+      if (digits.length < info.minDigits || digits.length > info.maxDigits)
+        return false;
+    }
+
+    if (idNumberController.text.trim().isEmpty) return false;
+    if (dobController.text.trim().isEmpty) return false;
+    if (selectedGender == null) return false;
+    if (selectedCountry == null) return false;
+    if (selectedState == null) return false; // Added this line
+    if (!termsAccepted) return false;
+
+    return true;
+  }
+}

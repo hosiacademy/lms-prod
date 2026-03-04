@@ -1,0 +1,618 @@
+# apps/learner_portal/views.py
+from rest_framework import viewsets, status
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from django.shortcuts import get_object_or_404
+from django.db.models import Q, Count
+from django.utils import timezone
+from django.contrib.contenttypes.models import ContentType
+
+from .models import (
+    StudentProfile, Wishlist, CourseCart, CourseCartItem,
+    CourseProvider, CourseCatalogItem
+)
+from apps.payments.models import Order
+import uuid
+from .serializers import (
+    LearnerProfileSerializer, WishlistSerializer,
+    CourseCartSerializer, CourseCartItemSerializer,
+    AddToCartSerializer, CourseProviderSerializer,
+    CourseCatalogItemSerializer, CountrySerializer,
+    StateSerializer, CitySerializer
+)
+from apps.localization.models import Country, State, City
+
+
+class LearnerProfileViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing learner profiles and previous payment details
+    """
+    serializer_class = LearnerProfileSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Filter to current user's profile"""
+        return StudentProfile.objects.filter(user=self.request.user)
+
+    @action(detail=False, methods=['get'])
+    def me(self, request):
+        """Get current user's profile"""
+        profile, created = StudentProfile.objects.get_or_create(user=request.user)
+        serializer = self.get_serializer(profile)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['post'])
+    def update_company_details(self, request):
+        """Update company details after successful payment"""
+        profile, created = StudentProfile.objects.get_or_create(user=request.user)
+
+        company_details = request.data.get('company_details', {})
+        profile.update_company_details(company_details)
+
+        serializer = self.get_serializer(profile)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def company_details(self, request):
+        """Get previous company details for reuse"""
+        try:
+            profile = StudentProfile.objects.get(user=request.user)
+            if profile.has_company_payment_history:
+                return Response({
+                    'has_history': True,
+                    'details': profile.get_company_details()
+                })
+            return Response({'has_history': False})
+        except StudentProfile.DoesNotExist:
+            return Response({'has_history': False})
+
+    @action(detail=False, methods=['get'])
+    def check_existing_student(self, request):
+        """
+        Check if user is an existing student with prior enrollments.
+        Returns student data if they exist, used to skip personal info collection.
+        """
+        from apps.payments.models import Enrollment
+        
+        try:
+            profile = StudentProfile.objects.get(user=request.user)
+            
+            # Check if user has any completed enrollments
+            has_enrollments = Enrollment.objects.filter(
+                user=request.user,
+                status__in=['enrolled', 'completed']
+            ).exists()
+            
+            if has_enrollments:
+                return Response({
+                    'is_existing_student': True,
+                    'student_data': {
+                        'name': request.user.get_full_name() or request.user.username,
+                        'email': request.user.email,
+                        'phone': profile.phone or '',
+                        'country': profile.country or '',
+                        'city': profile.city or '',
+                        'has_company_history': profile.has_company_payment_history,
+                    }
+                })
+            else:
+                return Response({
+                    'is_existing_student': False,
+                    'student_data': None
+                })
+        except StudentProfile.DoesNotExist:
+            return Response({
+                'is_existing_student': False,
+                'student_data': None
+            })
+
+
+class WishlistViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing wishlist items and marketing lead tracking
+    """
+    serializer_class = WishlistSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Filter to current user's wishlist"""
+        return Wishlist.objects.filter(user=self.request.user).order_by('-created_at')
+
+    def perform_create(self, serializer):
+        """Auto-assign current user"""
+        serializer.save(user=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def move_to_cart(self, request, pk=None):
+        """Move wishlist item to cart"""
+        wishlist_item = self.get_object()
+
+        # Get or create active cart
+        cart, created = CourseCart.objects.get_or_create(
+            user=request.user,
+            status='active',
+            defaults={'total_courses': 0, 'total_amount': 0}
+        )
+
+        # Check if already in cart
+        existing_item = CourseCartItem.objects.filter(
+            cart=cart,
+            content_type=wishlist_item.content_type,
+            object_id=wishlist_item.object_id
+        ).first()
+
+        if existing_item:
+            return Response(
+                {'error': 'Course already in cart'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Get price from course
+        course = wishlist_item.course
+        price = getattr(course, 'price', 0)
+
+        # Create cart item
+        cart_item = CourseCartItem.objects.create(
+            cart=cart,
+            content_type=wishlist_item.content_type,
+            object_id=wishlist_item.object_id,
+            training_type=wishlist_item.training_type,
+            price=price,
+            added_from_wishlist=True
+        )
+
+        # Mark wishlist item as converted
+        wishlist_item.converted_to_cart = True
+        wishlist_item.save()
+
+        # Recalculate cart totals
+        cart.recalculate_totals()
+
+        return Response({
+            'message': 'Course moved to cart',
+            'cart_item_id': cart_item.id,
+            'cart_id': cart.id
+        })
+
+    @action(detail=False, methods=['get'])
+    def by_training_type(self, request):
+        """Get wishlist items grouped by training type"""
+        training_type = request.query_params.get('type')
+        queryset = self.get_queryset()
+
+        if training_type:
+            queryset = queryset.filter(training_type=training_type)
+
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def unconverted(self, request):
+        """Get wishlist items not yet converted to cart or enrollment"""
+        queryset = self.get_queryset().filter(
+            converted_to_cart=False,
+            converted_to_enrollment=False
+        )
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+
+class CourseCartViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing course cart and checkout
+    """
+    serializer_class = CourseCartSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Filter to current user's carts"""
+        return CourseCart.objects.filter(user=self.request.user).order_by('-created_at')
+
+    @action(detail=False, methods=['get'])
+    def active(self, request):
+        """Get or create active cart"""
+        cart, created = CourseCart.objects.get_or_create(
+            user=request.user,
+            status='active',
+            defaults={'total_courses': 0, 'total_amount': 0}
+        )
+        serializer = self.get_serializer(cart)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def add_item(self, request, pk=None):
+        """Add course to cart (drag-and-drop from catalog)"""
+        cart = self.get_object()
+
+        serializer = AddToCartSerializer(
+            data=request.data,
+            context={'request': request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        # Get validated course and content type from context
+        course = serializer.context['course']
+        content_type = serializer.context['content_type']
+
+        # Check if already in cart
+        existing_item = CourseCartItem.objects.filter(
+            cart=cart,
+            content_type=content_type,
+            object_id=serializer.validated_data['object_id']
+        ).exists()
+
+        if existing_item:
+            return Response(
+                {'error': 'Course already in cart'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Get price from course
+        price = getattr(course, 'price', 0)
+
+        # Create cart item
+        cart_item = CourseCartItem.objects.create(
+            cart=cart,
+            content_type=content_type,
+            object_id=serializer.validated_data['object_id'],
+            training_type=serializer.validated_data['training_type'],
+            price=price,
+            added_from_wishlist=serializer.validated_data.get('from_wishlist', False)
+        )
+
+        # If from wishlist, mark wishlist item as converted
+        if serializer.validated_data.get('from_wishlist'):
+            Wishlist.objects.filter(
+                user=request.user,
+                content_type=content_type,
+                object_id=serializer.validated_data['object_id']
+            ).update(converted_to_cart=True)
+
+        # Recalculate cart totals
+        cart.recalculate_totals()
+
+        serializer = CourseCartItemSerializer(cart_item)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'])
+    def remove_item(self, request, pk=None):
+        """Remove course from cart"""
+        cart = self.get_object()
+        item_id = request.data.get('item_id')
+
+        try:
+            cart_item = CourseCartItem.objects.get(id=item_id, cart=cart)
+            cart_item.delete()
+            cart.recalculate_totals()
+            return Response({'message': 'Item removed from cart'})
+        except CourseCartItem.DoesNotExist:
+            return Response(
+                {'error': 'Cart item not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=['post'])
+    def clear(self, request, pk=None):
+        """Clear all items from cart"""
+        cart = self.get_object()
+        cart.items.all().delete()
+        cart.recalculate_totals()
+        return Response({'message': 'Cart cleared'})
+
+    @action(detail=True, methods=['post'])
+    def checkout(self, request, pk=None):
+        """Initiate checkout process"""
+        cart = self.get_object()
+
+        if cart.items.count() == 0:
+            return Response(
+                {'error': 'Cannot checkout empty cart'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Update cart status
+        cart.status = 'checkout'
+        cart.save()
+
+        # Get company details preference
+        use_previous_details = request.data.get('use_previous_company_details', False)
+        is_corporate = request.data.get('is_corporate_enrollment', False)
+
+        cart.use_previous_company_details = use_previous_details
+        cart.is_corporate_enrollment = is_corporate
+        cart.save()
+
+        # Create Order for payment system
+        course_ids = list(cart.items.values_list('object_id', flat=True))
+        
+        order = Order.objects.create(
+            user=request.user,
+            tracking=f"CART-{uuid.uuid4().hex[:12].upper()}",
+            amount=cart.total_amount,
+            currency=cart.currency,
+            status='pending',
+            metadata={
+                'cart_id': cart.id,
+                'enrollment_type': 'custom_selection',
+                'is_corporate': is_corporate,
+                'use_previous_details': use_previous_details,
+                'course_ids': course_ids,
+                'total_courses': cart.total_courses,
+            }
+        )
+
+        return Response({
+            'message': 'Cart ready for checkout',
+            'cart_id': cart.id,
+            'order_id': order.tracking,
+            'total_amount': str(cart.total_amount),
+            'currency': cart.currency,
+            'total_courses': cart.total_courses,
+            'proceed_to_payment': True
+        })
+
+
+class CourseCatalogViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for browsing course catalog (custom selection enrollment)
+    Only shows courses from active providers
+    """
+    serializer_class = CourseCatalogItemSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Get active courses from active providers"""
+        return CourseCatalogItem.objects.filter(
+            is_active=True,
+            provider__is_active=True
+        ).select_related('provider', 'content_type').order_by('display_order', '-is_featured')
+
+    def list(self, request):
+        """List catalog with filters"""
+        queryset = self.get_queryset()
+
+        # Filter by training type
+        training_type = request.query_params.get('training_type')
+        if training_type:
+            queryset = queryset.filter(training_type=training_type)
+
+        # Filter by provider
+        provider_id = request.query_params.get('provider')
+        if provider_id:
+            queryset = queryset.filter(provider_id=provider_id)
+
+        # Filter by featured
+        featured = request.query_params.get('featured')
+        if featured == 'true':
+            queryset = queryset.filter(is_featured=True)
+
+        # Search by title
+        search = request.query_params.get('search')
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search) |
+                Q(description__icontains=search)
+            )
+
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def by_training_type(self, request):
+        """Get catalog items grouped by training type"""
+        training_type = request.query_params.get('type')
+        if not training_type:
+            return Response(
+                {'error': 'training_type parameter required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        queryset = self.get_queryset().filter(training_type=training_type)
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def add_to_wishlist(self, request, pk=None):
+        """Add catalog item to wishlist"""
+        catalog_item = self.get_object()
+
+        # Check if already in wishlist
+        existing = Wishlist.objects.filter(
+            user=request.user,
+            content_type=catalog_item.content_type,
+            object_id=catalog_item.object_id
+        ).exists()
+
+        if existing:
+            return Response(
+                {'error': 'Course already in wishlist'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Create wishlist item
+        wishlist_item = Wishlist.objects.create(
+            user=request.user,
+            content_type=catalog_item.content_type,
+            object_id=catalog_item.object_id,
+            training_type=catalog_item.training_type,
+            interest_level='medium',
+            notes=request.data.get('reason', '')  # specific reason
+        )
+
+        # Update catalog item stats
+        catalog_item.total_wishlist_adds += 1
+        catalog_item.save()
+
+        serializer = WishlistSerializer(wishlist_item)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def add_to_cart(self, request, pk=None):
+        """Add catalog item directly to cart (drag-and-drop)"""
+        catalog_item = self.get_object()
+
+        # Get or create active cart
+        cart, created = CourseCart.objects.get_or_create(
+            user=request.user,
+            status='active',
+            defaults={'total_courses': 0, 'total_amount': 0}
+        )
+
+        # Check if already in cart
+        existing = CourseCartItem.objects.filter(
+            cart=cart,
+            content_type=catalog_item.content_type,
+            object_id=catalog_item.object_id
+        ).exists()
+
+        if existing:
+            return Response(
+                {'error': 'Course already in cart'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Create cart item
+        cart_item = CourseCartItem.objects.create(
+            cart=cart,
+            content_type=catalog_item.content_type,
+            object_id=catalog_item.object_id,
+            training_type=catalog_item.training_type,
+            price=catalog_item.price
+        )
+
+        # Recalculate cart totals
+        cart.recalculate_totals()
+
+        serializer = CourseCartItemSerializer(cart_item)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class CourseProviderViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for browsing course providers
+    Only shows active providers in custom enrollment catalog
+    """
+    serializer_class = CourseProviderSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Get only active providers"""
+        return CourseProvider.objects.filter(is_active=True).order_by('display_order')
+
+    @action(detail=True, methods=['get'])
+    def courses(self, request, pk=None):
+        """Get all courses from this provider"""
+        provider = self.get_object()
+        catalog_items = CourseCatalogItem.objects.filter(
+            provider=provider,
+            is_active=True
+        ).order_by('display_order')
+
+        serializer = CourseCatalogItemSerializer(catalog_items, many=True)
+        return Response(serializer.data)
+
+
+# Cascading Dropdown Views
+class CountryViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for countries in cascading dropdown
+    """
+    serializer_class = CountrySerializer
+    permission_classes = [AllowAny]
+    queryset = Country.objects.all().order_by('name')
+
+    def get_serializer_context(self):
+        """Add flag to include states if requested"""
+        context = super().get_serializer_context()
+        context['include_states'] = self.request.query_params.get('include_states') == 'true'
+        return context
+
+
+class StateViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for states in cascading dropdown
+    Filter by country
+    """
+    serializer_class = StateSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        """Filter by country if provided"""
+        queryset = State.objects.all().order_by('name')
+
+        country_id = self.request.query_params.get('country')
+        country_code = self.request.query_params.get('country_code')
+
+        if country_id:
+            queryset = queryset.filter(country_id=country_id)
+        elif country_code:
+            queryset = queryset.filter(country__code=country_code)
+
+        return queryset
+
+    def get_serializer_context(self):
+        """Add flag to include cities if requested"""
+        context = super().get_serializer_context()
+        context['include_cities'] = self.request.query_params.get('include_cities') == 'true'
+        return context
+
+
+class CityViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for cities in cascading dropdown
+    Filter by state
+    """
+    serializer_class = CitySerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        """Filter by state if provided"""
+        queryset = City.objects.all().order_by('name')
+
+        state_id = self.request.query_params.get('state')
+        country_id = self.request.query_params.get('country')
+
+        if state_id:
+            queryset = queryset.filter(state_id=state_id)
+        elif country_id:
+            queryset = queryset.filter(state__country_id=country_id)
+
+        return queryset
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def get_content_types(request):
+    """
+    Return content type IDs for course models.
+
+    This endpoint helps the frontend determine the correct content_type_id
+    to use when adding items to cart/wishlist.
+
+    Returns:
+        {
+            "masterclass": 12,
+            "learnershipprogramme": 13,
+            "aicertscourse": 14,
+            "offering": 15,
+            "course": 16
+        }
+    """
+    models = [
+        'masterclass',
+        'learnershipprogramme',
+        'aicertscourse',
+        'offering',  # Industry training
+        'course',    # Generic course
+    ]
+
+    content_types = {}
+    for model_name in models:
+        try:
+            ct = ContentType.objects.get(model=model_name)
+            content_types[model_name] = ct.id
+        except ContentType.DoesNotExist:
+            content_types[model_name] = None
+
+    return Response(content_types)

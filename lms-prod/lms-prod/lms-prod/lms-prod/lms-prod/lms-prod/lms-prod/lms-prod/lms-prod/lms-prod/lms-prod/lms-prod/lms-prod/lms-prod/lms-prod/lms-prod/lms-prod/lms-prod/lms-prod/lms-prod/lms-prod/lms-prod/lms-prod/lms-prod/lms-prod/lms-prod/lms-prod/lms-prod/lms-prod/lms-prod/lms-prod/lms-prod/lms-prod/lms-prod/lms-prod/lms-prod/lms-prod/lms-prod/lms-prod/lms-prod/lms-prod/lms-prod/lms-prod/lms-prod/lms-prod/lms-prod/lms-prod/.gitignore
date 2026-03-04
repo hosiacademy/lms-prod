@@ -1,0 +1,169 @@
+# ==================== PYTHON ====================
+*.py[cod]
+*$py.class
+__pycache__/
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ==================== VIRTUAL ENVIRONMENTS ====================
+venv/
+ENV/
+env/
+.venv
+backend/venv/
+backend/ENV/
+backend/env/
+
+# ==================== DJANGO ====================
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+/backend/db.sqlite3
+/backend/db.sqlite3-journal
+
+# Media and static files
+/backend/media/
+/backend/staticfiles/
+/backend/static/
+
+# ==================== SENSITIVE FILES ====================
+.env
+.env.local
+.env.*.local
+*.env
+backend/.env
+backend/.env.local
+backend/.env.production
+backend/.env.staging
+frontend/.env
+frontend/.env.local
+
+# Secrets and credentials
+secrets.json
+credentials.json
+*.pem
+*.key
+*.crt
+.pgpass
+*.ppk
+
+# ==================== FLUTTER/DART ====================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+frontend/build/
+frontend/.dart_tool/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/.packages
+flutter/
+
+# Flutter/Dart coverage
+coverage/
+*.coverage
+.coverage.*
+
+# ==================== IDEs ====================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+*.iml
+.project
+.settings/
+.classpath
+
+# ==================== NODE ====================
+node_modules/
+npm-debug.log
+yarn-error.log
+yarn-debug.log
+.npm
+.yarn/
+.pnpm-debug.log
+.nvm/
+
+# ==================== TESTING ====================
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.hypothesis/
+*.cover
+*.py,cover
+.cache
+nosetests.xml
+coverage.xml
+*.coveragerc
+
+# ==================== CELERY ====================
+celerybeat-schedule
+celerybeat.pid
+
+# ==================== LOGS ====================
+*.log
+logs/
+backend/logs/
+*.log.*
+
+# ==================== BACKUP FILES ====================
+*.bak
+*.backup
+*.sql
+*.dump
+
+# ==================== OS SPECIFIC ====================
+Thumbs.db
+Desktop.ini
+.Spotlight-V100
+.Trashes
+
+# ==================== TEMPORARY FILES ====================
+tmp/
+temp/
+*.tmp
+*.temp
+
+# ==================== DEPLOYMENT ====================
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# ==================== KUBERNETES SECRETS ====================
+*-secret.yaml
+*secret*.yaml
+
+# ==================== DOCKER ====================
+.dockerignore
+docker-compose.override.yml
+
+# ==================== MISC ====================
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/

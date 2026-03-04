@@ -1,0 +1,285 @@
+import '../../core/config/environment.dart';
+
+class Course {
+  final String id;
+  final String title;
+  final String? featureImageUrl;
+  final String? certificateBadgeUrl;
+  final String? description;
+  final String? industry;
+  final String? certificationLevel;
+  final String? roleType;
+  final String? country;
+  final String? countryCode;
+  final String? city;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final String? status;
+  final double? price;
+  final int? durationHours;
+  final bool? active;
+
+  final String? externalId;
+
+  // Course type for enrollment routing
+  final String?
+      courseType; // 'masterclass', 'learnership', 'industry_training', 'custom_selection'
+
+  // New fields for enhanced UI
+  final double? rating;
+  final int? studentCount;
+  final String? instructorName;
+  final String? instructorAvatar;
+  final bool isWishlisted;
+  final bool isInCart;
+
+  Course({
+    required this.id,
+    required this.title,
+    this.externalId,
+    this.featureImageUrl,
+    this.certificateBadgeUrl,
+    this.description,
+    this.industry,
+    this.certificationLevel,
+    this.roleType,
+    this.country,
+    this.countryCode,
+    this.city,
+    this.startDate,
+    this.endDate,
+    this.status,
+    this.price,
+    this.durationHours,
+    this.active,
+    this.courseType,
+    this.rating,
+    this.studentCount,
+    this.instructorName,
+    this.instructorAvatar,
+    this.isWishlisted = false,
+    this.isInCart = false,
+    this.localPrice,
+    this.localCurrency,
+    this.pricePackage,
+    this.packageName,
+    this.isInPackage = false,
+  });
+
+  // Localized pricing
+  final String? localPrice;
+  final String? localCurrency;
+
+  // Package info
+  final double? pricePackage;
+  final String? packageName;
+  final bool isInPackage;
+
+  factory Course.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(String? dateString) {
+      if (dateString == null) return null;
+      try {
+        return DateTime.parse(dateString);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Auto-proxy AICerts images to avoid CORS issues
+    String? proxiedImageUrl = json['feature_image_url'] as String?;
+    if (proxiedImageUrl != null &&
+        (proxiedImageUrl.contains('aicerts.ai') ||
+            proxiedImageUrl.contains('wp-content/uploads'))) {
+      if (!proxiedImageUrl.contains('proxy/image')) {
+        final absoluteUrl = proxiedImageUrl.startsWith('http')
+            ? proxiedImageUrl
+            : 'https://www.aicerts.ai${proxiedImageUrl.startsWith('/') ? '' : '/'}$proxiedImageUrl';
+
+        // Use the environment-aware base URL instead of a hardcoded hostname
+        // so the proxy works correctly in dev, staging, and production.
+        final proxyBase = Environment.apiBaseUrl;
+        proxiedImageUrl =
+            '$proxyBase/api/v1/courses/masterclasses/proxy/image/?url=${Uri.encodeComponent(absoluteUrl)}';
+        if (absoluteUrl.toLowerCase().endsWith('.svg')) {
+          proxiedImageUrl += '&format=svg';
+        }
+      }
+    }
+
+    return Course(
+      id: json['id']?.toString() ?? json['lms_course_id']?.toString() ?? '',
+      title: json['title'] as String? ??
+          json['name'] as String? ??
+          'Untitled Course',
+      externalId: json['external_id']?.toString(),
+      featureImageUrl: proxiedImageUrl,
+      certificateBadgeUrl: json['certificate_badge_url'] as String?,
+      description: _decodeHtml(json['description'] as String?),
+      industry: json['industry'] as String?,
+      certificationLevel: json['certification_level'] as String?,
+      roleType: json['role_type'] as String?,
+      country: json['country'] as String?,
+      countryCode: json['country_code'] as String?,
+      city: json['city'] as String?,
+      startDate: parseDate(json['start_date'] as String?),
+      endDate: parseDate(json['end_date'] as String?),
+      status: json['status'] as String?,
+      price: json['price'] != null
+          ? double.tryParse(json['price'].toString())
+          : json['price_usd'] != null
+              ? double.tryParse(json['price_usd'].toString())
+              : json['our_price_usd'] != null
+                  ? double.tryParse(json['our_price_usd'].toString())
+                  : null,
+      durationHours: json['duration_hours'] as int? ?? json['duration'] as int?,
+      active: json['active'] as bool?,
+      courseType:
+          json['course_type'] as String? ?? json['training_type'] as String?,
+      rating: json['rating'] != null
+          ? double.tryParse(json['rating'].toString())
+          : null,
+      studentCount:
+          json['student_count'] as int? ?? json['students_count'] as int?,
+      instructorName:
+          json['instructor_name'] as String? ?? json['instructor'] as String?,
+      instructorAvatar: json['instructor_avatar'] as String?,
+      isWishlisted: json['is_wishlisted'] as bool? ?? false,
+      isInCart: json['is_in_cart'] as bool? ?? false,
+      localPrice: json['local_price']?.toString() ??
+          json['formatted_price']?.toString(),
+      localCurrency:
+          json['local_currency']?.toString() ?? json['currency']?.toString(),
+      pricePackage: json['price_package'] != null
+          ? double.tryParse(json['price_package'].toString())
+          : null,
+      packageName: json['package_name'] as String?,
+      isInPackage: json['is_in_package'] as bool? ?? false,
+    );
+  }
+
+  // Helper getters
+  String get displayTitle => _decodeHtml(title);
+
+  static String _decodeHtml(String? html) {
+    if (html == null || html.isEmpty) return html ?? '';
+
+    // Replace common block tags with newlines to preserve some structure
+    String cleaned = html
+        .replaceAll(RegExp(r'<li>', caseSensitive: false), '• ')
+        .replaceAll(RegExp(r'</li>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'</p>|<br\s*/?>', caseSensitive: false), '\n\n')
+        .replaceAll(RegExp(r'</div>', caseSensitive: false), '\n');
+
+    final htmlTagRegExp =
+        RegExp(r'<[^>]*>', multiLine: true, caseSensitive: false);
+
+    return cleaned
+        .replaceAll(htmlTagRegExp, '') // Remove remaining tags
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&#039;', "'")
+        .replaceAll('&#8211;', '-') // En-dash
+        .replaceAll('&#8212;', '--') // Em-dash
+        .replaceAll('&#8216;', "'") // Left single quote
+        .replaceAll('&#8217;', "'") // Right single quote
+        .replaceAll('&#8220;', '"') // Left double quote
+        .replaceAll('&#8221;', '"') // Right double quote
+        .replaceAll('&trade;', '™')
+        .replaceAll('&reg;', '®')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n') // Collapse excessive newlines
+        .trim();
+  }
+
+  bool get isUpcoming {
+    if (startDate == null) return false;
+    return startDate!.isAfter(DateTime.now());
+  }
+
+  bool get isEnrollmentOpen {
+    if (status == 'closed') return false;
+    if (endDate != null && endDate!.isBefore(DateTime.now())) return false;
+    return status == 'open' || status == null;
+  }
+
+  // Copy with method for updating wishlist/cart status
+  Course copyWith({
+    bool? isWishlisted,
+    bool? isInCart,
+    double? rating,
+    int? studentCount,
+    String? localPrice,
+    String? localCurrency,
+  }) {
+    return Course(
+      id: id,
+      title: title,
+      externalId: externalId,
+      featureImageUrl: featureImageUrl,
+      certificateBadgeUrl: certificateBadgeUrl,
+      description: description,
+      industry: industry,
+      certificationLevel: certificationLevel,
+      roleType: roleType,
+      country: country,
+      countryCode: countryCode,
+      city: city,
+      startDate: startDate,
+      endDate: endDate,
+      status: status,
+      price: price,
+      durationHours: durationHours,
+      active: active,
+      courseType: courseType,
+      rating: rating ?? this.rating,
+      studentCount: studentCount ?? this.studentCount,
+      instructorName: instructorName,
+      instructorAvatar: instructorAvatar,
+      isWishlisted: isWishlisted ?? this.isWishlisted,
+      isInCart: isInCart ?? this.isInCart,
+      localPrice: localPrice ?? this.localPrice,
+      localCurrency: localCurrency ?? this.localCurrency,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'external_id': externalId,
+      'feature_image_url': featureImageUrl,
+      'certificate_badge_url': certificateBadgeUrl,
+      'description': description,
+      'industry': industry,
+      'certification_level': certificationLevel,
+      'role_type': roleType,
+      'country': country,
+      'country_code': countryCode,
+      'city': city,
+      'start_date': startDate?.toIso8601String(),
+      'end_date': endDate?.toIso8601String(),
+      'status': status,
+      'price': price,
+      'duration_hours': durationHours,
+      'active': active,
+      'course_type': courseType,
+      'rating': rating,
+      'student_count': studentCount,
+      'instructor_name': instructorName,
+      'instructor_avatar': instructorAvatar,
+      'is_wishlisted': isWishlisted,
+      'is_in_cart': isInCart,
+      'local_price': localPrice,
+      'local_currency': localCurrency,
+    };
+  }
+
+  // Optional: add toString() for easier debugging
+  @override
+  String toString() {
+    return 'Course(id: $id, title: $title, image: $featureImageUrl)';
+  }
+}

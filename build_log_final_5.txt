@@ -1,0 +1,241 @@
+--progress is a global compose flag, better use `docker compose --progress xx build ...
+time="2026-02-15T19:48:44Z" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [frontend internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.09kB 0.0s done
+#1 DONE 0.1s
+
+#2 [frontend internal] load metadata for docker.io/library/nginx:alpine
+#2 DONE 0.0s
+
+#3 [frontend internal] load metadata for docker.io/library/debian:bookworm-slim
+#3 DONE 1.2s
+
+#4 [frontend internal] load .dockerignore
+#4 transferring context: 210B 0.0s done
+#4 DONE 0.1s
+
+#5 [frontend build-env  1/10] FROM docker.io/library/debian:bookworm-slim@sha256:98f4b71de414932439ac6ac690d7060df1f27161073c5036a7553723881bffbe
+#5 CACHED
+
+#6 [frontend stage-1 1/2] FROM docker.io/library/nginx:alpine
+#6 CACHED
+
+#7 [frontend build-env  2/10] RUN apt-get update && apt-get install -y --no-install-recommends     curl git wget unzip gdb libstdc++6 libglu1-mesa     fonts-droid-fallback lib32stdc++6 python3 xz-utils ca-certificates     && apt-get clean && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+#7 33.69 Setting up libgdbm6:amd64 (1.23-3) ...
+#7 33.75 Setting up libdw1:amd64 (0.188-2.1) ...
+#7 33.81 Setting up libreadline8:amd64 (8.2-1.3) ...
+#7 33.88 Setting up libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+#7 33.94 Setting up ca-certificates (20230311+deb12u1) ...
+#7 34.11 debconf: unable to initialize frontend: Dialog
+#7 34.11 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#7 34.11 debconf: falling back to frontend: Readline
+#7 34.12 debconf: unable to initialize frontend: Readline
+#7 34.12 debconf: (This frontend requires a controlling tty.)
+#7 34.12 debconf: falling back to frontend: Teletype
+#7 34.83 Updating certificates in /etc/ssl/certs...
+#7 35.74 142 added, 0 removed; done.
+#7 35.87 Setting up lib32gcc-s1 (12.2.0-14+deb12u1) ...
+#7 35.93 Setting up lib32stdc++6 (12.2.0-14+deb12u1) ...
+#7 36.00 Setting up libgssapi-krb5-2:amd64 (1.20.1-2+deb12u4) ...
+#7 36.07 Setting up libgdbm-compat4:amd64 (1.23-3) ...
+#7 36.26 Setting up ucf (3.0043+nmu1+deb12u1) ...
+#7 36.43 debconf: unable to initialize frontend: Dialog
+#7 36.43 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#7 36.43 debconf: falling back to frontend: Readline
+#7 36.44 debconf: unable to initialize frontend: Readline
+#7 36.44 debconf: (This frontend requires a controlling tty.)
+#7 36.44 debconf: falling back to frontend: Teletype
+#7 36.53 Setting up libbabeltrace1:amd64 (1.5.11-1+b2) ...
+#7 36.60 Setting up libcurl4:amd64 (7.88.1-10+deb12u14) ...
+#7 36.67 Setting up curl (7.88.1-10+deb12u14) ...
+#7 36.75 Setting up libperl5.36:amd64 (5.36.0-7+deb12u3) ...
+#7 36.82 Setting up libtirpc3:amd64 (1.3.3+ds-1) ...
+#7 36.90 Setting up libdebuginfod-common (0.188-2.1) ...
+#7 37.07 debconf: unable to initialize frontend: Dialog
+#7 37.07 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#7 37.07 debconf: falling back to frontend: Readline
+#7 37.08 debconf: unable to initialize frontend: Readline
+#7 37.08 debconf: (This frontend requires a controlling tty.)
+#7 37.08 debconf: falling back to frontend: Teletype
+#7 37.27 Setting up libcurl3-gnutls:amd64 (7.88.1-10+deb12u14) ...
+#7 37.35 Setting up perl (5.36.0-7+deb12u3) ...
+#7 37.47 Setting up libnsl2:amd64 (1.3.0-2) ...
+#7 37.55 Setting up libpython3.11-stdlib:amd64 (3.11.2-6+deb12u6) ...
+#7 37.66 Setting up libdebuginfod1:amd64 (0.188-2.1) ...
+#7 37.73 Setting up liberror-perl (0.17029-2) ...
+#7 37.79 Setting up git (1:2.39.5-0+deb12u3) ...
+#7 37.88 Setting up libpython3-stdlib:amd64 (3.11.2-1+b1) ...
+#7 37.94 Setting up python3.11 (3.11.2-6+deb12u6) ...
+#7 38.84 Setting up libpython3.11:amd64 (3.11.2-6+deb12u6) ...
+#7 38.91 Setting up python3 (3.11.2-1+b1) ...
+#7 38.96 running python rtupdate hooks for python3.11...
+#7 38.96 running python post-rtupdate hooks for python3.11...
+#7 39.11 Setting up gdb (13.1-3) ...
+#7 39.20 Processing triggers for libc-bin (2.36-9+deb12u13) ...
+#7 39.30 Processing triggers for ca-certificates (20230311+deb12u1) ...
+#7 39.33 Updating certificates in /etc/ssl/certs...
+#7 40.05 0 added, 0 removed; done.
+#7 40.05 Running hooks in /etc/ca-certificates/update.d...
+#7 40.05 done.
+#7 DONE 42.2s
+
+#8 [frontend internal] load build context
+#8 transferring context: 32.38kB 0.0s done
+#8 DONE 0.1s
+
+#9 [frontend build-env  3/10] COPY flutter_linux_3.27.0-stable.tar.xz /tmp/
+#9 DONE 4.0s
+
+#10 [frontend build-env  4/10] RUN tar xf /tmp/flutter_linux_3.27.0-stable.tar.xz -C /usr/local/ &&     rm /tmp/flutter_linux_3.27.0-stable.tar.xz &&     ls -l /usr/local/flutter &&     git config --global --add safe.directory '*'
+#10 37.96 total 196
+#10 37.96 -rw-r--r--  1 1000 1000  4913 Dec 11  2024 AUTHORS
+#10 37.96 -rw-r--r--  1 1000 1000 75312 Dec 11  2024 CHANGELOG.md
+#10 37.96 -rw-r--r--  1 1000 1000   561 Dec 11  2024 CODEOWNERS
+#10 37.96 -rw-r--r--  1 1000 1000  2869 Dec 11  2024 CODE_OF_CONDUCT.md
+#10 37.96 -rw-r--r--  1 1000 1000 11156 Dec 11  2024 CONTRIBUTING.md
+#10 37.96 -rw-r--r--  1 1000 1000  1519 Dec 11  2024 LICENSE
+#10 37.96 -rw-r--r--  1 1000 1000  1107 Dec 11  2024 PATENT_GRANT
+#10 37.96 -rw-r--r--  1 1000 1000  6751 Dec 11  2024 README.md
+#10 37.96 -rw-r--r--  1 1000 1000 28029 Dec 11  2024 TESTOWNERS
+#10 37.96 -rw-r--r--  1 1000 1000 11960 Dec 11  2024 analysis_options.yaml
+#10 37.96 drwxr-xr-x  4 1000 1000  4096 Dec 11  2024 bin
+#10 37.96 -rw-r--r--  1 1000 1000  1819 Dec 11  2024 dartdoc_options.yaml
+#10 37.96 drwxr-xr-x 17 1000 1000  4096 Dec 11  2024 dev
+#10 37.96 drwxr-xr-x 15 1000 1000  4096 Dec 11  2024 docs
+#10 37.96 drwxr-xr-x 15 1000 1000  4096 Dec 11  2024 examples
+#10 37.96 -rw-r--r--  1 1000 1000  1731 Dec 11  2024 flutter_console.bat
+#10 37.96 -rw-r--r--  1 1000 1000   296 Dec 11  2024 flutter_root.iml
+#10 37.96 drwxr-xr-x 11 1000 1000  4096 Dec 11  2024 packages
+#10 37.96 -rw-r--r--  1 1000 1000     6 Dec 11  2024 version
+#10 DONE 41.9s
+
+#11 [frontend build-env  5/10] RUN flutter --version && flutter doctor
+#11 0.604    Woah! You appear to be trying to run flutter as root.
+#11 0.604    We strongly recommend running the flutter tool without superuser privileges.
+#11 0.604   /
+#11 0.604 📎
+#11 58.68 
+#11 58.68 ┌─────────────────────────────────────────────────────────┐
+#11 58.68 │ A new version of Flutter is available!                  │
+#11 58.68 │                                                         │
+#11 58.68 │ To update to the latest version, run "flutter upgrade". │
+#11 58.68 └─────────────────────────────────────────────────────────┘
+#11 60.70 Flutter 3.27.0 • channel stable • https://github.com/flutter/flutter.git
+#11 60.70 Framework • revision 8495dee1fd (1 year, 2 months ago) • 2024-12-10 14:23:39 -0800
+#11 60.70 Engine • revision 83bacfc525
+#11 60.70 Tools • Dart 3.6.0 • DevTools 2.40.2
+#11 60.70 
+#11 60.70   ╔════════════════════════════════════════════════════════════════════════════╗
+#11 60.70   ║                 Welcome to Flutter! - https://flutter.dev                  ║
+#11 60.70   ║                                                                            ║
+#11 60.70   ║ The Flutter tool uses Google Analytics to anonymously report feature usage ║
+#11 60.70   ║ statistics and basic crash reports. This data is used to help improve      ║
+#11 60.70   ║ Flutter tools over time.                                                   ║
+#11 60.70   ║                                                                            ║
+#11 60.70   ║ Flutter tool analytics are not sent on the very first run. To disable      ║
+#11 60.70   ║ reporting, type 'flutter config --no-analytics'. To display the current    ║
+#11 60.70   ║ setting, type 'flutter config'. If you opt out of analytics, an opt-out    ║
+#11 60.70   ║ event will be sent, and then no further information will be sent by the    ║
+#11 60.70   ║ Flutter tool.                                                              ║
+#11 60.70   ║                                                                            ║
+#11 60.70   ║ By downloading the Flutter SDK, you agree to the Google Terms of Service.  ║
+#11 60.70   ║ The Google Privacy Policy describes how data is handled in this service.   ║
+#11 60.70   ║                                                                            ║
+#11 60.70   ║ Moreover, Flutter includes the Dart SDK, which may send usage metrics and  ║
+#11 60.70   ║ crash reports to Google.                                                   ║
+#11 60.70   ║                                                                            ║
+#11 60.70   ║ Read about data we send with crash reports:                                ║
+#11 60.70   ║ https://flutter.dev/to/crash-reporting                                     ║
+#11 60.70   ║                                                                            ║
+#11 60.70   ║ See Google's privacy policy:                                               ║
+#11 60.70   ║ https://policies.google.com/privacy                                        ║
+#11 60.70   ║                                                                            ║
+#11 60.70   ║ To disable animations in this tool, use                                    ║
+#11 60.70   ║ 'flutter config --no-cli-animations'.                                      ║
+#11 60.70   ╚════════════════════════════════════════════════════════════════════════════╝
+#11 60.70 
+#11 60.70 The Flutter CLI developer tool uses Google Analytics to report usage and diagnostic
+#11 60.70 data along with package dependencies, and crash reporting to send basic crash
+#11 60.70 reports. This data is used to help improve the Dart platform, Flutter framework,
+#11 60.70 and related tools.
+#11 60.70 
+#11 60.70 Telemetry is not sent on the very first run. To disable reporting of telemetry,
+#11 60.70 run this terminal command:
+#11 60.70 
+#11 60.70     flutter --disable-analytics
+#11 60.70 
+#11 60.70 If you opt out of telemetry, an opt-out event will be sent, and then no further
+#11 60.70 information will be sent. This data is collected in accordance with the Google
+#11 60.70 Privacy Policy (https://policies.google.com/privacy).
+#11 60.70 
+#11 60.70 You have received two consent messages because the flutter tool is migrating to a new analytics system. Disabling analytics collection will disable both the legacy and new analytics collection systems. You can disable analytics reporting by running `flutter --disable-analytics`
+#11 60.70 
+#11 60.74    Woah! You appear to be trying to run flutter as root.
+#11 60.74    We strongly recommend running the flutter tool without superuser privileges.
+#11 60.74   /
+#11 60.74 📎
+#11 78.19 Doctor summary (to see all details, run flutter doctor -v):
+#11 78.29 [✓] Flutter (Channel stable, 3.27.0, on Debian GNU/Linux 12 (bookworm) 6.8.0-100-generic, locale en_US)
+#11 78.30 [✗] Android toolchain - develop for Android devices
+#11 78.30     ✗ Unable to locate Android SDK.
+#11 78.30       Install Android Studio from: https://developer.android.com/studio/index.html
+#11 78.30       On first launch it will assist you in installing the Android SDK components.
+#11 78.30       (or visit https://flutter.dev/to/linux-android-setup for detailed instructions).
+#11 78.30       If the Android SDK has been installed to a custom location, please use
+#11 78.30       `flutter config --android-sdk` to update to that location.
+#11 78.30 
+#11 78.30 [✗] Chrome - develop for the web (Cannot find Chrome executable at google-chrome)
+#11 78.30     ! Cannot find Chrome. Try setting CHROME_EXECUTABLE to a Chrome executable.
+#11 78.30 [✗] Linux toolchain - develop for Linux desktop
+#11 78.30     ✗ clang++ is required for Linux development.
+#11 78.30       It is likely available from your distribution (e.g.: apt install clang), or can be downloaded from https://releases.llvm.org/
+#11 78.30     ✗ CMake is required for Linux development.
+#11 78.30       It is likely available from your distribution (e.g.: apt install cmake), or can be downloaded from https://cmake.org/download/
+#11 78.30     ✗ ninja is required for Linux development.
+#11 78.30       It is likely available from your distribution (e.g.: apt install ninja-build), or can be downloaded from https://github.com/ninja-build/ninja/releases
+#11 78.30     ✗ pkg-config is required for Linux development.
+#11 78.30       It is likely available from your distribution (e.g.: apt install pkg-config), or can be downloaded from https://www.freedesktop.org/wiki/Software/pkg-config/
+#11 78.31 [!] Android Studio (not installed)
+#11 78.31 [✓] Connected device (1 available)
+#11 78.97 [✓] Network resources
+#11 78.97 
+#11 78.97 ! Doctor found issues in 4 categories.
+#11 DONE 84.8s
+
+#12 [frontend build-env  6/10] WORKDIR /app
+#12 DONE 0.4s
+
+#13 [frontend build-env  7/10] COPY pubspec.yaml pubspec.lock* ./
+#13 DONE 0.5s
+
+#14 [frontend build-env  8/10] RUN flutter pub get
+#14 0.598    Woah! You appear to be trying to run flutter as root.
+#14 0.598    We strongly recommend running the flutter tool without superuser privileges.
+#14 0.598   /
+#14 0.598 📎
+#14 1.579 Resolving dependencies...
+#14 5.195 The current Dart SDK version is 3.6.0.
+#14 5.195 
+#14 5.195 Because frontend depends on syncfusion_flutter_pdfviewer >=29.1.39 which requires SDK version >=3.7.0-0 <4.0.0, version solving failed.
+#14 5.195 
+#14 5.195 
+#14 5.195 You can try the following suggestion to make the pubspec resolve:
+#14 5.195 * Consider downgrading your constraint on syncfusion_flutter_pdfviewer: flutter pub add syncfusion_flutter_pdfviewer:^29.1.38
+#14 5.374 Failed to update packages.
+#14 ERROR: process "/bin/sh -c flutter pub get" did not complete successfully: exit code: 1
+------
+ > [frontend build-env  8/10] RUN flutter pub get:
+0.598 📎
+1.579 Resolving dependencies...
+5.195 The current Dart SDK version is 3.6.0.
+5.195 
+5.195 Because frontend depends on syncfusion_flutter_pdfviewer >=29.1.39 which requires SDK version >=3.7.0-0 <4.0.0, version solving failed.
+5.195 
+5.195 
+5.195 You can try the following suggestion to make the pubspec resolve:
+5.195 * Consider downgrading your constraint on syncfusion_flutter_pdfviewer: flutter pub add syncfusion_flutter_pdfviewer:^29.1.38
+5.374 Failed to update packages.
+------
+failed to solve: process "/bin/sh -c flutter pub get" did not complete successfully: exit code: 1

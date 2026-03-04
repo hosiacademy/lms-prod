@@ -1,0 +1,393 @@
+﻿# apps/payments/views/payment_views.py
+import logging
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status, permissions
+from rest_framework.viewsets import ModelViewSet
+from django.shortcuts import get_object_or_404
+from django.conf import settings
+from ..services.payment_service import payment_service
+from ..services.geolocation_service import GeolocationService, get_country_and_currency_from_request
+from apps.users.models import User
+import uuid
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from rest_framework.decorators import api_view, permission_classes
+from ..models import Order, PaymentTransaction, Cart, PaymentStatus
+from ..serializers import OrderSerializer, PaymentTransactionSerializer
+
+logger = logging.getLogger(__name__)
+
+
+class DetectLocationView(APIView):
+    """
+    GET /api/v1/payments/detect-location/
+
+    Detect user's country and currency based on IP address.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        try:
+            country_code, currency_code = get_country_and_currency_from_request(request)
+            location_data = GeolocationService.get_location_from_request(request)
+
+            return Response({
+                'country_code': country_code,
+                'currency': currency_code,
+                'city': location_data.get('city'),
+                'region': location_data.get('region'),
+                'ip': GeolocationService.get_client_ip(request)
+            })
+        except Exception as e:
+            logger.error(f"Error detecting location: {str(e)}")
+            return Response({
+                'country_code': 'ZA',
+                'currency': 'ZAR',
+                'error': str(e)
+            })
+
+
+class OrderViewSet(ModelViewSet):
+    """CRUD operations for Orders"""
+    queryset = Order.objects.all()
+    serializer_class = OrderSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        # Users can only see their own orders
+        return self.queryset.filter(user=self.request.user)
+
+
+class CreateOrderView(APIView):
+    """Create a new order from cart"""
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def post(self, request):
+        # Get user's cart
+        cart = Cart.objects.filter(user=request.user).first()
+        if not cart:
+            return Response(
+                {'error': 'No cart found'}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Create order from cart
+        order = Order.objects.create(
+            user=request.user,
+            total_amount=cart.total_amount,
+            currency=cart.currency or 'USD',
+            payment_method='pending',
+            status='pending',
+            metadata={'cart_id': str(cart.id)}
+        )
+        
+        # Clear cart after order creation
+        cart.items.all().delete()
+        
+        return Response(
+            OrderSerializer(order).data,
+            status=status.HTTP_201_CREATED
+        )
+
+
+class PaymentInitiateView(APIView):
+    """Initiate payment for an order"""
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def post(self, request, order_id):
+        order = get_object_or_404(Order, id=order_id, user=request.user)
+        
+        # Create payment transaction
+        transaction = PaymentTransaction.objects.create(
+            user=request.user,
+            amount=order.total_amount,
+            currency='USD',  # Default, adjust as needed
+            payment_method=request.data.get('payment_method', 'card'),
+            status='pending'
+        )
+        
+        # Here you would integrate with payment gateway
+        # For now, return a placeholder response
+        
+        return Response({
+            'order_id': order.id,
+            'transaction_id': transaction.transaction_id,
+            'amount': order.total_amount,
+            'status': 'payment_initiated',
+            'message': 'Redirect user to payment gateway'
+        })
+
+
+# === Views for urls.py ===
+
+class AvailableProvidersView(APIView):
+    """Get available payment providers, auto-detected by country from IP"""
+    permission_classes = [permissions.AllowAny]
+    
+    def get(self, request):
+        amount = request.query_params.get('amount')
+        
+        # --- Country resolution (IP-based if not provided) ---
+        country = request.query_params.get('country')
+        auto_detected = False
+        
+        if not country:
+            country = GeolocationService.get_country_from_request(request)
+            auto_detected = True
+            logger.info(f"Auto-detected country from IP: {country}")
+
+        country = country.upper()
+        
+        # --- Currency resolution ---
+        currency = request.query_params.get('currency')
+        if not currency:
+            currency = GeolocationService.get_currency_from_country(country)
+        
+        try:
+            providers = payment_service.get_available_providers(
+                country=country,
+                amount=float(amount) if amount else None,
+                currency=currency
+            )
+            return Response({
+                'detected_country': country,
+                'detected_currency': currency,
+                'auto_detected': auto_detected,
+                'available_providers': providers,
+                'count': len(providers),
+            })
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class InitiatePaymentView(APIView):
+    """Initiate a payment"""
+    permission_classes = [permissions.AllowAny]
+    
+    def post(self, request):
+        # Extract required fields
+        data = request.data
+        
+        # 1. Handle anonymous users (common in enrollment wizard)
+        user = request.user
+        if not user or not user.is_authenticated:
+            try:
+                # Try to identify user from metadata/payload
+                metadata = data.get('metadata', {})
+                details = metadata.get('individual_details') or metadata.get('corporate_details')
+                email = None
+                if details:
+                    email = details.get('email') or details.get('contact_email')
+                
+                if email:
+                    user, created = User.objects.get_or_create(
+                        email=email.lower(),
+                        defaults={
+                            'username': email.lower(),
+                            'name': details.get('full_name') or details.get('company_name') or 'Student',
+                        }
+                    )
+            except Exception as e:
+                logger.warning(f"Could not identify/create anonymous user: {str(e)}")
+                # Continue as anonymous, the service might handle it or fail gracefully
+                pass
+
+        # 2. Check if this is the "Stage 1" call (reference request) or "Stage 2" (initiate with provider)
+        if 'provider' not in data and 'provider_code' not in data:
+            # Frontend is just asking for a reference to track this enrollment
+            enrollment_ref = f"ENR-{uuid.uuid4().hex[:8].upper()}"
+            return Response({
+                'reference': enrollment_ref,
+                'status': 'reference_generated',
+                'description': 'Payment reference generated for enrollment'
+            })
+
+        # 3. Stage 2: Normal Initiation
+        required_fields = ['amount', 'currency', 'country']
+        for field in required_fields:
+            if field not in data:
+                return Response(
+                    {'error': f'{field} is required'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+        
+        provider_code = data.get('provider') or data.get('provider_code')
+        if not provider_code:
+             return Response(
+                {'error': 'provider is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            result = payment_service.initiate_payment(
+                user=user if (user and user.is_authenticated) else None,
+                amount=float(data['amount']),
+                currency=data['currency'],
+                country=data['country'],
+                provider_code=provider_code,
+                description=data.get('description', ''),
+                metadata=data.get('metadata', {}),
+                callback_url=data.get('callback_url'),
+                redirect_url=data.get('redirect_url'),
+                ip_address=request.META.get('REMOTE_ADDR'),
+                user_agent=request.META.get('HTTP_USER_AGENT', ''),
+            )
+            
+            # 4. Serialize the transaction object before returning
+            if 'transaction' in result and result['transaction']:
+                serializer = PaymentTransactionSerializer(result['transaction'])
+                result['transaction'] = serializer.data
+                
+            return Response(result)
+        except Exception as e:
+            logger.error(f"Payment initiation failed: {str(e)}")
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class VerifyPaymentView(APIView):
+    """Verify payment status"""
+    permission_classes = [permissions.AllowAny]
+    
+    def get(self, request, transaction_id):
+        try:
+            result = payment_service.verify_payment(transaction_id)
+            
+            # Serialize the transaction object
+            if 'transaction' in result and result['transaction']:
+                from ..serializers import PaymentTransactionSerializer
+                serializer = PaymentTransactionSerializer(result['transaction'])
+                result['transaction'] = serializer.data
+                
+            return Response(result)
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class PaymentCallbackView(APIView):
+    """Handle payment callback from provider"""
+    permission_classes = []  # Public endpoint
+    
+    def get(self, request, transaction_id):
+        try:
+            # Find transaction
+            transaction = PaymentTransaction.objects.get(id=transaction_id)
+            
+            # Verify payment
+            result = payment_service.verify_payment(str(transaction.id))
+            
+            # Redirect to frontend or show success page
+            redirect_url = transaction.redirect_url or \
+                         f"{getattr(settings, 'FRONTEND_URL', '')}/payment/success?transaction={transaction_id}"
+            
+            return Response({
+                'status': 'success',
+                'transaction': {
+                    'id': str(transaction.id),
+                    'status': transaction.status,
+                    'amount': transaction.amount,
+                    'currency': transaction.currency,
+                },
+                'redirect_url': redirect_url,
+            })
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class RefundPaymentView(APIView):
+    """Process refund for a payment"""
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def post(self, request, transaction_id):
+        data = request.data
+        
+        try:
+            result = payment_service.refund_payment(
+                transaction_id=transaction_id,
+                amount=float(data.get('amount')) if data.get('amount') else None,
+                reason=data.get('reason', '')
+            )
+            return Response(result)
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+@csrf_exempt
+@api_view(['POST'])
+@permission_classes([permissions.AllowAny])
+def simulate_payment_success(request, transaction_id):
+    """
+    POST /api/payments/simulate-success/{transaction_id}/
+    
+    Simulate a successful payment for a transaction in sandbox mode.
+    Supports looking up by Transaction ID or Enrollment Code (ENR-...).
+    """
+    try:
+        # Search for transaction by ID or enrollment code in metadata/field
+        if str(transaction_id).startswith('ENR-'):
+            transaction = get_object_or_404(PaymentTransaction, metadata__enrollment_code=transaction_id)
+        elif str(transaction_id).isdigit():
+            transaction = get_object_or_404(PaymentTransaction, id=transaction_id)
+        else:
+            # Try as provider reference
+            transaction = PaymentTransaction.objects.filter(provider_reference=transaction_id).first()
+            if not transaction:
+                # Last resort: try checking metadata for any match
+                transaction = PaymentTransaction.objects.filter(metadata__enrollment_code=transaction_id).first()
+            
+            if not transaction:
+                return Response({'error': 'Transaction not found'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # Security check: Only allow simulation if the transaction or provider is in sandbox mode
+        is_sandbox = False
+        if transaction.provider_config:
+            is_sandbox = getattr(transaction.provider_config, 'is_sandbox', True)
+        
+        if not is_sandbox and not settings.DEBUG:
+            return Response({
+                'error': 'Simulation only allowed in sandbox mode or debug mode'
+            }, status=status.HTTP_403_FORBIDDEN)
+            
+        if transaction.status == PaymentStatus.SUCCESSFUL:
+            return Response({
+                'message': 'Transaction already successful',
+                'status': transaction.status
+            })
+
+        # Update transaction status
+        transaction.status = PaymentStatus.SUCCESSFUL
+        transaction.completed_at = timezone.now()
+        transaction.metadata['simulated'] = True
+        transaction.metadata['simulated_at'] = timezone.now().isoformat()
+        transaction.save()
+        
+        # Trigger post-payment actions
+        payment_service._handle_successful_payment(transaction)
+        
+        logger.info(f"Simulated payment success for transaction {transaction.id}")
+        
+        return Response({
+            'status': 'success',
+            'message': 'Payment simulation successful',
+            'transaction_id': str(transaction.id)
+        })
+        
+    except Exception as e:
+        logger.error(f"Payment simulation failed: {str(e)}", exc_info=True)
+        return Response({
+            'error': f'Simulation failed: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

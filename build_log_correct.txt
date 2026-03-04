@@ -1,0 +1,42 @@
+--progress is a global compose flag, better use `docker compose --progress xx build ...
+time="2026-02-15T18:32:59Z" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [frontend internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.13kB done
+#1 DONE 0.1s
+
+#2 [frontend internal] load metadata for docker.io/library/nginx:alpine
+#2 DONE 0.0s
+
+#3 [frontend internal] load metadata for docker.io/library/debian:bookworm-slim
+#3 DONE 1.2s
+
+#4 [frontend internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.1s
+
+#5 [frontend build-env  1/10] FROM docker.io/library/debian:bookworm-slim@sha256:98f4b71de414932439ac6ac690d7060df1f27161073c5036a7553723881bffbe
+#5 DONE 0.0s
+
+#6 [frontend stage-1 1/2] FROM docker.io/library/nginx:alpine
+#6 CACHED
+
+#7 [frontend internal] load build context
+#7 transferring context: 506.07kB 0.3s done
+#7 DONE 0.4s
+
+#8 [frontend build-env  2/10] RUN apt-get update && apt-get install -y --no-install-recommends     curl git wget unzip gdb libstdc++6 libglu1-mesa     fonts-droid-fallback lib32stdc++6 python3 xz-utils ca-certificates     && apt-get clean && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+#8 CACHED
+
+#9 [frontend build-env  3/10] COPY flutter_linux_3.27.0-stable.tar.xz .
+#9 CACHED
+
+#10 [frontend build-env  4/10] RUN tar xf flutter_linux_3.27.0-stable.tar.xz -C /usr/local/ &&     rm flutter_linux_3.27.0-stable.tar.xz &&     mv /usr/local/flutter_linux_3.27.0-stable /usr/local/flutter &&     git config --global --add safe.directory /usr/local/flutter
+#10 37.30 mv: cannot stat '/usr/local/flutter_linux_3.27.0-stable': No such file or directory
+#10 ERROR: process "/bin/sh -c tar xf flutter_linux_3.27.0-stable.tar.xz -C /usr/local/ &&     rm flutter_linux_3.27.0-stable.tar.xz &&     mv /usr/local/flutter_linux_3.27.0-stable /usr/local/flutter &&     git config --global --add safe.directory /usr/local/flutter" did not complete successfully: exit code: 1
+------
+ > [frontend build-env  4/10] RUN tar xf flutter_linux_3.27.0-stable.tar.xz -C /usr/local/ &&     rm flutter_linux_3.27.0-stable.tar.xz &&     mv /usr/local/flutter_linux_3.27.0-stable /usr/local/flutter &&     git config --global --add safe.directory /usr/local/flutter:
+37.30 mv: cannot stat '/usr/local/flutter_linux_3.27.0-stable': No such file or directory
+------
+failed to solve: process "/bin/sh -c tar xf flutter_linux_3.27.0-stable.tar.xz -C /usr/local/ &&     rm flutter_linux_3.27.0-stable.tar.xz &&     mv /usr/local/flutter_linux_3.27.0-stable /usr/local/flutter &&     git config --global --add safe.directory /usr/local/flutter" did not complete successfully: exit code: 1

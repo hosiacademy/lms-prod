@@ -1,0 +1,106 @@
+# Dependencies
+node_modules/
+**/node_modules/
+.venv/
+venv/
+**/venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Build outputs
+**/build/
+**/dist/
+*.egg-info/
+.eggs/
+prebuilt_web/
+frontend/build/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment files
+.env
+.env.local
+.env.*.local
+backend/.env
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime data
+pids/
+*.pid
+*.seed
+*.pid.lock
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+
+# Coverage
+coverage/
+lcov.info
+.coverage
+
+# Testing
+.phpunit.result.cache
+.phpunit/
+
+# Database
+*.sql
+*.sqlite
+*.db
+local_backup.sql
+*.db-shm
+*.db-wal
+
+# Backup files
+*.bak
+*.backup
+*.old
+docker-compose.yml.bak*
+docker-compose.yml.backup
+
+# Temporary files
+tmp/
+temp/
+.tmp/
+.cache/
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Deployment
+deploy.tar.gz
+release/
+
+# Secrets
+*.pem
+*.key
+*.crt
+ssh_keys/
+secrets/
+
+# Uploads (keep the folder, ignore contents)
+media/
+!media/.gitkeep
+staticfiles/
+!staticfiles/.gitkeep
