@@ -4,7 +4,10 @@ class Course {
   final String id;
   final String title;
   final String? featureImageUrl;
+  final String? featureImageJpgUrl;
   final String? certificateBadgeUrl;
+  final String? certificateImageJpgUrl;
+  final List<Map<String, dynamic>> aiTools;
   final String? description;
   final String? industry;
   final String? certificationLevel;
@@ -38,7 +41,10 @@ class Course {
     required this.title,
     this.externalId,
     this.featureImageUrl,
+    this.featureImageJpgUrl,
     this.certificateBadgeUrl,
+    this.certificateImageJpgUrl,
+    this.aiTools = const [],
     this.description,
     this.industry,
     this.certificationLevel,
@@ -85,26 +91,25 @@ class Course {
       }
     }
 
-    // Auto-proxy AICerts images to avoid CORS issues
+    // Route SVG through Django proxy (same-origin = no CORS).
+    // AICERTSImageWidget detects &format=svg → AuthenticatedSvgImage → SvgPicture.memory
     String? proxiedImageUrl = json['feature_image_url'] as String?;
     if (proxiedImageUrl != null &&
-        (proxiedImageUrl.contains('aicerts.ai') ||
-            proxiedImageUrl.contains('wp-content/uploads'))) {
-      if (!proxiedImageUrl.contains('proxy/image')) {
-        final absoluteUrl = proxiedImageUrl.startsWith('http')
-            ? proxiedImageUrl
-            : 'https://www.aicerts.ai${proxiedImageUrl.startsWith('/') ? '' : '/'}$proxiedImageUrl';
-
-        // Use the environment-aware base URL instead of a hardcoded hostname
-        // so the proxy works correctly in dev, staging, and production.
-        final proxyBase = Environment.apiBaseUrl;
-        proxiedImageUrl =
-            '$proxyBase/api/v1/courses/masterclasses/proxy/image/?url=${Uri.encodeComponent(absoluteUrl)}';
-        if (absoluteUrl.toLowerCase().endsWith('.svg')) {
-          proxiedImageUrl += '&format=svg';
-        }
+        proxiedImageUrl.contains('aicerts.ai') &&
+        !proxiedImageUrl.contains('proxy/image')) {
+      final absoluteUrl = proxiedImageUrl.startsWith('http')
+          ? proxiedImageUrl
+          : 'https://www.aicerts.ai${proxiedImageUrl.startsWith('/') ? '' : '/'}$proxiedImageUrl';
+      final proxyBase = Environment.apiBaseUrl;
+      proxiedImageUrl =
+          '$proxyBase/api/v1/courses/masterclasses/proxy/image/?url=${Uri.encodeComponent(absoluteUrl)}';
+      if (absoluteUrl.toLowerCase().endsWith('.svg')) {
+        proxiedImageUrl += '&format=svg';
       }
     }
+
+    final aiToolsRaw = json['ai_tools'] as List<dynamic>? ?? [];
+    final aiTools = aiToolsRaw.whereType<Map<String, dynamic>>().toList();
 
     return Course(
       id: json['id']?.toString() ?? json['lms_course_id']?.toString() ?? '',
@@ -113,7 +118,10 @@ class Course {
           'Untitled Course',
       externalId: json['external_id']?.toString(),
       featureImageUrl: proxiedImageUrl,
+      featureImageJpgUrl: json['feature_image_jpg_url'] as String?,
       certificateBadgeUrl: json['certificate_badge_url'] as String?,
+      certificateImageJpgUrl: json['certificate_image_jpg_url'] as String?,
+      aiTools: aiTools,
       description: _decodeHtml(json['description'] as String?),
       industry: json['industry'] as String?,
       certificationLevel: json['certification_level'] as String?,
@@ -219,7 +227,10 @@ class Course {
       title: title,
       externalId: externalId,
       featureImageUrl: featureImageUrl,
+      featureImageJpgUrl: featureImageJpgUrl,
       certificateBadgeUrl: certificateBadgeUrl,
+      certificateImageJpgUrl: certificateImageJpgUrl,
+      aiTools: aiTools,
       description: description,
       industry: industry,
       certificationLevel: certificationLevel,

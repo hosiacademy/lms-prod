@@ -36,6 +36,34 @@
         height: 100%;
       }
     </style>
+    <script>
+      // Notify the Flutter parent frame when the concierge expands or collapses,
+      // so the iframe can be resized to only occupy the space it actually needs.
+      (function () {
+        var lastExpanded = false;
+        function checkState() {
+          var expanded = !!document.querySelector('.backdrop-blur-3xl');
+          if (expanded !== lastExpanded) {
+            lastExpanded = expanded;
+            try {
+              window.parent.postMessage(
+                { type: expanded ? 'concierge-expand' : 'concierge-collapse' },
+                '*'
+              );
+            } catch (_) {}
+          }
+        }
+        var observer = new MutationObserver(checkState);
+        document.addEventListener('DOMContentLoaded', function () {
+          observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class'],
+          });
+        });
+      })();
+    </script>
     <script type="importmap">
     {
       "imports": {

@@ -61,11 +61,24 @@ class AiCertsCourse(models.Model):
     # Visuals & Certificates (critical for matching real API)
     certificate_badge_url = models.URLField(
         blank=True,
-        help_text="URL to certificate badge image (SVG/PNG)"
+        help_text="URL to certificate badge image (SVG) — from list endpoint"
+    )
+    certificate_image_jpg_url = models.URLField(
+        blank=True,
+        help_text="JPG version of certificate badge via wsrv.nl — from list endpoint"
     )
     feature_image_url = models.URLField(
         blank=True,
-        help_text="URL to featured/course image"
+        help_text="URL to featured course image (SVG) — from detail endpoint"
+    )
+    feature_image_jpg_url = models.URLField(
+        blank=True,
+        help_text="JPG version of feature image via wsrv.nl — from detail endpoint"
+    )
+    ai_tools = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="AI tools list from detail endpoint: [{name, image}]"
     )
 
     # LMS Integration

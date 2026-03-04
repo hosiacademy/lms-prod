@@ -71,8 +71,13 @@ def sync_courses():
             logger.warning(f"Detail fetch failed for course {course_id}: {e}")
             detail = {}
 
-        # Combine list + detail data (detail takes precedence)
-        full_course_data = {**item, **detail}
+        # badge URL + JPG come ONLY from the list endpoint
+        # feature image + JPG + ai_tools come ONLY from the detail endpoint
+        # Merge: list as base, detail overrides only non-None values
+        full_course_data = {**item}
+        for k, v in detail.items():
+            if v is not None or k not in full_course_data:
+                full_course_data[k] = v
 
         # Ensure lms_course_id is never null
         lms_id_value = (
@@ -89,8 +94,13 @@ def sync_courses():
                 'description': full_course_data.get('description', ''),
                 'summary': full_course_data.get('summary', '') or full_course_data.get('description', '')[:200],
                 'category_name': ', '.join(full_course_data.get('categories', []))[:499],
-                'certificate_badge_url': full_course_data.get('certificate_badge_url', ''),
-                'feature_image_url': full_course_data.get('feature_image_url', ''),
+                # Badge fields from list endpoint
+                'certificate_badge_url': item.get('certificate_badge_url', ''),
+                'certificate_image_jpg_url': item.get('certificate_image_jpg_url', ''),
+                # Feature image fields from detail endpoint
+                'feature_image_url': detail.get('feature_image_url', ''),
+                'feature_image_jpg_url': detail.get('feature_image_jpg_url', ''),
+                'ai_tools': detail.get('ai_tools', []),
                 'lms_course_id': lms_id_value,
                 'price_individual': full_course_data.get('price_individual'),
                 'price_package': full_course_data.get('price_package'),

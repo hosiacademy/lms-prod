@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import '../config/environment.dart';
 
 class GreetingData {
   final String countryCode;
@@ -24,12 +25,12 @@ class GreetingData {
 
   factory GreetingData.fallback() => const GreetingData(
         countryCode: 'ZA',
-        countryName: 'Africa',
-        flag: '🌍',
+        countryName: 'South Africa',
+        flag: '🇿🇦',
         officialLanguage: 'English',
         officialGreeting: 'Welcome!',
-        localLanguage: 'Kiswahili',
-        localGreeting: 'Karibu!',
+        localLanguage: 'Zulu',
+        localGreeting: 'Sawubona!',
       );
 
   factory GreetingData.fromJson(Map<String, dynamic> json) => GreetingData(
@@ -38,8 +39,8 @@ class GreetingData {
         flag: json['flag'] ?? '🌍',
         officialLanguage: json['official_language'] ?? 'English',
         officialGreeting: json['official_greeting'] ?? 'Welcome!',
-        localLanguage: json['local_language'] ?? 'Kiswahili',
-        localGreeting: json['local_greeting'] ?? 'Karibu!',
+        localLanguage: json['local_language'] ?? 'Zulu',
+        localGreeting: json['local_greeting'] ?? 'Sawubona!',
       );
 }
 
@@ -63,7 +64,8 @@ class LocalizationService {
     if (_cached != null) return _cached!;
     final country = _detectCountryCode();
     try {
-      final uri = Uri.parse('/api/v1/localization/greeting/?country=$country');
+      final base = Environment.apiBaseUrl.replaceAll(RegExp(r'/$'), '');
+      final uri = Uri.parse('$base/api/v1/localization/greeting/?country=$country');
       final response = await http.get(uri).timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;

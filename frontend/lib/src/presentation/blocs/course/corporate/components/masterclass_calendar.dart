@@ -2,8 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:frontend/src/data/models/masterclass.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:frontend/src/presentation/pages/onboarding/widgets/sections/safe_network_image.dart';
 import '../providers/masterclass_data_provider.dart';
 import 'package:frontend/src/core/services/currency_service.dart';
 import 'package:frontend/src/core/theme/app_theme.dart';
@@ -848,28 +847,10 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
   }
 
   Widget _buildCertImage(String imageUrl) {
-    // Use AICERTS proxy URL for CORS bypass
-    final proxiedUrl = imageUrl.contains('/proxy/image/') 
-        ? imageUrl 
-        : '${imageUrl.contains('aicerts.ai') ? '' : ''}$imageUrl';
-    
-    if (imageUrl.endsWith('.svg') || imageUrl.contains('format=svg')) {
-      return SvgPicture.network(
-        proxiedUrl,
-        fit: BoxFit.contain,
-        placeholderBuilder: (context) => const Center(
-          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.grey),
-        ),
-        errorBuilder: (context, error, stackTrace) => _buildFallbackIcon(),
-      );
-    }
-    return CachedNetworkImage(
-      imageUrl: proxiedUrl,
+    // All AICerts images are SVG — use bytes-fetch proxy (same-origin, no CORS)
+    return AuthenticatedSvgImage(
+      originalUrl: imageUrl,
       fit: BoxFit.contain,
-      placeholder: (context, url) => const Center(
-        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.grey),
-      ),
-      errorWidget: (context, url, error) => _buildFallbackIcon(),
     );
   }
 

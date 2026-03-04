@@ -11,6 +11,7 @@ import '../../widgets/common/slide_in_panel.dart';
 import '../../widgets/panels/course_details_panel.dart';
 import '../../../core/services/concierge_service.dart';
 import '../../widgets/aicerts/aicerts_image_widget.dart';
+import '../../../core/services/aicerts_image_service.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -153,7 +154,7 @@ class _CustomSelectionPageState extends State<CustomSelectionPage>
         orElse: () => Course(
           id: courseId,
           title: courseData['title'],
-          featureImageUrl: courseData['image_url'],
+          featureImageUrl: AICERTSImageService.getFeatureImageUrl(courseData['image_url'] as String?),
           price: (bundle['price'] as num).toDouble() / coursesData.length,
           courseType: 'custom_selection',
         ),

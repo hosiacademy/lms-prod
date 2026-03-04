@@ -29,7 +29,6 @@ class _SplashPageState extends State<SplashPage> {
   void _onSignIn() {
     if (!mounted) return;
     setState(() => _showMemberPrompt = false);
-    // Show login sheet on the onboarding page
     context.go('/onboarding?login=1');
   }
 
@@ -57,7 +56,7 @@ class _SplashPageState extends State<SplashPage> {
           ),
         ),
 
-        // First splash: Afrocentric, triggered by hero carousel load
+        // First splash: Afrocentric loading screen, dismisses when hero ready
         if (_showSplash)
           SplashModal(
             heroReady: _heroReady,

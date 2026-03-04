@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/src/core/theme/app_theme.dart';
 import 'package:frontend/src/core/config/environment.dart';
 import 'package:frontend/src/core/services/aicerts_service.dart';
+import '../sections/safe_network_image.dart';
 import '../partnership_marquee.dart';
 
 /// Masterclass detail modal — powered by live AICERTS API data.
@@ -61,10 +62,10 @@ class _MasterclassDetailModalState extends State<MasterclassDetailModal> {
     }
   }
 
-  /// Builds the proxied (SVG→PNG) image URL served through the backend.
+  /// Builds the proxied SVG image URL served through the backend.
   String _proxyUrl(String svgUrl) {
     final encoded = Uri.encodeComponent(svgUrl);
-    return '${Environment.apiBaseUrl}/api/v1/courses/masterclasses/proxy/image/?url=$encoded&format=png';
+    return '${Environment.apiBaseUrl}/api/v1/courses/masterclasses/proxy/image/?url=$encoded&format=svg';
   }
 
   @override
@@ -276,13 +277,9 @@ class _MasterclassDetailModalState extends State<MasterclassDetailModal> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(13),
-                child: Image.network(
-                  badgeUrl,
+                child: AuthenticatedSvgImage(
+                  originalUrl: badgeUrl,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Center(
-                    child: Icon(Icons.workspace_premium_rounded,
-                        color: Color(0xFFF5A623), size: 36),
-                  ),
                 ),
               ),
             ),
