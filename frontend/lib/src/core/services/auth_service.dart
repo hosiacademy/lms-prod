@@ -280,7 +280,7 @@ class AuthService {
               'title': item['course_title'] ?? 'Unknown Course',
               'type': 'aicerts',
               'status': status,
-              'progress': (item['progress_percentage'] as num?)?.toDouble() ?? 0.0,
+              'progress': double.tryParse(item['progress_percentage']?.toString() ?? '') ?? 0.0,
               'enrolled_at': item['enrolled_at'],
             });
           }

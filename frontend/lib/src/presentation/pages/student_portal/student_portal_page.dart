@@ -100,7 +100,7 @@ class _StudentPortalPageState extends State<StudentPortalPage>
             enrolledAt:
                 DateTime.parse(json['enrolled_at'] as String),
             progress:
-                (json['progress_percentage'] as num?)?.toDouble() ?? 0.0,
+                double.tryParse(json['progress_percentage']?.toString() ?? '') ?? 0.0,
             type: 'aicerts',
             completedAt: json['completed_at'] != null
                 ? DateTime.parse(json['completed_at'] as String)

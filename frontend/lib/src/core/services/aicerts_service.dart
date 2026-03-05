@@ -25,7 +25,10 @@ class AICertsService {
         attempts++;
         // Use backend API to avoid CORS issues
         final response = await _dio.get('/api/v1/courses/courses/', 
-          queryParameters: {'format': 'json'});
+          queryParameters: {
+            'format': 'json',
+            'cb': DateTime.now().millisecondsSinceEpoch.toString(),
+          });
         if (response.statusCode == 200) {
           final List<dynamic> rawData = response.data is List ? response.data : [];
           if (rawData.isNotEmpty) {

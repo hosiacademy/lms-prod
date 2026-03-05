@@ -58,10 +58,12 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
+    final query = Map<String, dynamic>.from(queryParameters ?? {});
+    query['cb'] = DateTime.now().millisecondsSinceEpoch.toString();
     try {
       return await _dio.get(
         path,
-        queryParameters: queryParameters,
+        queryParameters: query,
         options: options,
       );
     } on DioException catch (e) {

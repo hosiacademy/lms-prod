@@ -89,7 +89,8 @@ class _LearnerDashboardState extends State<StudentDashboard> {
       // Fetch AICERTS enrollments
       final aicertsResponse = await ApiClient.get('/api/v1/aicerts/enrollments/');
       if (aicertsResponse.statusCode == 200) {
-        final List<dynamic> aicertsData = aicertsResponse.data;
+        final data = aicertsResponse.data;
+        final List<dynamic> aicertsData = data is Map ? (data['results'] as List<dynamic>? ?? []) : data as List<dynamic>;
         for (var item in aicertsData) {
           _enrolledCourses.add({
             'id': item['id'].toString(),
@@ -112,7 +113,8 @@ class _LearnerDashboardState extends State<StudentDashboard> {
       // Fetch Learnership enrollments
       final learnershipResponse = await ApiClient.get('/api/v1/learnerships/enrollments/');
       if (learnershipResponse.statusCode == 200) {
-        final List<dynamic> learnershipData = learnershipResponse.data;
+        final lData = learnershipResponse.data;
+        final List<dynamic> learnershipData = lData is Map ? (lData['results'] as List<dynamic>? ?? []) : lData as List<dynamic>;
         for (var item in learnershipData) {
           _enrolledCourses.add({
             'id': item['programme']?.toString() ?? item['id'].toString(),
