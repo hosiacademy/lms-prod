@@ -15,6 +15,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
 
     # API v1 - Unique prefixes for each app
+    path("api/v1/bbb/", include("apps.bbb_integration.urls")),
     path("api/v1/courses/", include("apps.aicerts_courses.urls")),
     path("api/v1/learnerships/", include("apps.learnerships.urls")),
     path("api/v1/users/", include("apps.users.urls")),

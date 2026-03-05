@@ -391,8 +391,7 @@ class SessionRecordingViewSet(viewsets.ReadOnlyModelViewSet):
         # Instructors see recordings from their sessions
         if user.role_id == 2:
             return SessionRecording.objects.filter(
-                session__instructor=user,
-                published=True
+                session__instructor=user
             )
 
         # Admins see all recordings

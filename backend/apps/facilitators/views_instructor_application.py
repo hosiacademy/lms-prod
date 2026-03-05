@@ -194,6 +194,52 @@ class InstructorApplicationViewSet(viewsets.ModelViewSet):
         
         return Response(self.get_serializer(application).data)
     
+
+    @decorators.action(detail=True, methods=['get'])
+    def join_interview(self, request, pk=None):
+        """Get join URL for scheduled interview."""
+        if not request.user.is_staff or not request.user.is_authenticated:
+            return Response(
+                {'error': 'Authentication required'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        application = self.get_object()
+        
+        if application.interview_status != 'scheduled' or not application.bbb_meeting_id:
+            return Response(
+                {'error': 'No active interview scheduled'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+            
+        try:
+            from apps.bbb_integration.services import BBBService
+            service = BBBService()
+            user_name = request.user.get_full_name() or request.user.email
+            
+            # HR Admin joins as moderator
+            params = {
+                'fullName': user_name,
+                'meetingID': application.bbb_meeting_id,
+                'password': application.bbb_moderator_password,
+                'redirect': 'true',
+            }
+            
+            join_url = service._build_url('join', params)
+            
+            return Response({
+                'join_url': join_url,
+                'meeting_id': application.bbb_meeting_id
+            })
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to generate interview join URL: {e}")
+            return Response(
+                {'error': 'Failed to generate join URL'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
     @decorators.action(detail=True, methods=['post'])
     def update_interview_status(self, request, pk=None):
         """Update interview status after completion."""

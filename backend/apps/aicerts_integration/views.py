@@ -67,6 +67,30 @@ class AICertsEnrollmentViewSet(viewsets.ModelViewSet):
             return AICertsEnrollment.objects.all()
         return AICertsEnrollment.objects.filter(user=self.request.user)
 
+    def list(self, request, *args, **kwargs):
+        """
+        Return enrollment list and trigger background sync for any unsynced
+        enrollments — this fires automatically when the Student Portal loads.
+        """
+        response = super().list(request, *args, **kwargs)
+
+        # Fire-and-forget: sync any locally-enrolled courses that haven't been
+        # pushed to AICerts yet (e.g. created via payment webhook or admin).
+        user = request.user
+        if (
+            not user.is_staff
+            and getattr(user, 'aicerts_user_id', None)
+            and AICertsEnrollment.objects.filter(
+                user=user,
+                aicerts_enrollment_status='enrolled',
+                synced_at__isnull=True,
+            ).exists()
+        ):
+            from .tasks import sync_user_enrollments_task
+            sync_user_enrollments_task.delay(user.id)
+
+        return response
+
     @action(detail=False, methods=['post'], url_path='enroll')
     def enroll_user(self, request):
         """
@@ -189,6 +213,8 @@ class AICertsEnrollmentViewSet(viewsets.ModelViewSet):
     def get_sso_url(self, request, pk=None):
         """
         Generate SSO URL for this specific enrollment.
+        Ensures the enrollment is pushed to AICerts before generating the URL
+        so the student always has access once they land on learn.aicerts.io.
         """
         enrollment = self.get_object()
 
@@ -197,6 +223,37 @@ class AICertsEnrollmentViewSet(viewsets.ModelViewSet):
                 'success': False,
                 'error': 'User not enrolled in this course'
             }, status=status.HTTP_403_FORBIDDEN)
+
+        # Lazy-sync: if the enrollment exists locally but was never pushed to
+        # AICerts, do it now (synchronous so the SSO URL is immediately usable).
+        if enrollment.synced_at is None:
+            aicerts_user_id = getattr(enrollment.user, 'aicerts_user_id', None)
+            if aicerts_user_id:
+                try:
+                    result = SSOService.enroll_user(
+                        aicerts_user_id=aicerts_user_id,
+                        course_id=enrollment.course.lms_course_id,
+                        email=enrollment.user.email,
+                    )
+                    enrollment.mark_synced()
+                    AICertsSyncLog.objects.create(
+                        operation_type='user_enroll',
+                        status='success',
+                        user=enrollment.user,
+                        course=enrollment.course,
+                        response_data=result,
+                    )
+                    logger.info(
+                        f"Lazy-synced enrollment {enrollment.id} on SSO request: "
+                        f"{enrollment.user.email} → {enrollment.course.title}"
+                    )
+                except Exception as sync_err:
+                    # Log but do NOT block SSO — the student may already be enrolled
+                    # on the AICerts side even if we have no local sync record.
+                    logger.warning(
+                        f"Lazy-sync failed for enrollment {enrollment.id}: {sync_err}. "
+                        f"Proceeding with SSO generation."
+                    )
 
         try:
             sso_url = SSOService.generate_sso_url(

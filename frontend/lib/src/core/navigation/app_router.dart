@@ -25,6 +25,12 @@ import '../../presentation/pages/student_portal/course_cart_page.dart';
 import '../../presentation/widgets/common/portal_welcome_screen.dart';
 
 // ──────────────────────────────────────────────────────────────────────────────
+// Session flag — reset to false on every hard refresh (in-memory only)
+// ──────────────────────────────────────────────────────────────────────────────
+
+bool _splashShownThisSession = false;
+
+// ──────────────────────────────────────────────────────────────────────────────
 // Redirect Logic - Controls where user goes based on auth & splash seen
 // ──────────────────────────────────────────────────────────────────────────────
 
@@ -37,6 +43,17 @@ Future<String?> _redirectLogic(
 
   print(
       '🔀 Router redirect: path=$currentPath, authenticated=$isAuthenticated, role=$userRole');
+
+  // 0. Always show splash once per session (handles hard refresh).
+  //    Authenticated users will be redirected to their dashboard after splash.
+  if (!_splashShownThisSession) {
+    if (currentPath == '/splash') {
+      _splashShownThisSession = true;
+      return null; // allow /splash to render
+    }
+    print('🚀 First load — redirecting to splash');
+    return '/splash';
+  }
 
   // 1. Allow navigation to splash and public pages regardless of auth status
   if (currentPath == '/splash' ||

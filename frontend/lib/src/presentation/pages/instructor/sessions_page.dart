@@ -1,5 +1,6 @@
 // lib/src/presentation/pages/instructor/sessions_page.dart
 import 'package:flutter/material.dart';
+import '../../../core/api/api_client.dart';
 import 'package:go_router/go_router.dart';
 import 'bbb_session_viewer.dart';
 import 'start_session_modal.dart';
@@ -16,6 +17,9 @@ class _SessionsPageState extends State<SessionsPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = false;
+  List<Map<String, dynamic>> _upcomingSessions = [];
+  List<Map<String, dynamic>> _liveSessions = [];
+  List<Map<String, dynamic>> _pastSessions = [];
 
   @override
   void initState() {
@@ -32,10 +36,24 @@ class _SessionsPageState extends State<SessionsPage>
 
   Future<void> _loadSessions() async {
     setState(() => _isLoading = true);
-    // TODO: Load sessions from backend API
-    // GET /api/bbb/sessions/?instructor_id={current_user_id}
-    await Future.delayed(const Duration(seconds: 1));
-    setState(() => _isLoading = false);
+    try {
+      final response = await ApiClient.get('/api/v1/bbb/sessions/my_sessions/');
+      if (mounted && response.data != null) {
+        setState(() {
+          _upcomingSessions = List<Map<String, dynamic>>.from(response.data['upcoming'] ?? []);
+          _liveSessions = List<Map<String, dynamic>>.from(response.data['live'] ?? []);
+          _pastSessions = List<Map<String, dynamic>>.from(response.data['past'] ?? []);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load sessions: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _showStartSessionModal() async {
@@ -95,30 +113,7 @@ class _SessionsPageState extends State<SessionsPage>
   }
 
   Widget _buildUpcomingSessions() {
-    // TODO: Replace with real data from API
-    final mockSessions = [
-      {
-        'title': 'AI Leadership Masterclass - Week 2',
-        'date': '2026-01-25',
-        'time': '14:00 - 16:00',
-        'participants': 45,
-        'recordEnabled': true,
-      },
-      {
-        'title': 'Machine Learning Fundamentals',
-        'date': '2026-01-26',
-        'time': '10:00 - 12:00',
-        'participants': 32,
-        'recordEnabled': true,
-      },
-      {
-        'title': 'Data Science Workshop',
-        'date': '2026-01-28',
-        'time': '15:00 - 17:00',
-        'participants': 28,
-        'recordEnabled': false,
-      },
-    ];
+    final mockSessions = _upcomingSessions;
 
     if (mockSessions.isEmpty) {
       return _buildEmptyState(
@@ -136,10 +131,10 @@ class _SessionsPageState extends State<SessionsPage>
         final session = mockSessions[index];
         return _buildSessionCard(
           title: session['title'] as String,
-          date: session['date'] as String,
-          time: session['time'] as String,
-          participants: session['participants'] as int,
-          recordEnabled: session['recordEnabled'] as bool,
+          date: session['scheduled_start']?.toString().split('T')[0] ?? '',
+          time: session['scheduled_start']?.toString().split('T')[1].substring(0, 5) ?? '',
+          participants: (session['max_participants'] ?? 0) as int,
+          recordEnabled: session['record'] == true,
           status: 'upcoming',
         );
       },
@@ -147,17 +142,7 @@ class _SessionsPageState extends State<SessionsPage>
   }
 
   Widget _buildLiveSessions() {
-    // TODO: Replace with real data from API
-    final mockSessions = [
-      {
-        'title': 'AI Ethics Discussion',
-        'date': '2026-01-23',
-        'time': '14:00 - 16:00',
-        'participants': 38,
-        'recordEnabled': true,
-        'currentAttendees': 35,
-      },
-    ];
+    final mockSessions = _liveSessions;
 
     if (mockSessions.isEmpty) {
       return _buildEmptyState(
@@ -175,39 +160,19 @@ class _SessionsPageState extends State<SessionsPage>
         final session = mockSessions[index];
         return _buildSessionCard(
           title: session['title'] as String,
-          date: session['date'] as String,
-          time: session['time'] as String,
-          participants: session['participants'] as int,
-          recordEnabled: session['recordEnabled'] as bool,
+          date: session['scheduled_start']?.toString().split('T')[0] ?? '',
+          time: session['scheduled_start']?.toString().split('T')[1].substring(0, 5) ?? '',
+          participants: (session['max_participants'] ?? 0) as int,
+          recordEnabled: session['record'] == true,
           status: 'live',
-          currentAttendees: session['currentAttendees'] as int?,
+          currentAttendees: null,
         );
       },
     );
   }
 
   Widget _buildPastSessions() {
-    // TODO: Replace with real data from API
-    final mockSessions = [
-      {
-        'title': 'AI Leadership Masterclass - Week 1',
-        'date': '2026-01-18',
-        'time': '14:00 - 16:00',
-        'participants': 42,
-        'recordEnabled': true,
-        'actualAttendees': 39,
-        'duration': '1h 55m',
-      },
-      {
-        'title': 'Python Basics Workshop',
-        'date': '2026-01-15',
-        'time': '10:00 - 12:00',
-        'participants': 30,
-        'recordEnabled': true,
-        'actualAttendees': 28,
-        'duration': '2h 10m',
-      },
-    ];
+    final mockSessions = _pastSessions;
 
     if (mockSessions.isEmpty) {
       return _buildEmptyState(
@@ -225,13 +190,13 @@ class _SessionsPageState extends State<SessionsPage>
         final session = mockSessions[index];
         return _buildSessionCard(
           title: session['title'] as String,
-          date: session['date'] as String,
-          time: session['time'] as String,
-          participants: session['participants'] as int,
-          recordEnabled: session['recordEnabled'] as bool,
+          date: session['scheduled_start']?.toString().split('T')[0] ?? '',
+          time: session['scheduled_start']?.toString().split('T')[1].substring(0, 5) ?? '',
+          participants: (session['max_participants'] ?? 0) as int,
+          recordEnabled: session['record'] == true,
           status: 'past',
-          actualAttendees: session['actualAttendees'] as int?,
-          duration: session['duration'] as String?,
+          actualAttendees: null,
+          duration: null,
         );
       },
     );
@@ -281,7 +246,7 @@ class _SessionsPageState extends State<SessionsPage>
         onTap: () {
           // TODO: Navigate to session details or join session
           if (status == 'live') {
-            _joinSession(title);
+            _joinSession(session['id'].toString(), session['title']);
           } else if (status == 'past' && recordEnabled) {
             context.go('/instructor/recordings');
           }
@@ -395,7 +360,7 @@ class _SessionsPageState extends State<SessionsPage>
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () => _joinSession(title),
+                    onPressed: () => _joinSession(session['id'].toString(), session['title']),
                     icon: const Icon(Icons.login),
                     label: const Text('Join Session'),
                     style: ElevatedButton.styleFrom(
@@ -452,11 +417,9 @@ class _SessionsPageState extends State<SessionsPage>
     );
   }
 
-  void _joinSession(String sessionTitle) {
+  void _joinSession(String sessionId, String sessionTitle) {
     // Show BBB session in modal overlay dialog
     // Session will be displayed as popup within the instructor portal
-    final sessionId = sessionTitle.hashCode.toString(); // TODO: Use real session ID from API
-
     showDialog(
       context: context,
       barrierDismissible: false, // Prevent accidental dismissal during live session

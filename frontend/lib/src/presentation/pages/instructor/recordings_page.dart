@@ -1,5 +1,7 @@
 // lib/src/presentation/pages/instructor/recordings_page.dart
 import 'package:flutter/material.dart';
+import '../../../core/api/api_client.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Page displaying BBB session recordings for instructors
 class RecordingsPage extends StatefulWidget {
@@ -12,6 +14,7 @@ class RecordingsPage extends StatefulWidget {
 class _RecordingsPageState extends State<RecordingsPage> {
   bool _isLoading = false;
   String _searchQuery = '';
+  List<Map<String, dynamic>> _recordings = [];
 
   @override
   void initState() {
@@ -21,10 +24,26 @@ class _RecordingsPageState extends State<RecordingsPage> {
 
   Future<void> _loadRecordings() async {
     setState(() => _isLoading = true);
-    // TODO: Load recordings from backend API
-    // GET /api/bbb/recordings/?instructor_id={current_user_id}
-    await Future.delayed(const Duration(seconds: 1));
-    setState(() => _isLoading = false);
+    try {
+      final response = await ApiClient.get('/api/v1/bbb/recordings/');
+      if (mounted && response.data != null) {
+        setState(() {
+          if (response.data is List) {
+             _recordings = List<Map<String, dynamic>>.from(response.data);
+          } else if (response.data is Map && response.data['results'] != null) {
+             _recordings = List<Map<String, dynamic>>.from(response.data['results']);
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load recordings: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -32,44 +51,12 @@ class _RecordingsPageState extends State<RecordingsPage> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    // TODO: Replace with real data from API
-    final mockRecordings = [
-      {
-        'id': '1',
-        'title': 'AI Leadership Masterclass - Week 1',
-        'sessionDate': '2026-01-18',
-        'duration': '1h 55m',
-        'size': '2.3 GB',
-        'views': 42,
-        'thumbnail': null,
-        'published': true,
-      },
-      {
-        'id': '2',
-        'title': 'Python Basics Workshop',
-        'sessionDate': '2026-01-15',
-        'duration': '2h 10m',
-        'size': '3.1 GB',
-        'views': 28,
-        'thumbnail': null,
-        'published': true,
-      },
-      {
-        'id': '3',
-        'title': 'Machine Learning Introduction',
-        'sessionDate': '2026-01-12',
-        'duration': '1h 45m',
-        'size': '2.8 GB',
-        'views': 35,
-        'thumbnail': null,
-        'published': false,
-      },
-    ];
+    final mockRecordings = _recordings;
 
     final filteredRecordings = _searchQuery.isEmpty
         ? mockRecordings
         : mockRecordings.where((rec) {
-            return (rec['title'] as String)
+            return (rec['name'] ?? rec['session_title'] ?? '') as String
                 .toLowerCase()
                 .contains(_searchQuery.toLowerCase());
           }).toList();
@@ -126,13 +113,13 @@ class _RecordingsPageState extends State<RecordingsPage> {
                         itemBuilder: (context, index) {
                           final recording = filteredRecordings[index];
                           return _buildRecordingCard(
-                            id: recording['id'] as String,
-                            title: recording['title'] as String,
-                            sessionDate: recording['sessionDate'] as String,
-                            duration: recording['duration'] as String,
-                            size: recording['size'] as String,
-                            views: recording['views'] as int,
-                            published: recording['published'] as bool,
+                            id: recording['id']?.toString() ?? '',
+                            title: (recording['name'] ?? recording['session_title'] ?? '') as String,
+                            sessionDate: recording['start_time']?.toString().split('T')[0] ?? '',
+                            duration: '${recording['duration_minutes'] ?? 0}m',
+                            size: '${recording['size_mb']?.toStringAsFixed(1) ?? 0} MB',
+                            views: 0,
+                            published: recording['published'] == true,
                           );
                         },
                       ),
@@ -371,12 +358,27 @@ class _RecordingsPageState extends State<RecordingsPage> {
     );
   }
 
-  void _playRecording(String id, String title) {
-    // TODO: Get playback URL from backend and open player
-    // GET /api/bbb/recordings/{id}/playback/
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Playing: $title')),
-    );
+  void _playRecording(String id, String title) async {
+    final recording = _recordings.firstWhere((r) => r['id'].toString() == id, orElse: () => {});
+    final url = recording['playback_url'];
+    if (url != null && url.toString().isNotEmpty) {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not open playback URL')),
+          );
+        }
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Playback URL not available yet')),
+        );
+      }
+    }
   }
 
   void _shareRecording(String id, String title) {
@@ -416,18 +418,24 @@ class _RecordingsPageState extends State<RecordingsPage> {
             ListTile(
               leading: Icon(published ? Icons.lock : Icons.public),
               title: Text(published ? 'Unpublish' : 'Publish'),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(context);
-                // TODO: Toggle publish status
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      published
-                          ? 'Recording unpublished'
-                          : 'Recording published',
-                    ),
-                  ),
-                );
+                final endpoint = published ? 'unpublish' : 'publish';
+                try {
+                  await ApiClient.post('/api/v1/bbb/recordings/$id/$endpoint/');
+                  _loadRecordings();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(published ? 'Recording unpublished' : 'Recording published')),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Failed to update recording: $e'), backgroundColor: Colors.red),
+                    );
+                  }
+                }
               },
             ),
             ListTile(

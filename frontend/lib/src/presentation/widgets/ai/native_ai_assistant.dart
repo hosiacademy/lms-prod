@@ -54,12 +54,8 @@ class NativeAIAssistantState extends State<NativeAIAssistant> {
   @override
   void initState() {
     super.initState();
-
-    if (kIsWeb && NativeAIAssistant.enabled) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _injectAndConnectToAI();
-      });
-    }
+    // Web uses ConciergeManager exclusively — no auto-injection here.
+    // Mobile still auto-injects on first use (triggered lazily via expandAI/setPromptAndRespond).
   }
 
   void _initMobileWebView() {

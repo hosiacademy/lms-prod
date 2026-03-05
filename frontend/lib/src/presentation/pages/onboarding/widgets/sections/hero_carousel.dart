@@ -82,9 +82,8 @@ class _HeroCarouselSectionState extends State<HeroCarouselSection> {
       );
     }
 
-    if (widget.courses.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    final displayCourses =
+        widget.courses.isNotEmpty ? widget.courses : _getPlaceholderCourses();
 
     final screenWidth = MediaQuery.of(context).size.width;
     final carouselHeight = screenWidth < 600 ? 350.0 : 450.0;
@@ -101,11 +100,12 @@ class _HeroCarouselSectionState extends State<HeroCarouselSection> {
         borderRadius: BorderRadius.circular(28),
         child: PageView.builder(
           controller: _pageController,
-          itemCount: widget.courses.length,
+          itemCount: displayCourses.length * 10, // Infinite scroll effect
           onPageChanged: (page) => _currentPage = page,
           itemBuilder: (context, index) {
-            final course = widget.courses[index];
-            final imagePath = _courseImages[index % _courseImages.length];
+            final courseIndex = index % displayCourses.length;
+            final course = displayCourses[courseIndex];
+            final imagePath = _courseImages[courseIndex % _courseImages.length];
             return _buildCourseCard(context, theme, course, imagePath);
           },
         ),
@@ -149,6 +149,38 @@ class _HeroCarouselSectionState extends State<HeroCarouselSection> {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (course.certificateBadgeUrl != null &&
+                    course.certificateBadgeUrl!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color:
+                            theme.colorScheme.primary.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.verified,
+                            size: 20,
+                            color: theme.colorScheme.onPrimary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Certified',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 Text(
                   course.title,
                   style: theme.textTheme.headlineSmall?.copyWith(
@@ -176,35 +208,68 @@ class _HeroCarouselSectionState extends State<HeroCarouselSection> {
                     ),
                   ),
                 const SizedBox(height: 16),
-                GestureDetector(
-                  onTap: widget.onEnrollPressed != null ? () => widget.onEnrollPressed!(course) : null,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(100),
-                      boxShadow: [
-                        BoxShadow(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.4),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    GestureDetector(
+                      onTap: widget.onEnrollPressed != null ? () => widget.onEnrollPressed!(course) : null,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary,
+                          borderRadius: BorderRadius.circular(100),
+                          boxShadow: [
+                            BoxShadow(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.4),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: const Text(
-                      "Enroll Now",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                        child: const Text(
+                          "Enroll Now",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    if (widget.onExploreCourses != null)
+                      GestureDetector(
+                        onTap: widget.onExploreCourses,
+                        child: Text(
+                          "Explore Courses",
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontWeight: FontWeight.w500,
+                            decoration: TextDecoration.underline,
+                            decorationColor:
+                                Colors.white.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  List<Course> _getPlaceholderCourses() {
+    return List.generate(
+      8,
+      (index) => Course(
+        id: 'placeholder_$index',
+        title: 'Master AI & Technology: Build the Future',
+        featureImageUrl: null,
+        certificateBadgeUrl: null,
       ),
     );
   }

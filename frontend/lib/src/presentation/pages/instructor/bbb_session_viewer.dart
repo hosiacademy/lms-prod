@@ -49,7 +49,7 @@ class _BBBSessionViewerState extends State<BBBSessionViewer> {
     // Fetch join URL from backend API
     try {
       final response = await ApiClient.get(
-        '/api/bbb/sessions/${widget.sessionId}/join/',
+        '/api/v1/bbb/sessions/${widget.sessionId}/join/',
       );
 
       if (response.data != null && response.data['join_url'] != null) {
@@ -441,7 +441,7 @@ class _BBBSessionViewerState extends State<BBBSessionViewer> {
       return widget.joinUrl!;
     }
 
-    final response = await ApiClient.get('/api/bbb/sessions/${widget.sessionId}/join/');
+    final response = await ApiClient.get('/api/v1/bbb/sessions/${widget.sessionId}/join/');
 
     if (response.data != null && response.data['join_url'] != null) {
       return response.data['join_url'] as String;

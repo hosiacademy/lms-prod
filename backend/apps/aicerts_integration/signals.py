@@ -15,7 +15,6 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 import logging
 import time
-import time
 
 from apps.users.models import User
 from .models import (
@@ -120,6 +119,28 @@ def validate_instructor_designation(sender, instance, action, pk_set, **kwargs):
             f"Instructor {instance.email} is marked as AICERTs instructor but has no "
             f"AICERTs user ID. They may need to be created on AICERTs first."
         )
+
+
+@receiver(post_save, sender=AICertsEnrollment)
+def trigger_enrollment_sync_on_create(sender, instance, created, **kwargs):
+    """
+    When a new enrollment is created with status='enrolled' but not yet synced,
+    fire a background task to push it to AICerts immediately.
+    """
+    if not created:
+        return
+    if instance.aicerts_enrollment_status != 'enrolled':
+        return
+    if instance.synced_at is not None:
+        return
+    user = instance.user
+    if not getattr(user, 'aicerts_user_id', None):
+        return
+    try:
+        from .tasks import sync_user_enrollments_task
+        sync_user_enrollments_task.delay(user.id)
+    except Exception as e:
+        logger.warning(f"Could not fire sync task for enrollment {instance.id}: {e}")
 
 
 @receiver(post_save, sender=AICertsEnrollment)

@@ -107,6 +107,67 @@ def sync_aicerts_courses_task():
         return {'success': False, 'error': str(e)}
 
 
+@shared_task(name='aicerts.sync_user_enrollments')
+def sync_user_enrollments_task(user_id):
+    """
+    Sync all locally-enrolled-but-not-yet-pushed enrollments for a user to AICerts.
+    Triggered on portal load or login to ensure courses are accessible.
+
+    Args:
+        user_id: Django user ID
+    """
+    from apps.users.models import User
+
+    try:
+        user = User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        logger.error(f"sync_user_enrollments_task: user {user_id} not found")
+        return {'success': False, 'error': 'User not found'}
+
+    if not user.aicerts_user_id:
+        logger.info(f"sync_user_enrollments_task: user {user.email} has no AICerts ID, skipping")
+        return {'success': False, 'error': 'User not synced with AICerts'}
+
+    unsynced = AICertsEnrollment.objects.filter(
+        user=user,
+        aicerts_enrollment_status='enrolled',
+        synced_at__isnull=True,
+    ).select_related('course')
+
+    if not unsynced.exists():
+        return {'success': True, 'synced_count': 0}
+
+    synced_count = 0
+    failed_count = 0
+
+    for enrollment in unsynced:
+        try:
+            result = SSOService.enroll_user(
+                aicerts_user_id=user.aicerts_user_id,
+                course_id=enrollment.course.lms_course_id,
+                email=user.email,
+            )
+            enrollment.mark_synced()
+            enrollment.aicerts_already_enrolled = result.get('isUserAlreadyEnrolled') == '1'
+            enrollment.save(update_fields=['aicerts_already_enrolled'])
+            AICertsSyncLog.objects.create(
+                operation_type='user_enroll',
+                status='success',
+                user=user,
+                course=enrollment.course,
+                response_data=result,
+            )
+            synced_count += 1
+            logger.info(f"Synced enrollment {enrollment.id}: {user.email} → {enrollment.course.title}")
+        except AICERTsEnrollmentError as e:
+            enrollment.mark_failed(str(e))
+            failed_count += 1
+            logger.error(f"Sync failed for enrollment {enrollment.id}: {e}")
+
+    logger.info(f"sync_user_enrollments_task for user {user_id}: {synced_count} synced, {failed_count} failed")
+    return {'success': True, 'synced_count': synced_count, 'failed_count': failed_count}
+
+
 @shared_task(name='aicerts.retry_failed_enrollments')
 def retry_failed_enrollments_task():
     """
@@ -135,10 +196,10 @@ def retry_failed_enrollments_task():
                 skipped_count += 1
                 continue
 
-            # Retry enrollment
+            # Retry enrollment (use lms_course_id for Moodle, not WordPress external_id)
             result = SSOService.enroll_user(
                 aicerts_user_id=enrollment.user.aicerts_user_id,
-                course_id=enrollment.course.external_id,  # Use external_id
+                course_id=enrollment.course.lms_course_id,
                 email=enrollment.user.email
             )
 

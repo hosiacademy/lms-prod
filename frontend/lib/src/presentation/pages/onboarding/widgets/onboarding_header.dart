@@ -6,9 +6,8 @@ import '../../../../core/services/theme_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'animated_training_menu.dart';
 import 'dart:async';
-import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 import 'dart:html' as html;
+import '../../../../core/services/concierge_manager.dart';
 
 class OnboardingHeader extends StatefulWidget {
   final Map<String, bool> hoverStates;
@@ -38,42 +37,47 @@ class OnboardingHeader extends StatefulWidget {
 
 class _OnboardingHeaderState extends State<OnboardingHeader> {
   static const String _conciergeUrl = '/concierge/';
+  static const String _iframeId = 'hosi-widget-frame';
+  static const double _panelWidth = 380.0;
+
+  final GlobalKey _buttonKey = GlobalKey();
   StreamSubscription<html.MessageEvent>? _aiCloseSubscription;
+  bool _conciergeOpen = false;
 
   void _setupAICloseListener() {
     if (!kIsWeb) return;
     _aiCloseSubscription = html.window.onMessage.listen((event) {
       if (event.data is Map) {
         final data = event.data as Map;
-        if (data['type'] == 'ai-closed' && mounted) setState(() {});
+        if (data['type'] == 'ai-closed' && mounted) {
+          _removeIframe();
+          setState(() => _conciergeOpen = false);
+        }
       }
     });
   }
 
+  void _removeIframe() => ConciergeManager.closeAny();
+
+  /// Returns the screen rect of the button, or null if not yet laid out.
+  Rect? _buttonRect() {
+    final box =
+        _buttonKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    final pos = box.localToGlobal(Offset.zero);
+    return pos & box.size;
+  }
+
   void _toggleConcierge() {
     if (!kIsWeb) return;
-    const script = '''
-(function() {
-  var iframe = document.getElementById('hosi-widget-frame');
-  if (!iframe) {
-    iframe = document.createElement('iframe');
-    iframe.id = 'hosi-widget-frame';
-    iframe.src = '$_conciergeUrl';
-    iframe.allow = 'microphone';
-    iframe.style.cssText = [
-      'position:fixed','top:0px','left:272px',
-      'width:400px','height:calc(100vh - 20px)',
-      'z-index:99999','border:none',
-      'border-radius:2.5rem','box-shadow:none',
-      'pointer-events:auto','transition:width 0.3s,height 0.3s'
-    ].join(';');
-    document.body.appendChild(iframe);
-  } else {
-    iframe.style.display = (iframe.style.display === 'none') ? 'block' : 'none';
-  }
-})();
-''';
-    globalContext.callMethod('eval'.toJS, script.toJS);
+
+    final existing =
+        html.document.getElementById(_iframeId) as html.IFrameElement?;
+
+    final rect = _buttonRect();
+    if (rect == null) return;
+    ConciergeManager.toggle(buttonRect: rect);
+    if (mounted) setState(() => _conciergeOpen = ConciergeManager.isOpen.value);
   }
 
   @override
@@ -85,6 +89,8 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
   @override
   void dispose() {
     _aiCloseSubscription?.cancel();
+    // Remove the iframe when this page/header is torn down (route change).
+    if (kIsWeb) _removeIframe();
     super.dispose();
   }
 
@@ -144,10 +150,14 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
 
                           // Academy Concierge — direct toggle, 30px from logo
                           const SizedBox(width: 14),
-                          _ConciergeButton(
-                            onTap: _toggleConcierge,
-                            isMobile: isMobile,
-                            isNarrow: isNarrowScreen,
+                          SizedBox(
+                            key: _buttonKey,
+                            child: _ConciergeButton(
+                              onTap: _toggleConcierge,
+                              isMobile: isMobile,
+                              isNarrow: isNarrowScreen,
+                              isOpen: _conciergeOpen,
+                            ),
                           ),
                         ],
                       ),
@@ -582,11 +592,13 @@ class _ConciergeButton extends StatefulWidget {
   final VoidCallback onTap;
   final bool isMobile;
   final bool isNarrow;
+  final bool isOpen;
 
   const _ConciergeButton({
     required this.onTap,
     required this.isMobile,
     required this.isNarrow,
+    required this.isOpen,
   });
 
   @override
@@ -598,6 +610,7 @@ class _ConciergeButtonState extends State<_ConciergeButton> {
 
   @override
   Widget build(BuildContext context) {
+    final active = widget.isOpen || _hovered;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -612,7 +625,7 @@ class _ConciergeButtonState extends State<_ConciergeButton> {
           ),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: _hovered
+              colors: active
                   ? [AppTheme.hosiBrown, AppTheme.hosiPeach]
                   : [
                       AppTheme.hosiMidnight,
@@ -622,7 +635,7 @@ class _ConciergeButtonState extends State<_ConciergeButton> {
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(24),
-            boxShadow: _hovered
+            boxShadow: active
                 ? [
                     BoxShadow(
                       color: AppTheme.hosiPeach.withValues(alpha: 0.35),
@@ -635,12 +648,19 @@ class _ConciergeButtonState extends State<_ConciergeButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.support_agent_rounded,
-                  color: Colors.white, size: 18),
+              Icon(
+                widget.isOpen
+                    ? Icons.close_rounded
+                    : Icons.support_agent_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
               if (!widget.isMobile) ...[
                 const SizedBox(width: 8),
                 Text(
-                  widget.isNarrow ? 'Concierge' : 'Ask Academy Concierge',
+                  widget.isOpen
+                      ? 'Close Concierge'
+                      : (widget.isNarrow ? 'Concierge' : 'Ask Academy Concierge'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,

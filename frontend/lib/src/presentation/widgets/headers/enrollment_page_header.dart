@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import '../../../core/services/theme_service.dart';
+import '../../../core/services/concierge_manager.dart';
+import '../../../core/theme/app_theme.dart';
 import '../common/slide_in_panel.dart';
 import '../panels/wishlist_panel.dart';
 import '../panels/cart_panel.dart';
@@ -10,8 +12,6 @@ import '../../../core/services/cart_service.dart';
 import '../../../data/models/course.dart';
 import '../../../data/models/learnership.dart';
 import '../../../data/models/masterclass.dart';
-import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 
 /// Unified Enrollment Page Header
 /// Matches Instructor/Learner/Admin portal header styling exactly
@@ -50,49 +50,15 @@ class _EnrollmentPageHeaderState extends State<EnrollmentPageHeader> {
   late TextEditingController _searchController;
   int _wishlistCount = 0;
   int _cartCount = 0;
+  final GlobalKey _conciergeButtonKey = GlobalKey();
 
-  /// Auto-inject the concierge iframe, centred horizontally within the header.
-  void _injectConcierge() {
+  void _toggleConcierge() {
     if (!kIsWeb) return;
-    const script = '''
-    (function() {
-      var old = document.getElementById('hosi-concierge-panel');
-      if (old) old.remove();
-      var panelWidth = 420;
-      var centeredLeft = Math.max(0, (window.innerWidth - panelWidth) / 2);
-      var panel = document.createElement('div');
-      panel.id = 'hosi-concierge-panel';
-      panel.style.position = 'fixed';
-      panel.style.top = '0px';
-      panel.style.left = centeredLeft + 'px';
-      panel.style.right = 'auto';
-      panel.style.width = panelWidth + 'px';
-      panel.style.height = '100vh';
-      panel.style.zIndex = '9000';
-      panel.style.background = 'transparent';
-      panel.style.overflow = 'hidden';
-      panel.style.pointerEvents = 'auto';
-      var iframe = document.createElement('iframe');
-      iframe.src = '/concierge/';
-      iframe.style.cssText = 'width:100%;height:100%;border:none;';
-      iframe.allow = 'microphone';
-      panel.appendChild(iframe);
-      document.body.appendChild(panel);
-    })();
-    ''';
-    globalContext.callMethod('eval'.toJS, script.toJS);
-  }
-
-  /// Remove the concierge panel when this page is dismissed.
-  void _removeConcierge() {
-    if (!kIsWeb) return;
-    const script = r'''
-    (function() {
-      var panel = document.getElementById('hosi-concierge-panel');
-      if (panel) panel.remove();
-    })();
-    ''';
-    globalContext.callMethod('eval'.toJS, script.toJS);
+    final box = _conciergeButtonKey.currentContext?.findRenderObject()
+        as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final pos = box.localToGlobal(Offset.zero);
+    ConciergeManager.toggle(buttonRect: pos & box.size);
   }
 
   @override
@@ -100,22 +66,18 @@ class _EnrollmentPageHeaderState extends State<EnrollmentPageHeader> {
     super.initState();
     _searchController = widget.searchController ?? TextEditingController();
 
-    // Listen to wishlist updates
+    // Close any concierge from the previous page when this header mounts.
+    if (kIsWeb) ConciergeManager.closeAny();
+
     wishlistService.wishlistCountStream.listen((count) {
       if (mounted) setState(() => _wishlistCount = count);
     });
     _wishlistCount = wishlistService.itemCount;
 
-    // Listen to cart updates
     cartService.cartUpdatedStream.listen((_) {
       if (mounted) setState(() => _cartCount = cartService.itemCount);
     });
     _cartCount = cartService.itemCount;
-
-    // Auto-inject the concierge iframe centred in this header section.
-    if (kIsWeb) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _injectConcierge());
-    }
   }
 
   void _showWishlistPanel(BuildContext context) {
@@ -203,10 +165,9 @@ class _EnrollmentPageHeaderState extends State<EnrollmentPageHeader> {
 
   @override
   void dispose() {
-    _removeConcierge();
-    if (widget.searchController == null) {
-      _searchController.dispose();
-    }
+    // Remove the concierge when this enrollment page is dismissed.
+    if (kIsWeb) ConciergeManager.closeAny();
+    if (widget.searchController == null) _searchController.dispose();
     super.dispose();
   }
 
@@ -472,6 +433,22 @@ class _EnrollmentPageHeaderState extends State<EnrollmentPageHeader> {
 
                     const SizedBox(width: 12),
 
+                    // Ask Academy Concierge toggle button
+                    ValueListenableBuilder<bool>(
+                      valueListenable: ConciergeManager.isOpen,
+                      builder: (context, isOpen, _) {
+                        return SizedBox(
+                          key: _conciergeButtonKey,
+                          child: _ConciergeToggleButton(
+                            isOpen: isOpen,
+                            onTap: _toggleConcierge,
+                          ),
+                        );
+                      },
+                    ),
+
+                    const SizedBox(width: 12),
+
                     /*
                     // Back Arrow removed as per user request
                     if (widget.showBackButton)
@@ -505,6 +482,60 @@ class _EnrollmentPageHeaderState extends State<EnrollmentPageHeader> {
           ],
         );
       },
+    );
+  }
+}
+
+// ─── Concierge toggle button (shared style) ──────────────────────────────────
+class _ConciergeToggleButton extends StatefulWidget {
+  final bool isOpen;
+  final VoidCallback onTap;
+  const _ConciergeToggleButton({required this.isOpen, required this.onTap});
+  @override
+  State<_ConciergeToggleButton> createState() => _ConciergeToggleButtonState();
+}
+
+class _ConciergeToggleButtonState extends State<_ConciergeToggleButton> {
+  bool _hovered = false;
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.isOpen || _hovered;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: active
+                  ? [AppTheme.hosiBrown, AppTheme.hosiPeach]
+                  : [AppTheme.hosiMidnight, AppTheme.hosiBrown.withValues(alpha: 0.85)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: active
+                ? [BoxShadow(color: AppTheme.hosiPeach.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]
+                : [],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(widget.isOpen ? Icons.close_rounded : Icons.support_agent_rounded,
+                  color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                widget.isOpen ? 'Close Concierge' : 'Ask Academy Concierge',
+                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

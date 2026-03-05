@@ -8,6 +8,7 @@ import '../../../data/models/learnership.dart';
 import '../../widgets/headers/dashboard_header.dart';
 import '../../widgets/chat/instructor_chat_panel.dart';
 import '../instructor/sessions_page.dart';
+import '../instructor/recordings_page.dart';
 import '../instructor/start_session_modal.dart';
 
 /// Instructor Portal — 10-tab dashboard for teaching, BBB sessions, AICERTs, HR & earnings.
@@ -162,7 +163,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                         _buildPlaceholder(theme, colors, 'Grading'),
                         _buildScheduleLecture(theme, colors),
                         _buildBigBlueButton(theme, colors),
-                        _buildBigBlueButton(theme, colors),
+                        _buildRecordings(theme, colors),
                         _buildAICERTsAccess(theme, colors),
                         _buildEarningsAndHR(theme, colors),
                       ],
@@ -181,7 +182,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                               _buildPlaceholder(theme, colors, 'Grading'),
                               _buildScheduleLecture(theme, colors),
                               _buildBigBlueButton(theme, colors),
-                              _buildBigBlueButton(theme, colors),
+                              _buildRecordings(theme, colors),
                               _buildAICERTsAccess(theme, colors),
                               _buildEarningsAndHR(theme, colors),
                             ],
@@ -255,7 +256,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
           Tab(icon: Icon(Icons.grade, size: 20), text: "Grading"),
           Tab(icon: Icon(Icons.video_call, size: 20), text: "Schedule"),
           Tab(icon: Icon(Icons.ondemand_video, size: 20), text: "BBB"),
-          Tab(icon: Icon(Icons.calendar_today, size: 20), text: "Sessions"),
+          Tab(icon: Icon(Icons.video_library, size: 20), text: "Recordings"),
           Tab(icon: Icon(Icons.school_outlined, size: 20), text: "AICERTs"),
           Tab(icon: Icon(Icons.payments_outlined, size: 20), text: "Earnings & HR"),
         ],
@@ -313,7 +314,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
           _sectionLabel(theme, colors, 'LIVE SESSIONS'),
           _buildDrawerItem(ctx, icon: Icons.video_call, label: 'Schedule', tabKey: 'schedule', theme: theme, colors: colors),
           _buildDrawerItem(ctx, icon: Icons.ondemand_video, label: 'BBB', tabKey: 'bbb', theme: theme, colors: colors),
-          _buildDrawerItem(ctx, icon: Icons.calendar_today, label: 'Sessions', tabKey: 'sessions', theme: theme, colors: colors),
+          _buildDrawerItem(ctx, icon: Icons.video_library, label: 'Recordings', tabKey: 'sessions', theme: theme, colors: colors),
           _sectionLabel(theme, colors, 'OTHER'),
           _buildDrawerItem(ctx, icon: Icons.school_outlined, label: 'AICERTs', tabKey: 'aicerts', theme: theme, colors: colors),
           _buildDrawerItem(ctx, icon: Icons.payments_outlined, label: 'Earnings & HR', tabKey: 'earnings', theme: theme, colors: colors),

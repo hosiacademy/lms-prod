@@ -34,6 +34,7 @@ import '../industry_training/industry_training_enrollment_page.dart';
 import '../custom_selection/custom_selection_page.dart';
 import '../splash/splash_modal.dart';
 import '../splash/signin_prompt_modal.dart';
+import '../../../core/services/concierge_manager.dart';
 
 class OnboardingPage extends StatefulWidget {
   final VoidCallback? onHeroReady;
@@ -140,6 +141,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   void showOverlay(String name) {
     if (_isDisposed || !mounted) return;
     _hideTimer?.cancel();
+    ConciergeManager.closeAny();
     setState(() => _activeOverlay = name);
   }
 
@@ -345,6 +347,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }
 
   void _showEnrollmentPage(BuildContext context, Widget page) {
+    ConciergeManager.closeAny();
     Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
@@ -458,6 +461,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           isLoading: _isLoadingFeatured,
                           courseError: _featuredError,
                           courses: _featuredCourses,
+                          onExploreCourses: () {
+                            _navigateToEnrollment('/enroll/corporate');
+                          },
+                          onEnrollPressed: (course) {
+                            _showEnrollmentPage(context, const CombinedMasterclassPage());
+                          },
                         ),
                         AICERTSCoursesSection(
                           onTextClicked: _populateAISearch,

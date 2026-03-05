@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/services/auth_service.dart';
 import '../../widgets/headers/dashboard_header.dart';
+import '../instructor/bbb_session_viewer.dart';
 
 /// HR Admin Page
 /// Accessible only to HR Admin role
@@ -24,6 +25,7 @@ class _HRAdminPageState extends State<HRAdminPage> {
   List<Map<String, dynamic>> _facilitators = [];
   List<Map<String, dynamic>> _attendanceLogs = [];
   List<Map<String, dynamic>> _overtimeRequests = [];
+  List<Map<String, dynamic>> _applications = [];
 
   @override
   void initState() {
@@ -50,6 +52,19 @@ class _HRAdminPageState extends State<HRAdminPage> {
       final instructors = await ApiClient.getInstructorPayrollData();
       final attendance = await ApiClient.getAttendanceLogs();
       final overtime = await ApiClient.getFacilitatorOvertimeRequests();
+      
+      // Fetch instructor applications
+      List<Map<String, dynamic>> applicationsList = [];
+      try {
+        final appsResponse = await ApiClient.get('/api/v1/facilitators/applications/');
+        if (appsResponse.data != null) {
+          applicationsList = List<Map<String, dynamic>>.from(
+            (appsResponse.data is Map ? appsResponse.data['results'] : appsResponse.data) ?? []
+          );
+        }
+      } catch (e) {
+        debugPrint('Could not load applications: $e');
+      }
 
       if (mounted) {
         setState(() {
@@ -58,6 +73,7 @@ class _HRAdminPageState extends State<HRAdminPage> {
               List<Map<String, dynamic>>.from(instructors['instructors'] ?? []);
           _attendanceLogs = List<Map<String, dynamic>>.from(attendance);
           _overtimeRequests = List<Map<String, dynamic>>.from(overtime);
+          _applications = applicationsList;
         });
       }
     } catch (e) {
@@ -81,7 +97,7 @@ class _HRAdminPageState extends State<HRAdminPage> {
     final isMobile = screenWidth < 768;
 
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         drawer: isMobile
             ? Drawer(
@@ -130,6 +146,7 @@ class _HRAdminPageState extends State<HRAdminPage> {
                 children: [
                   _buildDashboardOverview(colors),
                   _buildInstructorsList(colors),
+                  _buildApplicationsList(colors),
                   _buildAttendanceList(colors),
                   _buildOvertimeList(colors),
                   _buildPayrollSection(colors),
@@ -152,6 +169,9 @@ class _HRAdminPageState extends State<HRAdminPage> {
   Widget _buildTabBar(ColorScheme colors, double screenWidth) {
     final pendingOvertime =
         _overtimeRequests.where((e) => e['status'] == 'pending').length;
+    final scheduledInterviews = 
+        _applications.where((e) => e['interview_status'] == 'scheduled').length;
+    
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: screenWidth * 0.02),
@@ -170,6 +190,14 @@ class _HRAdminPageState extends State<HRAdminPage> {
           const Tab(
               icon: Icon(Icons.school_rounded, size: 20),
               text: 'Instructors'),
+          Tab(
+            icon: Badge(
+              label: scheduledInterviews > 0 ? Text('$scheduledInterviews') : null,
+              isLabelVisible: scheduledInterviews > 0,
+              child: const Icon(Icons.assignment_ind_rounded, size: 20),
+            ),
+            text: 'Applications',
+          ),
           const Tab(
               icon: Icon(Icons.timer_rounded, size: 20), text: 'Attendance'),
           Tab(
@@ -206,11 +234,12 @@ class _HRAdminPageState extends State<HRAdminPage> {
           ),
           _buildDrawerItem(context, Icons.dashboard_rounded, 'Dashboard', 0),
           _buildDrawerItem(context, Icons.school_rounded, 'Instructors', 1),
-          _buildDrawerItem(context, Icons.timer_rounded, 'Attendance', 2),
+          _buildDrawerItem(context, Icons.assignment_ind_rounded, 'Applications', 2),
+          _buildDrawerItem(context, Icons.timer_rounded, 'Attendance', 3),
           _buildDrawerItem(
-              context, Icons.pending_actions_rounded, 'Overtime', 3),
+              context, Icons.pending_actions_rounded, 'Overtime', 4),
           _buildDrawerItem(
-              context, Icons.account_balance_wallet_rounded, 'Payroll', 4),
+              context, Icons.account_balance_wallet_rounded, 'Payroll', 5),
         ],
       );
     });
@@ -374,6 +403,125 @@ class _HRAdminPageState extends State<HRAdminPage> {
         );
       },
     );
+  }
+
+  Widget _buildApplicationsList(ColorScheme colors) {
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
+    if (_applications.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.assignment_ind_outlined,
+                size: 80, color: colors.onSurface.withValues(alpha: 0.5)),
+            const SizedBox(height: 16),
+            const Text('No instructor applications',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      );
+    }
+    
+    return ListView.separated(
+      padding: const EdgeInsets.all(24),
+      itemCount: _applications.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final app = _applications[index];
+        final id = app['id']?.toString() ?? '';
+        final name = app['applicant_name'] ?? 'Unknown';
+        final email = app['applicant_email'] ?? 'N/A';
+        final status = app['status'] ?? 'pending';
+        final interviewStatus = app['interview_status'] ?? 'not_scheduled';
+        final interviewDate = app['interview_datetime']?.toString().split('T')[0] ?? '';
+        
+        return Card(
+          elevation: 0,
+          color: colors.surface,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: colors.secondary.withValues(alpha: 0.1),
+              child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
+                  style: TextStyle(color: colors.secondary)),
+            ),
+            title:
+                Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(email),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Text('Status: ${status.toUpperCase()}'),
+                    if (interviewStatus == 'scheduled') ...[
+                      const SizedBox(width: 8),
+                      Text('• Interview: $interviewDate', 
+                        style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold)),
+                    ]
+                  ],
+                ),
+              ],
+            ),
+            isThreeLine: true,
+            trailing: interviewStatus == 'scheduled' 
+              ? ElevatedButton.icon(
+                  onPressed: () => _joinInterview(app),
+                  icon: const Icon(Icons.video_call),
+                  label: const Text('Join Interview'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                  ),
+                )
+              : OutlinedButton(
+                  onPressed: () {
+                    // TODO: Implement Schedule Interview dialog logic
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Scheduling to be implemented via dialog'))
+                    );
+                  },
+                  child: const Text('Schedule'),
+                ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _joinInterview(Map<String, dynamic> app) async {
+    final appId = app['id']?.toString() ?? '';
+    final applicantName = app['applicant_name'] ?? 'Applicant';
+    
+    try {
+      final response = await ApiClient.get('/api/v1/facilitators/applications/$appId/join_interview/');
+      if (response.data != null && response.data['join_url'] != null) {
+        final joinUrl = response.data['join_url'];
+        final meetingId = response.data['meeting_id'];
+        
+        if (mounted) {
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => Dialog.fullscreen(
+              child: BBBSessionViewer(
+                sessionId: meetingId ?? appId,
+                sessionTitle: 'Interview: $applicantName',
+                joinUrl: joinUrl,
+              ),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to join interview: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   Widget _buildAttendanceList(ColorScheme colors) {
