@@ -56,7 +56,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
     final filteredRecordings = _searchQuery.isEmpty
         ? mockRecordings
         : mockRecordings.where((rec) {
-            return (rec['name'] ?? rec['session_title'] ?? '') as String
+            return ((rec['name'] ?? rec['session_title'] ?? '') as String)
                 .toLowerCase()
                 .contains(_searchQuery.toLowerCase());
           }).toList();

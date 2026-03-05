@@ -246,7 +246,7 @@ class _SessionsPageState extends State<SessionsPage>
         onTap: () {
           // TODO: Navigate to session details or join session
           if (status == 'live') {
-            _joinSession(session['id'].toString(), session['title']);
+            _joinSession('temp_id', title);
           } else if (status == 'past' && recordEnabled) {
             context.go('/instructor/recordings');
           }
@@ -360,7 +360,7 @@ class _SessionsPageState extends State<SessionsPage>
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () => _joinSession(session['id'].toString(), session['title']),
+                    onPressed: () => _joinSession('temp_id', title),
                     icon: const Icon(Icons.login),
                     label: const Text('Join Session'),
                     style: ElevatedButton.styleFrom(
