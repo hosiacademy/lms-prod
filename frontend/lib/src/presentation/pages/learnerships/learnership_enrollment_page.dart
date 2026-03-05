@@ -313,7 +313,6 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
             subtitle: 'Work-Integrated Learning Programs',
             showBackButton: false,
             searchController: _searchController,
-            aiAssistantKey: _aiAssistantKey,
             onBack: () => context.go('/onboarding'),
           ),
         if (widget.embedMode)
