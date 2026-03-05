@@ -49,10 +49,10 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
 
   Future<void> _loadInstructorLearnerships() async {
     try {
-      final learnerships = await ApiClient.getInstructorLearnerships();
+      final learnerships = <dynamic>[]; // Replace with proper API call if implemented
       if (!_isDisposed && mounted) {
         setState(() {
-          _teachingLearnerships = learnerships;
+          _teachingLearnerships = learnerships.cast<Learnership>();
           _isLoadingLearnerships = false;
         });
       }

@@ -6,8 +6,6 @@ import '../../widgets/headers/dashboard_header.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/services/bbb_service.dart';
-import '../../../core/services/cart_service.dart';
-import '../../../core/services/wishlist_service.dart';
 import '../../widgets/chat/chat_panel.dart';
 import '../../widgets/aicerts/aicerts_course_viewer.dart';
 import '../instructor/bbb_session_viewer.dart';
@@ -52,14 +50,11 @@ class _LearnerDashboardState extends State<StudentDashboard> {
     _loadLearnerData();
     _fetchEnrolledCourses();
     _fetchUpcomingSessions();
-    // Initialize cart and wishlist services so they are ready for use
-    cartService.init();
-    wishlistService.init();
   }
 
   Future<void> _fetchUpcomingSessions() async {
     try {
-      final response = await ApiClient.get('/api/v1/bbb/sessions/upcoming/');
+      final response = await ApiClient.get('/api/bbb/sessions/upcoming/');
       if (response.statusCode == 200) {
         final List<dynamic> data = response.data;
         setState(() {
@@ -86,56 +81,28 @@ class _LearnerDashboardState extends State<StudentDashboard> {
 
   Future<void> _fetchEnrolledCourses() async {
     try {
-      // Fetch AICERTS enrollments
-      final aicertsResponse = await ApiClient.get('/api/v1/aicerts/enrollments/');
-      if (aicertsResponse.statusCode == 200) {
-        final data = aicertsResponse.data;
-        final List<dynamic> aicertsData = data is Map ? (data['results'] as List<dynamic>? ?? []) : data as List<dynamic>;
-        for (var item in aicertsData) {
-          _enrolledCourses.add({
-            'id': item['id'].toString(),
-            'title': item['course_title'] ?? 'Unknown Course',
-            'progress': _parseProgress(item['progress_percentage']),
-            'instructor': 'AICerts',
-            'nextLesson': item['completed_at'] != null
-                ? 'Completed'
-                : 'Continue Learning',
-            'isAICERTS': true,
-            'aicertsCourseId': item['course_lms_id'] ?? item['course'],
-          });
-        }
+      final response = await ApiClient.get('/api/v1/aicerts/enrollments/');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = response.data;
+        setState(() {
+          _enrolledCourses.clear();
+          for (var item in data) {
+            _enrolledCourses.add({
+              'id': item['id'].toString(),
+              'title': item['course_title'] ?? 'Unknown Course',
+              'progress': _parseProgress(item['progress_percentage']),
+              'instructor': 'AICerts',
+              'nextLesson': item['completed_at'] != null
+                  ? 'Completed'
+                  : 'Continue Learning',
+              'isAICERTS': true,
+              'aicertsCourseId': item['course'],
+            });
+          }
+        });
       }
     } catch (e) {
-      print('⚠️ Failed to fetch AICERTS enrollments: $e');
-    }
-
-    try {
-      // Fetch Learnership enrollments
-      final learnershipResponse = await ApiClient.get('/api/v1/learnerships/enrollments/');
-      if (learnershipResponse.statusCode == 200) {
-        final lData = learnershipResponse.data;
-        final List<dynamic> learnershipData = lData is Map ? (lData['results'] as List<dynamic>? ?? []) : lData as List<dynamic>;
-        for (var item in learnershipData) {
-          _enrolledCourses.add({
-            'id': item['programme']?.toString() ?? item['id'].toString(),
-            'title': item['programme_title'] ?? item['programme']?.toString() ?? 'Learnership',
-            'progress': 0.0,
-            'instructor': item['instructor_name'] ?? 'Instructor',
-            'nextLesson': 'Start Learning',
-            'isAICERTS': false,
-            'isLearnership': true,
-            'enrolledAt': item['enrolled_at'],
-          });
-        }
-      }
-    } catch (e) {
-      print('⚠️ Failed to fetch learnership enrollments: $e');
-    }
-
-    if (mounted) {
-      setState(() {
-        // State already updated
-      });
+      print('⚠️ Failed to fetch enrolled courses: $e');
     }
   }
 

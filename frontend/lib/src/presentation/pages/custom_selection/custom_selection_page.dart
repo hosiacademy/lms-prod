@@ -503,7 +503,7 @@ class _CustomSelectionPageState extends State<CustomSelectionPage>
                   ListenableBuilder(
                     listenable: CurrencyService.instance,
                     builder: (context, _) {
-                      final total = cartService.courses.fold(0.0, (sum, c) => sum + (c.price ?? 100.0));
+                      final total = cartService.calculateTotal();
                       return Text(
                         'Total: ${CurrencyService.instance.formatPrice(total)}',
                         style: theme.textTheme.headlineSmall?.copyWith(

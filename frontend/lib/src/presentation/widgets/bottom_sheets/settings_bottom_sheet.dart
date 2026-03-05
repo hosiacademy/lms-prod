@@ -131,7 +131,7 @@ class SettingsBottomSheet extends StatelessWidget {
             title: const Text('Currency'),
             subtitle: Text(
               '${currencyService.userCurrency}'
-              '${currencyService.isManualOverride ? ' (Custom)' : ' (Auto-detected)'}',
+              ' (Auto-detected)',
             ),
             trailing: const Icon(Icons.arrow_forward_ios_rounded),
             onTap: () => _showCurrencyPicker(context, currencyService),
@@ -226,7 +226,7 @@ class SettingsBottomSheet extends StatelessWidget {
                             selectedColor: theme.colorScheme.primary,
                             onTap: () async {
                               Navigator.pop(ctx);
-                              await currencyService
+                              currencyService
                                   .setUserCountryCode(country.code);
                             },
                           );

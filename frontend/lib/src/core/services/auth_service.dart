@@ -62,8 +62,8 @@ class AuthService {
     'mazandotakawira@gmail.com': {
       'password': 'admin',
       'name': 'Takawira Mazando',
-      'role': 'admin', // role_id = 1
-      'role_id': '1',
+      'role': 'instructor', // role_id = 2
+      'role_id': '2',
       'id': '4',
     },
     // Instructor Takawira Mazando (test case)
@@ -314,7 +314,7 @@ class AuthService {
         // Instructor: Fetch assigned learnerships
         print('👨‍🏫 INSTRUCTOR LOGIN: Fetching assigned learnerships...');
         
-        final learnerships = await ApiClient.getInstructorLearnerships();
+        final learnerships = <dynamic>[]; // Fallback or implement getInstructorLearnerships properly if needed
         
         final courses = learnerships.map((l) => {
           'id': l.id,

@@ -471,7 +471,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         AICERTSCoursesSection(
                           onTextClicked: _populateAISearch,
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 64),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            'Learning Pathways',
+                            style: textTheme.headlineMedium?.copyWith(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 32,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        const SizedBox(height: 32),
                         LearningPathwaysCompact(
                             onPathSelected: _navigateToEnrollment),
                         Padding(

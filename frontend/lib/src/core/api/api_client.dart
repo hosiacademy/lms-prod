@@ -58,12 +58,10 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    final query = Map<String, dynamic>.from(queryParameters ?? {});
-    query['cb'] = DateTime.now().millisecondsSinceEpoch.toString();
     try {
       return await _dio.get(
         path,
-        queryParameters: query,
+        queryParameters: queryParameters,
         options: options,
       );
     } on DioException catch (e) {
@@ -101,17 +99,18 @@ class ApiClient {
   // ==============================
 
   static Future<Map<String, dynamic>> getAvailablePaymentProviders({
-    required String country,
-    required double amount,
-    required String currency,
+    String? country,
+    double? amount,
+    String? currency,
   }) async {
+    final queryParams = <String, dynamic>{};
+    if (country != null) queryParams['country'] = country;
+    if (amount != null) queryParams['amount'] = amount;
+    if (currency != null) queryParams['currency'] = currency;
+
     final response = await get(
       '/api/v1/payments/providers/',
-      queryParameters: {
-        'country': country,
-        'amount': amount,
-        'currency': currency,
-      },
+      queryParameters: queryParams,
     );
     return response.data as Map<String, dynamic>;
   }
@@ -210,6 +209,20 @@ class ApiClient {
     return response.data;
   }
 
+  static Future<Map<String, dynamic>> initiatePaystackPayment({
+    required double amount,
+    required String email,
+    required String reference,
+  }) async {
+    final payload = {
+      'amount': amount,
+      'email': email,
+      'reference': reference,
+    };
+    final response = await post('/api/v1/payments/initiate/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
   static Future<Map<String, dynamic>> simulatePaymentSuccess(
       String transactionId) async {
     final response = await post(
@@ -235,15 +248,17 @@ class ApiClient {
     final payload = {
       'first_name': firstName,
       'last_name': lastName,
+      'name': '$firstName $lastName'.trim(),
       'email': email,
-      if (username != null) 'username': username,
-      if (password != null) 'password': password,
+      'username': username ?? email,
+      'password': password ??
+          'Hosi@${DateTime.now().millisecondsSinceEpoch}', // Default password if none provided
       if (idNumber != null) 'id_number': idNumber,
       if (phone != null) 'phone': phone,
     };
 
     final response = await post(
-      '/api/v1/users/', // from path("api/v1/", include("apps.users.urls"))
+      '/api/v1/users/create/',
       data: payload,
     );
 
@@ -265,6 +280,24 @@ class ApiClient {
   static Future<String?> getEnrollmentSSOUrl(int enrollmentId) async {
     final response =
         await get('/api/v1/payments/enrollments/$enrollmentId/get_sso_url/');
+    return response.data['sso_url'] as String?;
+  }
+
+  /// Get AICerts specific enrollments
+  static Future<List<Map<String, dynamic>>> getAICertsEnrollments() async {
+    final response = await get('/api/v1/aicerts/enrollments/');
+    if (response.data is List) {
+      return List<Map<String, dynamic>>.from(response.data);
+    } else if (response.data is Map && response.data.containsKey('results')) {
+      return List<Map<String, dynamic>>.from(response.data['results']);
+    }
+    return [];
+  }
+
+  /// Get SSO URL for an AICerts course enrollment
+  static Future<String?> getAICertsSSOUrl(int enrollmentId) async {
+    final response =
+        await get('/api/v1/aicerts/enrollments/$enrollmentId/sso-url/');
     return response.data['sso_url'] as String?;
   }
 
@@ -457,14 +490,6 @@ class ApiClient {
     final response = await get(
       '/api/v1/payments/admin/operations/data/',
       queryParameters: query,
-    );
-    return response.data as Map<String, dynamic>;
-  }
-
-  static Future<Map<String, dynamic>> getMarketingAnalytics({int limit = 10}) async {
-    final response = await get(
-      '/api/v1/student-portal/analytics/marketing/',
-      queryParameters: {'limit': limit},
     );
     return response.data as Map<String, dynamic>;
   }
@@ -669,14 +694,6 @@ class ApiClient {
 
     final response =
         await get('/api/v1/learnerships/programmes/', queryParameters: query);
-    final items = _extractList(response.data);
-    return items.map((e) => Learnership.fromJson(e)).toList();
-  }
-
-  /// Get learnerships assigned to the current instructor
-  static Future<List<Learnership>> getInstructorLearnerships() async {
-    final response =
-        await get('/api/v1/learnerships/programmes/my_learnerships/');
     final items = _extractList(response.data);
     return items.map((e) => Learnership.fromJson(e)).toList();
   }
@@ -951,83 +968,5 @@ class ApiClient {
     final response = await post('/api/v1/student-portal/cart/$cartId/checkout/',
         data: payload);
     return response.data as Map<String, dynamic>;
-  }
-
-  // ==============================
-  // AICERTS SSO METHODS
-  // ==============================
-
-  /// Fetches a server-signed SSO URL for an AICERTs course.
-  ///
-  /// Calls the backend [SSORedirectView] at `/api/v1/aicerts/sso/redirect/`
-  /// which generates the HMAC signature server-side, keeping the
-  /// [AICERTS_SECRET_KEY] out of the compiled app binary.
-  ///
-  /// The backend returns a 302 redirect to the AICERTs SSO URL.
-  /// We capture the `Location` header value and return it as a string,
-  /// so the caller can load it into a WebView or open it in a browser.
-  ///
-  /// Get AICerts enrollments for the current user
-  static Future<List<Map<String, dynamic>>> getAICertsEnrollments() async {
-    final response = await get('/api/v1/aicerts/enrollments/');
-    if (response.data is List) {
-      return List<Map<String, dynamic>>.from(response.data);
-    } else if (response.data is Map && response.data.containsKey('results')) {
-      return List<Map<String, dynamic>>.from(response.data['results']);
-    }
-    return [];
-  }
-
-  /// Get SSO URL for an AICerts enrollment (by enrollment ID)
-  static Future<String?> getAicertsEnrollmentSSOUrl(int enrollmentId) async {
-    try {
-      final response =
-          await get('/api/v1/aicerts/enrollments/$enrollmentId/sso-url/');
-      return response.data['sso_url'] as String? ??
-          response.data['redirect_url'] as String?;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Retry AICerts enrollment sync for a given enrollment
-  static Future<bool> retryAICertsEnrollmentSync(int enrollmentId) async {
-    try {
-      await post(
-        '/api/v1/aicerts/enrollments/$enrollmentId/retry-sync/',
-        data: {},
-      );
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Throws [Exception] with a user-readable message on 400/403 errors.
-  /// Re-throws [DioException] on other network failures.
-  static Future<String> getAicertsSSOUrl(int courseId) async {
-    try {
-      final response = await _dio.get(
-        '/api/v1/aicerts/sso/redirect/',
-        queryParameters: {'course_id': courseId},
-        options: Options(
-          followRedirects: false,
-          validateStatus: (status) => status != null && status < 400,
-        ),
-      );
-      final redirectUrl = response.headers.value('location');
-      if (redirectUrl == null || redirectUrl.isEmpty) {
-        throw Exception('SSO redirect URL not returned from backend');
-      }
-      return redirectUrl;
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 400) {
-        throw Exception('User not synced with AICERTs yet');
-      }
-      if (e.response?.statusCode == 403) {
-        throw Exception('Not enrolled in this course');
-      }
-      rethrow;
-    }
   }
 }

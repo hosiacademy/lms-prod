@@ -455,94 +455,113 @@ class _CourseCatalogPageState extends State<CourseCatalogPage> {
   }
 
   void _addToWishlist(CourseCatalogItem item) {
-    // Controller for reason
+    // Controllers for inputs
     final reasonController = TextEditingController();
+    final expectedDateController = TextEditingController();
+    String? selectedObstacle;
 
-    // Show interest level dialog
+    final obstacles = [
+      'Cost / Financial constraints',
+      'Time constraints / Too busy',
+      'Not ready yet',
+      'Need manager approval',
+      'Other'
+    ];
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add to Wishlist'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Why do you want this course? (Optional)'),
-            const SizedBox(height: 8),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Need it for promotion, personal interest...',
-                border: OutlineInputBorder(),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Add to Wishlist'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Why do you love this course? (Optional)', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: reasonController,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. Great for my career advancement...',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('When do you expect to enroll?', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: expectedDateController,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. Next month, Q3 2026...',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Why cannot you enroll now?', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      hint: const Text('Select a reason'),
+                      value: selectedObstacle,
+                      items: obstacles.map((o) {
+                        return DropdownMenuItem(
+                          value: o,
+                          child: Text(o),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        setState(() => selectedObstacle = val);
+                      },
+                    ),
+                  ],
+                ),
               ),
-              maxLines: 2,
-            ),
-            const SizedBox(height: 16),
-            const Text('How interested are you?'),
-            const SizedBox(height: 8),
-            ListTile(
-              title: const Text('High Priority'),
-              subtitle: const Text('I want to start soon'),
-              onTap: () {
-                Navigator.pop(context);
-                context.read<WishlistBloc>().add(
-                      AddToWishlistEvent(
-                        contentTypeId: item.contentTypeId,
-                        objectId: item.objectId,
-                        trainingType: item.trainingType,
-                        interestLevel: 'high',
-                        intendedStart: 'this_month',
-                        notes: reasonController.text,
-                      ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    // Package details into the notes or dedicated fields if the backend supported them.
+                    // Currently using notes to store JSON or formatted string so analytics can parse it.
+                    final analyticsData = {
+                      'reason_loved': reasonController.text,
+                      'expected_enrollment': expectedDateController.text,
+                      'obstacle': selectedObstacle ?? 'None',
+                    };
+
+                    context.read<WishlistBloc>().add(
+                          AddToWishlistEvent(
+                            contentTypeId: item.contentTypeId,
+                            objectId: item.objectId,
+                            trainingType: item.trainingType,
+                            interestLevel: 'medium', // Default
+                            intendedStart: expectedDateController.text.isNotEmpty ? expectedDateController.text : 'later',
+                            notes: analyticsData.toString(), // Store as string for analytics
+                          ),
+                        );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Added to wishlist')),
                     );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Added to wishlist')),
-                );
-              },
-            ),
-            ListTile(
-              title: const Text('Medium Priority'),
-              subtitle: const Text('Interested, need more time'),
-              onTap: () {
-                Navigator.pop(context);
-                context.read<WishlistBloc>().add(
-                      AddToWishlistEvent(
-                        contentTypeId: item.contentTypeId,
-                        objectId: item.objectId,
-                        trainingType: item.trainingType,
-                        interestLevel: 'medium',
-                        intendedStart: '3_months',
-                        notes: reasonController.text,
-                      ),
-                    );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Added to wishlist')),
-                );
-              },
-            ),
-            ListTile(
-              title: const Text('Low Priority'),
-              subtitle: const Text('Maybe in the future'),
-              onTap: () {
-                Navigator.pop(context);
-                context.read<WishlistBloc>().add(
-                      AddToWishlistEvent(
-                        contentTypeId: item.contentTypeId,
-                        objectId: item.objectId,
-                        trainingType: item.trainingType,
-                        interestLevel: 'low',
-                        intendedStart: 'later',
-                        notes: reasonController.text,
-                      ),
-                    );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Added to wishlist')),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
+                  },
+                  child: const Text('Add to Wishlist'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 

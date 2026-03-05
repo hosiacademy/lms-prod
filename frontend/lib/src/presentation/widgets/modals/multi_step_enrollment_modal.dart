@@ -390,8 +390,6 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     if (widget.masterclass != null) {
       return widget.masterclass!.priceUsd ?? 0.0;
     }
-    // Custom selection courses: use price from API (already in local currency)
-    // or fall back to USD $100 per course
     return widget.courses
             ?.fold<double>(0.0, (sum, c) => sum + (c.price ?? 100.0)) ??
         0.0;
@@ -944,7 +942,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 ),
                 const Spacer(),
                 Text(
-                  CurrencyService.instance.formatPrice(totalPrice),
+                  CurrencyService.instance.formatUSDAmount(totalPrice),
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -1209,7 +1207,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       key: ValueKey('company_size_$_selectedCompanySize'),
-                      value: _selectedCompanySize,
+                      initialValue: _selectedCompanySize,
                       decoration: const InputDecoration(
                         labelText: 'Company Size',
                         border: OutlineInputBorder(),
@@ -1233,7 +1231,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       key: ValueKey('payment_terms_$_selectedPaymentTerms'),
-                      value: _selectedPaymentTerms,
+                      initialValue: _selectedPaymentTerms,
                       decoration: const InputDecoration(
                         labelText: 'Preferred Payment Terms',
                         border: OutlineInputBorder(),
@@ -1444,7 +1442,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 DropdownButtonFormField<String>(
                   key: ValueKey(
                       'learner_gender_${_currentLearnerIndex}_${learner.selectedGender}'),
-                  value: learner.selectedGender,
+                  initialValue: learner.selectedGender,
                   decoration: const InputDecoration(
                     labelText: 'Gender *',
                     border: OutlineInputBorder(),
@@ -1517,7 +1515,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 DropdownButtonFormField<String>(
                   key: ValueKey(
                       'learner_edu_${_currentLearnerIndex}_${learner.selectedEducationLevel}'),
-                  value: learner.selectedEducationLevel,
+                  initialValue: learner.selectedEducationLevel,
                   decoration: const InputDecoration(
                     labelText: 'Highest Education Level',
                     border: OutlineInputBorder(),
@@ -1584,7 +1582,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 DropdownButtonFormField<String>(
                   key: ValueKey(
                       'learner_rel_${_currentLearnerIndex}_${learner.selectedEmergencyRelationship}'),
-                  value: learner.selectedEmergencyRelationship,
+                  initialValue: learner.selectedEmergencyRelationship,
                   decoration: const InputDecoration(
                     labelText: 'Relationship to Emergency Contact',
                     border: OutlineInputBorder(),

@@ -8,7 +8,7 @@ All onboarding page sections are present and working:
 |---------|-------------|--------|
 | AICERTS Courses Section | 7 files | ✅ Present |
 | Hero Carousel Section | 10 files | ✅ Present |
-| Featured AICERTS Courses | 1 occurrence | ✅ Present |
+| AICERTS COURSES OFFERED | 1 occurrence | ✅ Present |
 | Learning Pathways | 6 files | ✅ Present |
 
 ---
@@ -43,7 +43,7 @@ All onboarding page sections are present and working:
 The onboarding page includes:
 
 1. **Hero Carousel Section** - Auto-scrolling image carousel
-2. **AICERTS Courses Section** - "Featured AICERTS Courses" marquee with course cards
+2. **AICERTS Courses Section** - "AICERTS COURSES OFFERED" marquee with course cards
 3. **Learning Pathways Compact** - 5 pathway cards (Corporate, Learnerships, Industry, Custom Selection, Expert Trainers)
 4. **Payment Methods Marquee** - Local asset payment logos
 5. **Benefits Grid** - Feature highlights
@@ -62,7 +62,7 @@ https://www.hosiacademy.africa/
 
 ### 2. Scroll through sections
 - Hero carousel at top
-- "Featured AICERTS Courses" section with scrolling course cards
+- "AICERTS COURSES OFFERED" section with scrolling course cards
 - Learning pathways with 5 cards
 - Payment logos marquee
 

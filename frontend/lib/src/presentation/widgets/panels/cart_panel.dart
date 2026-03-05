@@ -26,6 +26,7 @@ class _CartPanelState extends State<CartPanel> {
 
   // ── UI state ───────────────────────────────────────────────────────────────
   bool _isCheckoutLoading = false;
+  final Set<String> _removingItemIds = {};
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
@@ -54,13 +55,24 @@ class _CartPanelState extends State<CartPanel> {
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   /// Format a course price through CurrencyService.
+  /// Uses backend-provided localPrice when available, otherwise converts the
+  /// USD price.
   String _formatCoursePrice(Course course) {
-    // Use price from course (already in local currency from API)
-    return CurrencyService.instance.formatPrice(course.price ?? 100.0);
+    if (course.localPrice != null) {
+      final price = double.tryParse(
+            course.localPrice!.replaceAll(RegExp(r'[^\d.]'), ''),
+          ) ??
+          0.0;
+      return CurrencyService.instance
+          .formatPrice(price, currencyCode: course.localCurrency);
+    }
+    return CurrencyService.instance.formatUSDAmount(course.price ?? 0.0);
   }
 
-  /// Compute cart total using cartService.calculateTotal() which handles
-  /// currency conversion properly.
+  /// Compute the cart total using CartService which handles localization.
+  double _calculateLocalTotal() {
+    return cartService.calculateTotal();
+  }
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
@@ -201,19 +213,15 @@ class _CartPanelState extends State<CartPanel> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      ListenableBuilder(
-                        listenable: CurrencyService.instance,
-                        builder: (context, _) {
-                          // Calculate total from cart service
-                          final total = cartService.calculateTotal();
-                          return Text(
-                            CurrencyService.instance.formatPrice(total),
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: AppTheme.successGreen,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          );
-                        },
+                      Text(
+                        CurrencyService.instance.formatPrice(
+                          _calculateLocalTotal(),
+                          currencyCode: cartService.getCurrency(),
+                        ),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: AppTheme.successGreen,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
@@ -339,13 +347,29 @@ class _CartPanelState extends State<CartPanel> {
                 }
               },
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Remove',
-              onPressed: () async {
-                await cartService.removeCourse(course.id);
-              },
-            ),
+            _removingItemIds.contains(course.id)
+                ? const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Remove',
+                    onPressed: () async {
+                      setState(() => _removingItemIds.add(course.id));
+                      final success = await cartService.removeCourse(course.id);
+                      if (mounted) {
+                        setState(() => _removingItemIds.remove(course.id));
+                        if (!success) {
+                          _showSnack('Failed to remove item. Please try again.');
+                        }
+                      }
+                    },
+                  ),
           ],
         ),
       ),
@@ -354,9 +378,8 @@ class _CartPanelState extends State<CartPanel> {
 
   Widget _buildLearnershipItem(
       Learnership learnership, ThemeData theme, ColorScheme colors) {
-    final priceStr = CurrencyService.instance.formatPrice(
-      learnership.priceUsd ?? learnership.price ?? 0.0,
-    );
+    final priceStr = CurrencyService.instance
+        .formatUSDAmount(learnership.priceUsd ?? learnership.price ?? 0.0);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -386,13 +409,30 @@ class _CartPanelState extends State<CartPanel> {
                 }
               },
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Remove',
-              onPressed: () async {
-                await cartService.removeLearnership(learnership.id);
-              },
-            ),
+            _removingItemIds.contains('learnership_${learnership.id}')
+                ? const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Remove',
+                    onPressed: () async {
+                      final itemIdStr = 'learnership_${learnership.id}';
+                      setState(() => _removingItemIds.add(itemIdStr));
+                      final success = await cartService.removeLearnership(learnership.id);
+                      if (mounted) {
+                        setState(() => _removingItemIds.remove(itemIdStr));
+                        if (!success) {
+                          _showSnack('Failed to remove item. Please try again.');
+                        }
+                      }
+                    },
+                  ),
           ],
         ),
       ),
@@ -401,7 +441,7 @@ class _CartPanelState extends State<CartPanel> {
 
   Widget _buildMasterclassItem(String id, Map<String, dynamic> data,
       ThemeData theme, ColorScheme colors) {
-    final priceStr = CurrencyService.instance.formatPrice(
+    final priceStr = CurrencyService.instance.formatUSDAmount(
       (data['price'] as num?)?.toDouble() ?? 0.0,
     );
 
@@ -433,13 +473,30 @@ class _CartPanelState extends State<CartPanel> {
                 }
               },
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Remove',
-              onPressed: () async {
-                await cartService.removeMasterclass(id);
-              },
-            ),
+            _removingItemIds.contains('masterclass_$id')
+                ? const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Remove',
+                    onPressed: () async {
+                      final itemIdStr = 'masterclass_$id';
+                      setState(() => _removingItemIds.add(itemIdStr));
+                      final success = await cartService.removeMasterclass(id);
+                      if (mounted) {
+                        setState(() => _removingItemIds.remove(itemIdStr));
+                        if (!success) {
+                          _showSnack('Failed to remove item. Please try again.');
+                        }
+                      }
+                    },
+                  ),
           ],
         ),
       ),
@@ -448,7 +505,7 @@ class _CartPanelState extends State<CartPanel> {
 
   Widget _buildIndustryTrainingItem(String id, Map<String, dynamic> data,
       ThemeData theme, ColorScheme colors) {
-    final priceStr = CurrencyService.instance.formatPrice(
+    final priceStr = CurrencyService.instance.formatUSDAmount(
       (data['price'] as num?)?.toDouble() ?? 0.0,
     );
 
@@ -480,13 +537,30 @@ class _CartPanelState extends State<CartPanel> {
                 }
               },
             ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Remove',
-              onPressed: () async {
-                await cartService.removeIndustryTraining(id);
-              },
-            ),
+            _removingItemIds.contains('industry_$id')
+                ? const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Remove',
+                    onPressed: () async {
+                      final itemIdStr = 'industry_$id';
+                      setState(() => _removingItemIds.add(itemIdStr));
+                      final success = await cartService.removeIndustryTraining(id);
+                      if (mounted) {
+                        setState(() => _removingItemIds.remove(itemIdStr));
+                        if (!success) {
+                          _showSnack('Failed to remove item. Please try again.');
+                        }
+                      }
+                    },
+                  ),
           ],
         ),
       ),

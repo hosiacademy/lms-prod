@@ -87,9 +87,6 @@ class _PaymentProviderSelectionPageState
   String? _error;
   String? _paymentUrl;
   bool _showSuccess = false;
-  bool _showCashSuccess = false;
-  String? _cashSuccessReference;
-  String? _cashExpiresAt;
   Timer? _statusTimer;
 
   @override
@@ -114,9 +111,9 @@ class _PaymentProviderSelectionPageState
       // Pass country/currency/amount as hints — the backend auto-detects
       // country from IP if not provided
       final response = await ApiClient.getAvailablePaymentProviders(
-        country: widget.country.isNotEmpty ? widget.country : '',
+        country: widget.country.isNotEmpty ? widget.country : null,
         amount: widget.amount,
-        currency: widget.currency.isNotEmpty ? widget.currency : '',
+        currency: widget.currency.isNotEmpty ? widget.currency : null,
       );
 
       final detectedCountry =
@@ -205,110 +202,6 @@ class _PaymentProviderSelectionPageState
   }
 
   Future<void> _handleCashPayment() async {
-    // Show commitment dialog FIRST — no backend calls until user confirms
-    final trainingTitle =
-        widget.paymentMetadata?['training_title'] as String? ?? 'Training Program';
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
-            SizedBox(width: 12),
-            Expanded(child: Text('Cash Payment – IMPORTANT')),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  border: Border.all(color: Colors.red, width: 2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '⚠️ SEAT NOT SECURED UNTIL PAYMENT',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: Colors.red,
-                        fontSize: 13,
-                      ),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Your seat is NOT reserved. Seats are allocated on a first-come-first-served basis AFTER payment is received.',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: Colors.red,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Training: $trainingTitle',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Payment Instructions:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              const Text('• Visit Hosi Training Centre - Pretoria CBD'),
-              const Text('• Bring ID/Passport and payment reference'),
-              const Text('• Cash or bank transfer accepted'),
-              const Text('• Request receipt for payment confirmation'),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  '✓ A payment reference will be generated for you after confirmation. Your seat is secured ONLY after payment is verified by our admin team.',
-                  style: TextStyle(
-                    color: Colors.green,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('I Understand'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    // User confirmed — NOW create provisional enrollment record
     setState(() => _isProcessing = true);
 
     try {
@@ -320,23 +213,205 @@ class _PaymentProviderSelectionPageState
         amount: widget.amount,
       );
 
-      if (mounted) {
+      final reference = provisional['reference'] as String?;
+      final expiresAt = provisional['expires_at'] as String?;
+
+      if (!mounted) return;
+
+      final trainingTitle =
+          provisional['training_title'] as String? ?? 'Training Program';
+      final trainingDate = provisional['training_date'] as String?;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
+              const SizedBox(width: 12),
+              const Expanded(child: Text('Cash Payment – IMPORTANT')),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.1),
+                    border: Border.all(color: Colors.red, width: 2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '⚠️ SEAT NOT SECURED UNTIL PAYMENT',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: Colors.red,
+                          fontSize: 13,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Your seat is NOT reserved. Seats are allocated on a first-come-first-served basis AFTER payment is received.',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Colors.red,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Training: $trainingTitle',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                if (trainingDate != null) ...[
+                  const SizedBox(height: 4),
+                  Text('Date: $trainingDate',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ],
+                const SizedBox(height: 16),
+                if (reference != null)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Payment Reference:',
+                            style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        const SizedBox(height: 4),
+                        SelectableText(
+                          reference,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                            color: Colors.blue,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Quote this reference when making payment',
+                          style: TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (expiresAt != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.access_time,
+                                size: 16, color: Colors.orange),
+                            SizedBox(width: 8),
+                            Text(
+                              'Payment Deadline:',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          expiresAt,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Colors.orange,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          '7 working days OR before training commencement date (whichever is earlier)',
+                          style: TextStyle(
+                              fontSize: 11, fontStyle: FontStyle.italic),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const Text(
+                  'Payment Instructions:',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const Text('• Visit Hosi Training Centre - Pretoria CBD'),
+                const Text('• Bring ID/Passport and payment reference'),
+                const Text('• Cash or bank transfer accepted'),
+                const Text('• Request receipt for payment confirmation'),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    '✓ Your enrollment will be confirmed and seat secured ONLY after payment is verified by our admin team.',
+                    style: TextStyle(
+                      color: Colors.green,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('I Understand'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed == true && mounted) {
         setState(() {
-          _cashSuccessReference =
-              provisional['reference_code'] as String? ??
-              provisional['reference'] as String? ??
-              widget.reference;
-          _cashExpiresAt = provisional['expires_at'] as String?;
-          _showCashSuccess = true;
+          _showSuccess = true;
+          // For cash, we update the reference to the one returned (if any) or keep existing
+          // But typically reference is updated before calling this?
+          // Actually _handleCashPayment response has 'reference'. We should use it?
+          // The widget.reference is final. Safe to just use it if unchanged,
+          // or we can pass a new reference to PaymentSuccessPage if we had it.
+          // For now, let's stick to simple state switch.
         });
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to register cash enrollment: $e'),
-            backgroundColor: Colors.red,
-          ),
+              content: Text('Failed to reserve enrollment: $e'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -346,10 +421,6 @@ class _PaymentProviderSelectionPageState
 
   @override
   Widget build(BuildContext context) {
-    if (_showCashSuccess) {
-      return _buildCashSuccessWidget();
-    }
-
     if (_showSuccess) {
       return PaymentSuccessPage(
         reference: widget.reference,
@@ -684,152 +755,6 @@ class _PaymentProviderSelectionPageState
         );
       }
     }
-  }
-
-  Widget _buildCashSuccessWidget() {
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 32),
-              const Icon(Icons.check_circle_outline,
-                  color: Colors.green, size: 80),
-              const SizedBox(height: 24),
-              const Text(
-                'Cash Payment Registered',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Your intent to pay has been recorded. Please visit our office to complete payment.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey[600], fontSize: 14),
-              ),
-              const SizedBox(height: 32),
-              if (_cashSuccessReference != null)
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.08),
-                    border: Border.all(
-                        color: Colors.blue.withValues(alpha: 0.3), width: 1.5),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'Your Payment Reference',
-                        style: TextStyle(fontSize: 13, color: Colors.grey),
-                      ),
-                      const SizedBox(height: 12),
-                      SelectableText(
-                        _cashSuccessReference!,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 24,
-                          color: Colors.blue,
-                          letterSpacing: 2,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Quote this reference when making payment',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              if (_cashExpiresAt != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.08),
-                    border: Border.all(
-                        color: Colors.orange.withValues(alpha: 0.4), width: 1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.access_time,
-                          color: Colors.orange, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Payment Deadline',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _cashExpiresAt!,
-                              style: const TextStyle(
-                                color: Colors.orange,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              '7 working days or before training commencement (whichever is earlier)',
-                              style: TextStyle(
-                                  fontSize: 11, fontStyle: FontStyle.italic),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                      color: Colors.grey.withValues(alpha: 0.2), width: 1),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Payment Instructions',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    SizedBox(height: 8),
-                    Text('• Visit Hosi Training Centre - Pretoria CBD'),
-                    Text('• Bring ID/Passport and your payment reference'),
-                    Text('• Cash or bank transfer accepted'),
-                    Text('• Request a receipt to confirm payment'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-              FilledButton.icon(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.check),
-                label: const Text('Done', style: TextStyle(fontSize: 16)),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildBottomBar(ColorScheme colorScheme) {

@@ -121,7 +121,7 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Featured AICERTS Courses',
+                  'AICERTS COURSES OFFERED',
                   style: GoogleFonts.plusJakartaSans(
                     fontWeight: FontWeight.w800,
                     color: colors.onSurface,

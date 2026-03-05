@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 
 // ENVIRONMENT FIX: Import environment configuration
 import '../config/environment.dart';
+import '../extensions/context_extensions.dart';
 
 /// Theme-compliant spacing using WordPress design tokens
 class ThemeSpacing {

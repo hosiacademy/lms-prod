@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../services/auth_service.dart';
-import '../services/currency_service.dart';
 import '../../data/models/course.dart';
 import '../../data/models/learnership.dart';
 
@@ -62,8 +61,6 @@ class CartService {
   Map<String, dynamic> get industryTraining =>
       Map.unmodifiable(_industryTraining);
 
-  bool _initialized = false;
-
   /// Initialize service: fetch content types and active cart
   Future<void> init() async {
     try {
@@ -71,20 +68,73 @@ class CartService {
       final types = await ApiClient.getContentTypes();
       _contentTypes = types.map((k, v) => MapEntry(k, v as int));
 
-      // 2. Fetch active cart
-      await _fetchCart();
-      _initialized = true;
+      // 2. Fetch active cart if authenticated
+      final token = await AuthService.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        await _fetchCart();
+      } else {
+        await _loadLocalCart();
+      }
     } catch (e) {
       debugPrint('[CartService] Init error: $e');
-      // Guest fallback: load locally persisted items
-      await _loadLocalCart();
+      await _loadLocalCart(); // Fallback to local on error
     }
   }
 
-  /// Ensure service is initialized before performing cart operations
-  Future<void> _ensureInitialized() async {
-    if (!_initialized || _contentTypes.isEmpty) {
-      await init();
+  /// Sync local cart with backend after login
+  Future<void> sync() async {
+    final token = await AuthService.getAccessToken();
+    if (token == null || token.isEmpty) return;
+
+    if (_courses.isEmpty && _learnerships.isEmpty) {
+      await _fetchCart();
+      return;
+    }
+
+    // Capture local state
+    final localCourses = List<Course>.from(_courses);
+
+    // Refresh cart from server
+    await _fetchCart();
+
+    // Add local items to server cart if not already there
+    for (var course in localCourses) {
+      if (!hasCourse(course.id)) {
+        await addCourse(course);
+      }
+    }
+
+    // Clear local storage after successful sync
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('offline_cart_courses');
+  }
+
+  Future<void> _loadLocalCart() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final coursesJson = prefs.getStringList('offline_cart_courses') ?? [];
+
+      _courses.clear();
+      for (var jsonStr in coursesJson) {
+        try {
+          _courses.add(Course.fromJson(jsonDecode(jsonStr)));
+        } catch (e) {
+          debugPrint('Error decoding local course: $e');
+        }
+      }
+      _notifyUpdate();
+    } catch (e) {
+      debugPrint('[CartService] Load local cart error: $e');
+    }
+  }
+
+  Future<void> _saveLocalCart() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final coursesJson = _courses.map((c) => jsonEncode(c.toJson())).toList();
+      await prefs.setStringList('offline_cart_courses', coursesJson);
+    } catch (e) {
+      debugPrint('[CartService] Save local cart error: $e');
     }
   }
 
@@ -177,124 +227,153 @@ class CartService {
 
   /// Add a course to cart
   Future<bool> addCourse(Course course) async {
-    if (_courses.any((c) => c.id == course.id)) return false;
+    if (hasCourse(course.id)) return false;
 
     try {
-      // Guest mode: no token → persist locally only
       final token = await AuthService.getAccessToken();
-      if (token == null || token.isEmpty) {
+      final isAuthenticated = token != null && token.isNotEmpty;
+
+      if (!isAuthenticated) {
+        // Guest mode: Save locally
         _courses.add(course);
         await _saveLocalCart();
         _notifyUpdate();
         return true;
       }
 
-      await _ensureInitialized();
-      if (_cartId == null) return _fallbackToLocal(course);
+      if (_cartId == null) await _fetchCart();
+      if (_cartId == null) {
+        // Fallback to local if server cart fetch failed
+        _courses.add(course);
+        await _saveLocalCart();
+        _notifyUpdate();
+        return true;
+      }
 
-      // Handle aicerts_ prefix: 'aicerts_120' → 120
-      final rawId =
-          course.externalId ?? course.id.replaceAll('aicerts_', '');
-      final numericId = int.tryParse(rawId);
-      if (numericId == null) return _fallbackToLocal(course);
-
-      // Determine model type
-      String modelName =
-          (course.externalId != null || course.id.startsWith('aicerts_'))
-              ? 'aicertscourse'
-              : 'course';
+      // Determine content type (aicertscourse or course)
+      String modelName = course.externalId != null ? 'aicertscourse' : 'course';
       if (!_contentTypes.containsKey(modelName)) modelName = 'course';
 
       final contentTypeId = _contentTypes[modelName];
-      if (contentTypeId == null) return _fallbackToLocal(course);
+      if (contentTypeId == null) return false;
+
+      // Parse numeric ID (Aicerts courses use 'aicerts_ID' format in the frontend)
+      int? objectId;
+      if (course.externalId != null) {
+        objectId = int.tryParse(course.externalId!);
+      }
+
+      if (objectId == null) {
+        final idStr = course.id.replaceAll('aicerts_', '');
+        objectId = int.tryParse(idStr);
+      }
+
+      if (objectId == null) {
+        debugPrint('[CartService] Invalid course ID: ${course.id}');
+        return false;
+      }
 
       await ApiClient.addToCart(
         cartId: _cartId!,
         contentTypeId: contentTypeId,
-        objectId: numericId,
+        objectId: objectId,
         trainingType: modelName,
       );
 
+      // Refresh cart to get full details and IDs
       await _fetchCart();
       return true;
     } catch (e) {
       debugPrint('[CartService] Add course error: $e');
-      return _fallbackToLocal(course);
-    }
-  }
 
-  /// Degrade gracefully: add item to local state when API is unavailable
-  bool _fallbackToLocal(Course course) {
-    if (_courses.any((c) => c.id == course.id)) return false;
-    _courses.add(course);
-    _saveLocalCart();
-    _notifyUpdate();
-    return true;
-  }
-
-  /// Persist guest/offline cart to SharedPreferences
-  Future<void> _saveLocalCart() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonList = _courses
-          .map((c) => jsonEncode({
-                'id': c.id,
-                'title': c.title,
-                'external_id': c.externalId,
-                'feature_image_url': c.featureImageUrl,
-                'price': c.price,
-                'local_price': c.localPrice,
-                'local_currency': c.localCurrency,
-                'course_type': c.courseType,
-                'description': c.description,
-              }))
-          .toList();
-      await prefs.setStringList('guest_cart_courses', jsonList);
-    } catch (e) {
-      debugPrint('[CartService] Save local cart error: $e');
-    }
-  }
-
-  /// Load guest/offline cart from SharedPreferences
-  Future<void> _loadLocalCart() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonList = prefs.getStringList('guest_cart_courses') ?? [];
-      _courses.clear();
-      for (final s in jsonList) {
-        try {
-          _courses.add(
-              Course.fromJson(jsonDecode(s) as Map<String, dynamic>));
-        } catch (_) {}
+      // Secondary fallback on server error
+      if (!hasCourse(course.id)) {
+        _courses.add(course);
+        await _saveLocalCart();
+        _notifyUpdate();
+        return true;
       }
-      _notifyUpdate();
-    } catch (e) {
-      debugPrint('[CartService] Load local cart error: $e');
+      return false;
     }
   }
 
   /// Remove a course from cart
   Future<bool> removeCourse(String courseId) async {
-    // Try both course types to find the item
-    int? itemId = _cartItemIds[_getTypeKey('course', courseId)];
-    if (itemId == null)
-      itemId = _cartItemIds[_getTypeKey('aicertscourse', courseId)];
-
-    if (itemId == null) return false;
-
     try {
+      final token = await AuthService.getAccessToken();
+      final isAuthenticated = token != null && token.isNotEmpty;
+
+      if (!isAuthenticated) {
+        // Guest mode: Remove locally
+        final initialLength = _courses.length;
+        _courses.removeWhere((c) => c.id == courseId);
+        if (_courses.length < initialLength) {
+          await _saveLocalCart();
+          _notifyUpdate();
+          return true;
+        }
+        return false;
+      }
+
+      // Try both course types to find the item. Normalizing the prefix.
+      String strippedId = courseId.replaceAll('aicerts_', '');
+
+      int? itemId = _cartItemIds[_getTypeKey('course', strippedId)];
+      if (itemId == null) {
+        itemId = _cartItemIds[_getTypeKey('aicertscourse', strippedId)];
+      }
+
+      // Fallback: Try exact courseId string
+      if (itemId == null) {
+        itemId = _cartItemIds[_getTypeKey('course', courseId)];
+      }
+      if (itemId == null) {
+        itemId = _cartItemIds[_getTypeKey('aicertscourse', courseId)];
+      }
+
+      if (itemId == null) {
+        // Fallback if item ID isn't found but local course exists
+        final initialLength = _courses.length;
+        _courses.removeWhere((c) => c.id == courseId);
+        if (_courses.length < initialLength) {
+          _notifyUpdate();
+          return true;
+        }
+        return false;
+      }
+
       await ApiClient.removeFromCart(_cartId!, itemId);
       await _fetchCart();
       return true;
     } catch (e) {
       debugPrint('[CartService] Remove course error: $e');
+      // Secondary fallback on server error
+      final initialLength = _courses.length;
+      _courses.removeWhere((c) => c.id == courseId);
+      if (_courses.length < initialLength) {
+        _notifyUpdate();
+        return true;
+      }
       return false;
     }
   }
 
   /// Check if a course is in cart
   bool hasCourse(String courseId) {
-    return _courses.any((c) => c.id == courseId);
+    if (_courses.any((c) => c.id == courseId)) return true;
+
+    // Also check stripped id (for AICERTS)
+    final strippedId = courseId.replaceAll('aicerts_', '');
+    if (strippedId != courseId) {
+      if (_courses.any((c) => c.id == strippedId)) return true;
+    }
+
+    // Also check with `aicerts_` prefix
+    if (!courseId.startsWith('aicerts_')) {
+      if (_courses.any((c) => c.id == 'aicerts_$courseId')) return true;
+    }
+
+    return false;
   }
 
   /// Add a learnership to cart
@@ -302,7 +381,7 @@ class CartService {
     if (_learnerships.any((l) => l.id == learnership.id)) return false;
 
     try {
-      await _ensureInitialized();
+      if (_cartId == null) await _fetchCart();
       if (_cartId == null) return false;
 
       final contentTypeId = _contentTypes['learnershipprogramme'];
@@ -350,7 +429,7 @@ class CartService {
     if (_masterclasses.containsKey(id)) return false;
 
     try {
-      await _ensureInitialized();
+      if (_cartId == null) await _fetchCart();
       if (_cartId == null) return false;
 
       final contentTypeId = _contentTypes['masterclass'];
@@ -397,7 +476,7 @@ class CartService {
     if (_industryTraining.containsKey(id)) return false;
 
     try {
-      await _ensureInitialized();
+      if (_cartId == null) await _fetchCart();
       if (_cartId == null) return false;
 
       final contentTypeId =
@@ -446,10 +525,22 @@ class CartService {
 
   /// Clear all items from cart
   Future<void> clearCart() async {
-    if (_cartId == null) return;
     try {
-      await ApiClient.clearCart(_cartId!);
-      await _fetchCart(); // confirm clear
+      final token = await AuthService.getAccessToken();
+      final isAuthenticated = token != null && token.isNotEmpty;
+
+      _clearLocalState();
+
+      if (!isAuthenticated) {
+        await _saveLocalCart();
+        _notifyUpdate();
+        return;
+      }
+
+      if (_cartId != null) {
+        await ApiClient.clearCart(_cartId!);
+        await _fetchCart(); // confirm clear
+      }
     } catch (e) {
       debugPrint('[CartService] Clear cart error: $e');
     }
@@ -471,41 +562,41 @@ class CartService {
     }
   }
 
-  /// Calculate total in the user's detected local currency.
-  /// - Items with a backend-supplied [localPrice] are taken as-is (already
-  ///   localised by the server).
-  /// - Items with only a USD [price] are converted via [CurrencyService] so
-  ///   the sum is always in a single, consistent currency.
+  /// Calculate total price of items in cart
   double calculateTotal() {
-    final cs = CurrencyService.instance;
     double total = 0.0;
+    // Iterate through all lists and sum up
+    // Note: This relies on local state which is synced from backend
+    // Backend provides total_amount on the cart object, but we are calculating locally here for UI speed
+    // Ideally we should use the total from backend response
 
     for (var course in _courses) {
-      if (course.localPrice != null && course.localPrice!.isNotEmpty) {
-        total += double.tryParse(course.localPrice!) ?? 0.0;
+      if (course.localPrice != null) {
+        final cleanPrice = course.localPrice!.replaceAll(RegExp(r'[^\d.]'), '');
+        total += double.tryParse(cleanPrice) ?? course.price ?? 0.0;
       } else {
-        total += cs.convertFromUSD(course.price ?? 0.0);
+        total += course.price ?? 0.0;
       }
     }
-
     for (var item in _learnerships) {
-      total += cs.convertFromUSD(item.price ?? 0.0);
+      total += item.price ?? 0.0;
     }
-
     for (var item in _masterclasses.values) {
-      total += cs.convertFromUSD((item['price'] as num?)?.toDouble() ?? 0.0);
+      total += (item['price'] as num?)?.toDouble() ?? 0.0;
     }
-
     for (var item in _industryTraining.values) {
-      total += cs.convertFromUSD((item['price'] as num?)?.toDouble() ?? 0.0);
+      total += (item['price'] as num?)?.toDouble() ?? 0.0;
     }
 
     return total;
   }
 
-  /// The active display currency — always driven by [CurrencyService] so it
-  /// stays consistent with the detected user locale even for guest carts.
-  String getCurrency() => CurrencyService.instance.userCurrency;
+  /// Get currency (assumes all items use same currency)
+  String getCurrency() {
+    if (_courses.isNotEmpty) return _courses.first.localCurrency ?? 'USD';
+    if (_learnerships.isNotEmpty) return _learnerships.first.currency ?? 'USD';
+    return 'USD';
+  }
 
   /// Notify listeners of cart updates
   void _notifyUpdate() {

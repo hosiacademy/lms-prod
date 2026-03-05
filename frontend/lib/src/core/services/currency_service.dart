@@ -22,6 +22,7 @@ class CurrencyService extends ChangeNotifier {
   bool _isManualOverride = false;
 
   // Public getters
+  bool get isManualOverride => _isManualOverride;
   String get countryCode => _countryCode;
   String get currencyCode => _currencyCode;
 

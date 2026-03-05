@@ -1,12 +1,10 @@
 from django.urls import path
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-)
-from .views_auth import UserProfileView
+from rest_framework_simplejwt.views import TokenRefreshView
+from .views_auth import CustomTokenObtainPairView, UserProfileView, DashboardView
 
 urlpatterns = [
-    path('login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('profile/', UserProfileView.as_view(), name='user_profile'),
+    path('dashboard/', DashboardView.as_view(), name='user_dashboard'),
 ]
