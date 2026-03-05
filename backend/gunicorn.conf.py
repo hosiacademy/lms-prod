@@ -9,15 +9,15 @@ bind = "0.0.0.0:8000"
 backlog = 2048
 
 # Worker processes
-workers = int(os.getenv("GUNICORN_WORKERS", multiprocessing.cpu_count() * 2 + 1))
+workers = int(os.getenv("GUNICORN_WORKERS", 4))
 worker_class = "gthread"
 worker_connections = 1000
-threads = int(os.getenv("GUNICORN_THREADS", 2))
+threads = int(os.getenv("GUNICORN_THREADS", 4))
 max_requests = 1000  # Restart workers after handling this many requests
 max_requests_jitter = 50  # Add randomness to max_requests to prevent all workers restarting simultaneously
 
 # Worker timeout
-timeout = 30  # 30 seconds
+timeout = 120  # 120 seconds (allows for slow DB/external requests)
 graceful_timeout = 30
 keepalive = 2
 
