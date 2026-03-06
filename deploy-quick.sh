@@ -10,7 +10,7 @@ DEPLOY_DIR="/home/tk/lms-prod"
 cd "$DEPLOY_DIR"
 
 # Build Flutter frontend
-export PATH="$PATH:/opt/flutter/bin"
+export PATH="$PATH:/home/tk/flutter/bin"
 cd frontend
 
 flutter clean > /dev/null 2>&1
