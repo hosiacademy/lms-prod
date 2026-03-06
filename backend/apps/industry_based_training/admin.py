@@ -23,9 +23,10 @@ class IndustryAdmin(admin.ModelAdmin):
 
 @admin.register(AiCertsCourse)
 class AiCertsCourseAdmin(admin.ModelAdmin):
-    list_display = ['title', 'industry', 'course_id', 'lms_id', 'categories', 'last_synced']
+    list_display = ['title', 'industry', 'price_usd', 'course_id', 'lms_id', 'last_synced']
     list_filter = ['industry', 'last_synced']
     search_fields = ['title', 'description', 'categories']
+    list_editable = ['price_usd']
 
 @admin.register(Offering)
 class OfferingAdmin(admin.ModelAdmin):

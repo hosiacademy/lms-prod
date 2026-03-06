@@ -166,7 +166,9 @@ def proxy_aicerts_image(request):
         return HttpResponse("Missing URL", status=400)
     
     # Security check: only allow aicerts.ai
-    if not url.startswith("https://www.aicerts.ai/") and not url.startswith("http://www.aicerts.ai/"):
+    allowed_domains = ["www.aicerts.ai", "cdn.aicerts.ai", "aicerts.ai"]
+    parsed_url = re.match(r'https?://([^/]+)/', url)
+    if not parsed_url or parsed_url.group(1) not in allowed_domains:
         return HttpResponse("Invalid domain", status=403)
         
     try:

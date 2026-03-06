@@ -12,6 +12,7 @@ class InstructorChatPanel extends StatefulWidget {
   final String userId;
   final String userName;
   final List<Map<String, dynamic>> teachingCourses;
+  final List<Map<String, dynamic>> students;
   final Function(int)? onUnreadCountChange;
 
   const InstructorChatPanel({
@@ -19,6 +20,7 @@ class InstructorChatPanel extends StatefulWidget {
     required this.userId,
     required this.userName,
     required this.teachingCourses,
+    required this.students,
     this.onUnreadCountChange,
   });
 
@@ -151,14 +153,8 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
       _unreadCounts[roomId] = 0;
     }
 
-    // Mock students for 1-on-1 chats - TODO: Load from API
-    final students = [
-      {'id': 'student1', 'name': 'John Doe'},
-      {'id': 'student2', 'name': 'Jane Smith'},
-      {'id': 'student3', 'name': 'Mike Johnson'},
-    ];
-
-    for (var student in students) {
+    // Initialize rooms for actual students
+    for (var student in widget.students) {
       final roomId = 'private_${widget.userId}_${student['id']}';
       _chatMessages[roomId] = [];
       _messageControllers[roomId] = TextEditingController();
@@ -430,7 +426,7 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
 
   // Community Chat
   Widget _buildCommunityChat(ThemeData theme, ColorScheme colors) {
-    return _buildChatView('hosi_academy_community', 'Hosi Academy Community', theme, colors);
+    return _buildChatView('hosi_academy_community', 'Hosi Academy Chat', theme, colors);
   }
 
   // Courses Chat (List of courses)

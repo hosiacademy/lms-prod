@@ -322,7 +322,7 @@ class _ChatPanelState extends State<ChatPanel>
     return _buildChatInterface(
       chatId: 'hosi_academy_community',
       room: 'hosi_academy_community',
-      title: 'Hosi Academy Community',
+      title: 'Hosi Academy Chat',
       subtitle: 'All current and former students',
       theme: theme,
       colors: colors,

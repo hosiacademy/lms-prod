@@ -28,7 +28,7 @@ def active_courses(request):
     industry_id = request.GET.get('industry')
     role_type = request.GET.get('role_type')
     
-    queryset = AiCertsCourse.objects.all().order_by('-last_synced')
+    queryset = AiCertsCourse.objects.select_related('raw_course').all().order_by('-last_synced')
     
     if industry_id:
         if industry_id.isdigit():
@@ -59,6 +59,7 @@ def active_courses(request):
                 'feature_image_url': c.feature_image_url,
                 'certificate_badge_url': c.certificate_badge_url,
                 'lms_id': c.lms_id,
+                'price_usd': float(c.price) if c.price is not None else None,
             } for c in page_obj
         ]
     }

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../onboarding/onboarding_page.dart';
 import 'splash_modal.dart';
-import 'signin_prompt_modal.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -16,26 +15,14 @@ class SplashPage extends StatefulWidget {
 class _SplashPageState extends State<SplashPage> {
   final ValueNotifier<bool> _heroReady = ValueNotifier(false);
   bool _showSplash = true;
-  bool _showMemberPrompt = false;
 
   void _onSplashComplete() {
     if (!mounted) return;
     setState(() {
       _showSplash = false;
-      _showMemberPrompt = true;
     });
-  }
-
-  void _onSignIn() {
-    if (!mounted) return;
-    setState(() => _showMemberPrompt = false);
-    context.go('/onboarding?login=1');
-  }
-
-  void _onExploreOrClose() {
-    if (!mounted) return;
-    setState(() => _showMemberPrompt = false);
-    context.go('/onboarding');
+    // The splash modal has finished animating out.
+    // The user is now looking directly at the OnboardingPage behind it.
   }
 
   @override
@@ -48,9 +35,9 @@ class _SplashPageState extends State<SplashPage> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Onboarding page behind (non-interactive while modals are showing)
+        // Onboarding page behind (non-interactive while splash is showing)
         AbsorbPointer(
-          absorbing: _showSplash || _showMemberPrompt,
+          absorbing: _showSplash,
           child: OnboardingPage(
             onHeroReady: () => _heroReady.value = true,
           ),
@@ -61,14 +48,6 @@ class _SplashPageState extends State<SplashPage> {
           SplashModal(
             heroReady: _heroReady,
             onComplete: _onSplashComplete,
-          ),
-
-        // Second splash: member/new user prompt with localised greeting
-        if (_showMemberPrompt)
-          SignInPromptModal(
-            onSignIn: _onSignIn,
-            onExplore: _onExploreOrClose,
-            onClose: _onExploreOrClose,
           ),
       ],
     );

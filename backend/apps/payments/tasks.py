@@ -51,7 +51,19 @@ Best regards,
 Hosi Academy Team
 """
 
+
+        # Auto-generate chat messages
+        try:
+            from apps.enrollments.models import Enrollment
+            enrollment = Enrollment.objects.filter(payment_transaction=transaction).first()
+            if enrollment:
+                from apps.communication.services import ChatEnforcerService
+                ChatEnforcerService.enforce_enrollment_chats(enrollment)
+        except Exception as e:
+            logger.error(f"Failed to generate chat messages: {e}")
+            
         # Send email
+
         send_mail(
             subject,
             message,

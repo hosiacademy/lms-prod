@@ -119,7 +119,7 @@ class FormattedPriceField(serializers.Field):
             price_dec = Decimal(str(price))
             if currency != 'USD':
                 price_dec = CurrencyConversionService.convert_amount(price_dec, 'USD', currency)
-            return f"{currency} {price_dec:,.2f}"
+            return f"{currency} {price_dec:.0f}"
         except Exception as e:
             logger.error(f"Price formatting failed: {str(e)}")
             return f"{currency} {price}"

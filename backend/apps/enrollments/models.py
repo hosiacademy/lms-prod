@@ -133,13 +133,71 @@ class ProvisionalEnrollment(models.Model):
     def __str__(self):
         return f"{self.user.email} - {self.enrollment_type} - {self.status}"
 
+
+    def get_enrolled_item(self):
+        """Mock get_enrolled_item for ChatEnforcerService compat"""
+        if self.enrollment_type == 'learnership':
+            return self.programme
+        elif self.enrollment_type == 'masterclass':
+            m_id = self.metadata.get('training_id') or self.programme_id
+            if m_id:
+                from apps.masterclasses.models import Masterclass
+                try:
+                    return Masterclass.objects.get(id=m_id)
+                except Exception:
+                    pass
+        elif self.enrollment_type == 'industry':
+            i_id = self.metadata.get('training_id') or self.programme_id
+            if i_id:
+                from apps.industry_based_training.models import IndustryBasedTraining
+                try:
+                    return IndustryBasedTraining.objects.get(id=i_id)
+                except Exception:
+                    pass
+        return None
+
     def save(self, *args, **kwargs):
         # Auto-set expiry if not set
         if not self.expires_at:
-            if self.enrollment_type == 'learnership' and self.status == 'provisional':
+            if self.status == 'cash_pending':
+                # Rule: Payment must be made at least 3 days before the Training.
+                # If training is more than 14 days away, they have 14 days to pay.
+                # If less, they have until 3 days before the training.
+                default_expiry = timezone.now() + timedelta(days=14)
+                training_start_date = None
+                
+                # Extract training start date based on enrollment_type
+                if self.enrollment_type == 'learnership' and self.programme:
+                    training_start_date = self.programme.start_date
+                else:
+                    # Dynamically get start date if possible from other models
+                    try:
+                        if self.enrollment_type == 'masterclass':
+                            from apps.masterclasses.models import Masterclass
+                            m_id = self.metadata.get('training_id') or self.programme_id
+                            if m_id:
+                                training_start_date = Masterclass.objects.get(id=m_id).start_date
+                        elif self.enrollment_type == 'industry':
+                            from apps.industry_based_training.models import IndustryBasedTraining
+                            i_id = self.metadata.get('training_id') or self.programme_id
+                            if i_id:
+                                training_start_date = IndustryBasedTraining.objects.get(id=i_id).start_date
+                    except Exception:
+                        pass
+                
+                if training_start_date:
+                    if isinstance(training_start_date, timezone.datetime):
+                        training_start = training_start_date
+                    else:
+                        training_start = timezone.datetime.combine(training_start_date, timezone.datetime.min.time()).replace(tzinfo=timezone.utc)
+                    
+                    deadline_before_training = training_start - timedelta(days=3)
+                    self.expires_at = min(default_expiry, deadline_before_training)
+                else:
+                    self.expires_at = default_expiry
+                    
+            elif self.enrollment_type == 'learnership' and self.status == 'provisional':
                 self.expires_at = timezone.now() + timedelta(days=7)
-            elif self.status == 'cash_pending':
-                self.expires_at = timezone.now() + timedelta(days=14)
             else:
                 self.expires_at = timezone.now() + timedelta(days=30)  # Default
 

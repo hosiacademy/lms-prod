@@ -53,14 +53,17 @@ class ChatParticipantSerializer(serializers.ModelSerializer):
 class MessageSerializer(serializers.ModelSerializer):
     sender = UserSerializer(read_only=True)
     receiver = UserSerializer(read_only=True)
-    reply_to = serializers.PrimaryKeyRelatedField(
-        queryset=Message.objects.all(), 
-        required=False
+    receiver_id = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(), source='receiver', write_only=True, required=False
     )
-    
+    reply_to = serializers.PrimaryKeyRelatedField(
+        queryset=Message.objects.all(),
+        required=False, allow_null=True,
+    )
+
     class Meta:
         model = Message
-        fields = ('id', 'socket_message_id', 'sender', 'receiver', 
+        fields = ('id', 'socket_message_id', 'sender', 'receiver', 'receiver_id',
                  'chat_room', 'message', 'message_type', 'attachments',
                  'metadata', 'reply_to', 'is_edited', 'is_deleted',
                  'course_app', 'course_model', 'course_id', 'course_title',

@@ -5,7 +5,7 @@ from .views import (
     LearnerProfileViewSet, WishlistViewSet, CourseCartViewSet,
     CourseCatalogViewSet, CourseProviderViewSet,
     CountryViewSet, StateViewSet, CityViewSet,
-    get_content_types, get_marketing_analytics
+    get_content_types, get_marketing_analytics, student_dashboard
 )
 
 # Create router for API endpoints
@@ -29,4 +29,5 @@ urlpatterns = [
     path('', include(router.urls)),
     path('content-types/', get_content_types, name='content-types'),
     path('analytics/marketing/', get_marketing_analytics, name='marketing-analytics'),
+    path('dashboard/', student_dashboard, name='student-dashboard'),
 ]

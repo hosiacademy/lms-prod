@@ -63,37 +63,38 @@ def send_provisional_enrollment_email(enrollment_id):
         from django.core.mail import send_mail
         from django.conf import settings
 
+
         if enrollment.status == 'cash_pending':
-            subject = f"Payment Reference: {enrollment.reference_code}"
-            message = f"""
+            subject = f"Welcome to Hosi Academy - Payment Reference: {enrollment.reference_code}"
+            message = f'''
 Dear {enrollment.user.get_full_name() or enrollment.user.email},
 
-Thank you for your enrollment in {enrollment.get_enrollment_type_display()}.
+Welcome to Hosi Academy! Thank you for your enrollment in {enrollment.get_enrollment_type_display()}.
 
 To complete your enrollment, please visit one of our offices to make your payment.
+You now have access to our Hosi Academy Chat group, your Specific Training chat group, and direct access to chat with your Instructors.
 
 Reference Code: {enrollment.reference_code}
 Amount: {enrollment.payment_transaction.amount if enrollment.payment_transaction else 'TBD'} {enrollment.payment_transaction.currency if enrollment.payment_transaction else 'USD'}
-Expires: {enrollment.expires_at.strftime('%Y-%m-%d')} (14 days from now)
+Expires: {enrollment.expires_at.strftime('%Y-%m-%d')}
 
 Office Details:
 - Visit our website for office locations
 - Email: payments@hosiacademy.com
 - Phone: Contact your regional office
 
-IMPORTANT: This reference code will expire in 14 days. After expiry, you will need to restart the enrollment process.
-
 Best regards,
 Hosi Academy Team
-"""
+'''
         else:  # provisional for learnership
-            subject = "Enrollment Pending Verification"
-            message = f"""
+            subject = "Welcome to Hosi Academy - Enrollment Pending Verification"
+            message = f'''
 Dear {enrollment.user.get_full_name() or enrollment.user.email},
 
-Thank you for your payment for the {enrollment.get_enrollment_type_display()} program.
+Welcome to Hosi Academy! Thank you for your payment for the {enrollment.get_enrollment_type_display()} program.
 
 Your enrollment is currently being reviewed to verify that you meet all prerequisites.
+You now have access to our Hosi Academy Chat group, your Specific Training chat group, and direct access to chat with your Instructors.
 
 Status: Pending Verification
 Review Period: 7 days
@@ -101,12 +102,9 @@ Reference: {enrollment.reference_code or 'N/A'}
 
 We will notify you within 7 days with the verification result.
 
-If approved, you will receive your course access credentials.
-If prerequisites are not met, we will process a full refund automatically.
-
 Best regards,
 Hosi Academy Team
-"""
+'''
 
         send_mail(
             subject,
@@ -115,6 +113,22 @@ Hosi Academy Team
             [enrollment.user.email],
             fail_silently=True,
         )
+
+        # Send SMS Welcome
+        try:
+            from apps.communication.sms_service import SMSService
+            if enrollment.user.phone:
+                sms_message = "Welcome to Hosi Academy! Check your email for enrollment details and access to our Chat groups to chat with your Instructors."
+                SMSService.send_sms(enrollment.user.phone, sms_message)
+        except Exception as e:
+            logger.error(f"Failed to send SMS to {enrollment.user.phone}: {e}")
+
+        # Auto-generate chat messages
+        try:
+            from apps.communication.services import ChatEnforcerService
+            ChatEnforcerService.enforce_enrollment_chats(enrollment)
+        except Exception as e:
+            logger.error(f"Failed to generate chat messages: {e}")
 
         logger.info(f"Sent provisional enrollment email to {enrollment.user.email}")
     except ProvisionalEnrollment.DoesNotExist:

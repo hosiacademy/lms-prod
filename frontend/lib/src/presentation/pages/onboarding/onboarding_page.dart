@@ -80,6 +80,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Future<void> _fetchFeaturedCourses() async {
     if (_isDisposed || !mounted) return;
+    
+    // Immediately signal that the hero/layout is ready to dismiss the splash screen.
+    // This prevents the slow backend from blocking the app loading experience.
+    widget.onHeroReady?.call();
+    
     setState(() {
       _isLoadingFeatured = true;
       _featuredError = null;
@@ -92,7 +97,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
           _featuredCourses = courses;
           _isLoadingFeatured = false;
         });
-        widget.onHeroReady?.call();
       }
     } catch (e) {
       if (!_isDisposed && mounted) {
@@ -100,7 +104,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
           _featuredError = 'Failed to load featured courses.';
           _isLoadingFeatured = false;
         });
-        widget.onHeroReady?.call(); // dismiss splash even on error
       }
     }
   }

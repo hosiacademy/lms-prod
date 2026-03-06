@@ -33,6 +33,12 @@ class AiCertsCourse(models.Model):
     # CHANGED: Made nullable
     lms_id = models.CharField(max_length=100, blank=True, null=True)  # Moodle LMS ID - can be NULL
     
+    # Pricing (set manually in admin or via sync)
+    price_usd = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Course price in USD"
+    )
+
     # Industry bucketing
     industry = models.ForeignKey(
         Industry,
@@ -47,6 +53,15 @@ class AiCertsCourse(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     last_synced = models.DateTimeField(default=timezone.now)
     
+    @property
+    def price(self):
+        """Return price_usd if set, then fall back to raw_course.price_individual."""
+        if self.price_usd is not None:
+            return self.price_usd
+        if self.raw_course_id and self.raw_course and self.raw_course.price_individual:
+            return self.raw_course.price_individual
+        return None
+
     def __str__(self):
         return f"{self.title} ({self.industry.name if self.industry else 'No Industry'})"
     

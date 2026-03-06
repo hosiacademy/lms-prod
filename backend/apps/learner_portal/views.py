@@ -628,23 +628,25 @@ def get_content_types(request):
             "course": 16
         }
     """
+    # Each tuple: (response_key, model_name, app_label)
     # Specify app_label explicitly to avoid MultipleObjectsReturned when
     # the same model name exists in multiple apps (e.g. 'course', 'aicertscourse').
     model_lookup = [
-        ('masterclass',         'masterclasses'),
-        ('learnershipprogramme','learnerships'),
-        ('aicertscourse',       'aicerts_courses'),
-        ('offering',            'industry_based_training'),
-        ('course',              'courses'),
+        ('masterclass',             'masterclass',          'masterclasses'),
+        ('learnershipprogramme',    'learnershipprogramme', 'learnerships'),
+        ('aicertscourse',           'aicertscourse',        'aicerts_courses'),
+        ('industry_aicertscourse',  'aicertscourse',        'industry_based_training'),
+        ('offering',                'offering',             'industry_based_training'),
+        ('course',                  'course',               'courses'),
     ]
 
     content_types = {}
-    for model_name, app_label in model_lookup:
+    for key, model_name, app_label in model_lookup:
         try:
             ct = ContentType.objects.get(app_label=app_label, model=model_name)
-            content_types[model_name] = ct.id
+            content_types[key] = ct.id
         except ContentType.DoesNotExist:
-            content_types[model_name] = None
+            content_types[key] = None
 
     return Response(content_types)
 
@@ -765,4 +767,94 @@ def get_marketing_analytics(request):
             'conversion_rate_percent': conversion_rate,
             'by_training_type': type_breakdown,
         },
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def student_dashboard(request):
+    """
+    Student dashboard data: enrolled courses, messages, progress.
+    GET /api/v1/student-portal/dashboard/
+    """
+    from apps.learnerships.models import LearnershipEnrollment, LearnershipProgramme
+    from apps.communication.models import Message as CommMessage, ChatRoom
+    from apps.aicerts_integration.models import AICertsEnrollment
+
+    user = request.user
+
+    # Learnership enrollments
+    enrollments = LearnershipEnrollment.objects.filter(
+        user=user, active=True
+    ).select_related('programme')
+
+    learnership_courses = []
+    for enr in enrollments:
+        lp = enr.programme
+        learnership_courses.append({
+            'id': lp.id,
+            'title': lp.title,
+            'description': lp.description if hasattr(lp, 'description') else '',
+            'active': lp.active,
+            'enrolled_at': enr.enrolled_at.isoformat() if enr.enrolled_at else None,
+            'type': 'learnership',
+        })
+
+    # AICerts enrollments
+    aicerts_courses = []
+    aicerts_enrollments = AICertsEnrollment.objects.filter(user=user).select_related('course')
+    for enr in aicerts_enrollments:
+        aicerts_courses.append({
+            'id': enr.course.id if enr.course else enr.id,
+            'title': enr.course.title if enr.course else 'AICerts Course',
+            'status': enr.status,
+            'launch_url': None,
+            'type': 'aicerts',
+        })
+
+    # Messages
+    my_rooms = ChatRoom.objects.filter(
+        participants__user=user, chat_type='one_on_one'
+    ).prefetch_related('participants__user', 'last_message')
+
+    messages_data = []
+    unread_total = 0
+    for room in my_rooms:
+        other = room.participants.exclude(user=user).select_related('user').first()
+        if not other:
+            continue
+        other_user = other.user
+        unread = CommMessage.objects.filter(
+            chat_room=room, receiver=user, seen=False
+        ).count()
+        unread_total += unread
+        last_msg = room.last_message
+        messages_data.append({
+            'chat_room_id': room.id,
+            'contact_id': other_user.id,
+            'contact_name': other_user.name or (other_user.first_name + ' ' + other_user.last_name).strip() or other_user.email,
+            'contact_email': other_user.email,
+            'contact_role': 'instructor' if getattr(other_user, 'role_id', 3) == 2 else 'student',
+            'unread_count': unread,
+            'last_message': last_msg.message[:80] if last_msg else None,
+            'last_message_at': last_msg.created_at.isoformat() if last_msg else None,
+            'last_message_from_me': last_msg.sender_id == user.id if last_msg else False,
+        })
+
+    return Response({
+        'user': {
+            'id': user.id,
+            'name': user.name or (user.first_name + ' ' + user.last_name).strip() or user.email,
+            'email': user.email,
+            'role_id': getattr(user, 'role_id', 3),
+        },
+        'stats': {
+            'courses_enrolled': len(learnership_courses) + len(aicerts_courses),
+            'learnerships': len(learnership_courses),
+            'aicerts_courses': len(aicerts_courses),
+            'unread_messages': unread_total,
+        },
+        'learnership_courses': learnership_courses,
+        'aicerts_courses': aicerts_courses,
+        'messages': messages_data,
     })

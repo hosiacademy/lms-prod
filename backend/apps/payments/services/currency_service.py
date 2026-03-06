@@ -234,8 +234,8 @@ class CurrencyConversionService:
         # Convert
         converted = amount * rate
 
-        # Round to 2 decimal places
-        converted = converted.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        # Round to nearest whole number
+        converted = converted.quantize(Decimal('1'), rounding=ROUND_HALF_UP)
 
         logger.info(
             f"Converted {amount} {from_currency} to {converted} {to_currency} "
@@ -282,7 +282,7 @@ class CurrencyConversionService:
         exchange_rate = rates.get(target_currency, Decimal('1'))
 
         # Format amount with commas
-        formatted = f"{target_currency} {converted_amount:,.2f}"
+        formatted = f"{target_currency} {converted_amount:.0f}"
 
         result = {
             'amount': converted_amount,
