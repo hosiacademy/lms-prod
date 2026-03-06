@@ -105,3 +105,8 @@ media/
 staticfiles/
 !staticfiles/.gitkeep
 lms-monorepo-ref/
+.claude/
+.gemini/
+.anthropic/
+nginx/html/
+nginx/html/
