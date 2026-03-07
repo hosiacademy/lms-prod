@@ -163,7 +163,7 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
   }
 
   void _joinAllRooms() {
-    // Join Hosi Academy Community
+    // Join Hosi Academy Chat
     socket.emit('join_room', {'room': 'hosi_academy_community'});
 
     // Join each course group chat as admin

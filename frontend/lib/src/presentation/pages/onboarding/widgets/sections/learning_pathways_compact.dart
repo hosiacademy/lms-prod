@@ -72,7 +72,7 @@ class LearningPathwaysCompact extends StatelessWidget {
       _Pathway(
         title: 'Industry Specific & Role-based',
         icon: Icons.engineering_rounded,
-        color: AppTheme.hosiBrown, // Use hosiBrown instead of blue
+        color: hosiBrown,
         route: '/enroll/industry',
         svgAsset: 'assets/images/pathways/industry_training.svg',
         showImage: true,
@@ -83,14 +83,6 @@ class LearningPathwaysCompact extends StatelessWidget {
         color: hosiPeach,
         route: '/enroll/custom',
         svgAsset: 'assets/images/pathways/custom_selection.svg',
-        showImage: true,
-      ),
-      _Pathway(
-        title: 'Expert Trainers',
-        icon: Icons.person_rounded,
-        color: hosiPeach,
-        route: 'trainers',
-        svgAsset: 'assets/images/pathways/masterclasses.svg',
         showImage: true,
       ),
     ];

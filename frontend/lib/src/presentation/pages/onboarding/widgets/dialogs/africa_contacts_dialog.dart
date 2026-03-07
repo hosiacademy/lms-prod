@@ -313,24 +313,6 @@ class _AfricaContactsDialogState extends State<AfricaContactsDialog>
                 ),
               ),
             ),
-
-            // Country hotspots — positioned relative to actual rendered image bounds
-            for (final office in _kOffices)
-              Positioned(
-                left: offsetX + (office.nx * renderedW) - r,
-                top: offsetY + (office.ny * renderedH) - r,
-                child: Tooltip(
-                  message: '${office.flag} ${office.country}',
-                  preferBelow: false,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => _selectOffice(office),
-                      child: _buildDot(office, r, office == _selected),
-                    ),
-                  ),
-                ),
-              ),
           ],
         );
       },
@@ -360,12 +342,6 @@ class _AfricaContactsDialogState extends State<AfricaContactsDialog>
                 ),
               ]
             : [],
-      ),
-      child: Center(
-        child: Text(
-          office.flag,
-          style: TextStyle(fontSize: selected ? 10 : 8),
-        ),
       ),
     );
   }

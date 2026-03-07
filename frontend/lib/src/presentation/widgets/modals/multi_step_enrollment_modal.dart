@@ -317,6 +317,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
           'custom_bundle';
 
       final finalAmount = _totalAmount;
+      // Use USD for courses priced in USD, otherwise use local currency
       final currency = CurrencyService.instance.userCurrency;
       final country = _isCorporate
           ? (_selectedCompanyCountry?.code ?? 'ZA')
@@ -364,10 +365,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
       if (!mounted) return;
 
+      // Convert amount to local currency for display consistency
+      final displayAmount = CurrencyService.instance.convertFromUSD(finalAmount);
+      
       await PaymentProviderSelectionPage.show(
         context,
         reference: response['reference'] as String,
-        amount: finalAmount,
+        amount: displayAmount,
         currency: currency,
         country: country,
         programId: programId,
@@ -441,8 +445,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
     final baseAmount = _baseAmount;
 
-    final discount =
-        widget.masterclass != null ? (_isOnline ? 200.0 : 0.0) : 0.0;
+    final discount = widget.masterclass != null && _isOnline ? 200.0 : 0.0;
 
     final data = {
       'quantity': _quantity,
@@ -453,6 +456,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       'original_amount_usd': baseAmount,
       'discount_amount': discount,
       'final_price_per_unit': baseAmount - discount,
+      'total_amount': (baseAmount - discount) * _quantity,
     };
 
     if (_isCorporate) {
@@ -698,6 +702,15 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     style: TextStyle(
                       fontSize: 12,
                       color: colors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Total for $_quantity participants: ${CurrencyService.instance.formatUSDAmount(_totalAmount)}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: colors.primary,
                     ),
                   ),
                 ],

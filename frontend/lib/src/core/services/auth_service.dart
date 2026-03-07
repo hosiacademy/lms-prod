@@ -1,3 +1,4 @@
+import 'dart:convert';
 // lib/src/core/services/auth_service.dart
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
@@ -11,6 +12,7 @@ class AuthService {
   static const String _keyAccessToken = 'access_token';
   static const String _keyRefreshToken = 'refresh_token';
   static const String _keyUserId = 'user_id';
+  static const String _keyDashboardData = 'dashboard_data';
 
   // Test credentials for development (matching database users table)
   // Database role_id mapping: 1=Admin, 2=Instructor, 3=Learner
@@ -134,7 +136,7 @@ class AuthService {
       final response = await ApiClient.post(
         '/api/v1/auth/login/',
         data: {
-          'username': trimmedEmail,
+          'email': trimmedEmail,
           'password': trimmedPassword,
         },
       );
@@ -170,6 +172,12 @@ class AuthService {
               await prefs.setString('user_role_id', roleId);
               if (userId != null) {
                 await prefs.setString(_keyUserId, userId);
+              }
+              
+              // Save dashboard data from login response
+              if (data.containsKey('dashboard')) {
+                await prefs.setString(_keyDashboardData, json.encode(data['dashboard']));
+                print('✅ Dashboard data saved');
               }
 
               print('✅ LOGIN SUCCESS: Backend Authenticated & Profile Synced');
@@ -383,6 +391,19 @@ class AuthService {
   }
 
   /// Get current user role (admin, instructor, learner, facilitator)
+  static Future<Map<String, dynamic>?> getDashboardData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = prefs.getString(_keyDashboardData);
+      if (data != null) {
+        return Map<String, dynamic>.from(Map<String, dynamic>.from(Map<String, dynamic>.from(json.decode(data))));
+      }
+    } catch (e) {
+      print('⚠️ Error getting dashboard data: $e');
+    }
+    return null;
+  }
+
   static Future<String?> getUserRole() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('user_role');

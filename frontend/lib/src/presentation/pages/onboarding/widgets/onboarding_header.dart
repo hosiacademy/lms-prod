@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/services/theme_service.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/services/cart_service.dart';
 import 'animated_training_menu.dart';
 import 'dart:async';
 import 'dart:html' as html;
@@ -18,6 +19,7 @@ class OnboardingHeader extends StatefulWidget {
   final Function() onHideOverlay;
   final Function(String) onNavigate;
   final Function(bool)? onMenuVisibilityChanged;
+  final VoidCallback? onCartPressed;
 
   const OnboardingHeader({
     super.key,
@@ -29,6 +31,7 @@ class OnboardingHeader extends StatefulWidget {
     required this.onHideOverlay,
     required this.onNavigate,
     this.onMenuVisibilityChanged,
+    this.onCartPressed,
   });
 
   @override
@@ -43,6 +46,8 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
   final GlobalKey _buttonKey = GlobalKey();
   StreamSubscription<html.MessageEvent>? _aiCloseSubscription;
   bool _conciergeOpen = false;
+  int _cartCount = 0;
+  StreamSubscription<int>? _cartCountSubscription;
 
   void _setupAICloseListener() {
     if (!kIsWeb) return;
@@ -55,6 +60,16 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
         }
       }
     });
+  }
+
+  void _setupCartListener() {
+    _cartCountSubscription = cartService.cartCountStream.listen((count) {
+      if (mounted) {
+        setState(() => _cartCount = count);
+      }
+    });
+    // Initial count
+    setState(() => _cartCount = cartService.itemCount);
   }
 
   void _removeIframe() => ConciergeManager.closeAny();
@@ -84,11 +99,13 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
   void initState() {
     super.initState();
     _setupAICloseListener();
+    _setupCartListener();
   }
 
   @override
   void dispose() {
     _aiCloseSubscription?.cancel();
+    _cartCountSubscription?.cancel();
     // Remove the iframe when this page/header is torn down (route change).
     if (kIsWeb) _removeIframe();
     super.dispose();
@@ -168,6 +185,51 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               const SizedBox(width: 8),
+                              // Cart Icon with badge for mobile
+                              if (_cartCount > 0)
+                                Stack(
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.shopping_cart_rounded,
+                                        color: Color(0xFFF79150),
+                                        size: 28,
+                                      ),
+                                      onPressed: widget.onCartPressed,
+                                      tooltip: 'View Cart',
+                                    ),
+                                    Positioned(
+                                      right: 6,
+                                      top: 6,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.successGreen,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(
+                                          '$_cartCount',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.shopping_cart_outlined,
+                                    color: Color(0xFFF79150),
+                                    size: 28,
+                                  ),
+                                  onPressed: widget.onCartPressed,
+                                  tooltip: 'View Cart',
+                                ),
+                              const SizedBox(width: 4),
                               if (isMobile)
                                 IconButton(
                                   icon: const Icon(Icons.login),
@@ -245,6 +307,51 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                                 },
                               ),
                               const SizedBox(width: 16),
+                              // Cart Icon with badge
+                              if (_cartCount > 0)
+                                Stack(
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.shopping_cart_rounded,
+                                        color: Color(0xFFF79150),
+                                        size: 28,
+                                      ),
+                                      onPressed: widget.onCartPressed,
+                                      tooltip: 'View Cart',
+                                    ),
+                                    Positioned(
+                                      right: 8,
+                                      top: 8,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.successGreen,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(
+                                          '$_cartCount',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.shopping_cart_outlined,
+                                    color: Color(0xFFF79150),
+                                    size: 28,
+                                  ),
+                                  onPressed: widget.onCartPressed,
+                                  tooltip: 'View Cart',
+                                ),
+                              const SizedBox(width: 8),
                               ElevatedButton(
                                 onPressed: widget.onLoginPressed,
                                 style: ElevatedButton.styleFrom(

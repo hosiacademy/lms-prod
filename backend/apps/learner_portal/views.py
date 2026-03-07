@@ -801,15 +801,31 @@ def student_dashboard(request):
         })
 
     # AICerts enrollments
+    from apps.aicerts_integration.services import SSOService
     aicerts_courses = []
     aicerts_enrollments = AICertsEnrollment.objects.filter(user=user).select_related('course')
     for enr in aicerts_enrollments:
+        # Generate SSO URL for course access
+        launch_url = None
+        if enr.aicerts_enrollment_status == 'enrolled' and user.aicerts_user_id:
+            try:
+                launch_url = SSOService.generate_sso_url(
+                    email=user.email,
+                    course_id=enr.course.lms_course_id
+                )
+            except Exception:
+                pass  # SSO URL generation failed, but still show the course
         aicerts_courses.append({
             'id': enr.course.id if enr.course else enr.id,
             'title': enr.course.title if enr.course else 'AICerts Course',
-            'status': enr.status,
-            'launch_url': None,
+            'status': enr.aicerts_enrollment_status,
+            'progress': float(enr.progress_percentage) if enr.progress_percentage else 0,
+            'launch_url': launch_url,
             'type': 'aicerts',
+            'lms_course_id': enr.course.lms_course_id if enr.course else None,
+            'thumbnail_url': getattr(enr.course, 'feature_image_url', None) if enr.course else None,
+            'completed_at': enr.completed_at.isoformat() if enr.completed_at else None,
+            'certificate_issued': enr.certificate_issued_at is not None,
         })
 
     # Messages

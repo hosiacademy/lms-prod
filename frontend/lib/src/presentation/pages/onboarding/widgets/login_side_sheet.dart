@@ -401,13 +401,6 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
                                   color: Colors.indigo,
                                 ),
                                 _buildTestCredentialButton(
-                                  label: 'Richard (AICerts)',
-                                  icon: Icons.verified_user_outlined,
-                                  email: 'richard.masukume@hosiacademy.co.za',
-                                  password: 'Richard@2026!',
-                                  color: Colors.orange,
-                                ),
-                                _buildTestCredentialButton(
                                   label: 'Instructor: Takawira',
                                   icon: Icons.menu_book,
                                   email: 'takawira.mazando@hosiacademy.co.za',

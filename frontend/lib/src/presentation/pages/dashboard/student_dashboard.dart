@@ -1,6 +1,7 @@
 // lib/src/presentation/pages/dashboard/student_dashboard.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets/headers/dashboard_header.dart';
 import '../../../core/services/auth_service.dart';
@@ -80,29 +81,29 @@ class _LearnerDashboardState extends State<StudentDashboard> {
   }
 
   Future<void> _fetchEnrolledCourses() async {
-    try {
-      final response = await ApiClient.get('/api/v1/aicerts/enrollments/');
-      if (response.statusCode == 200) {
-        final List<dynamic> data = response.data;
-        setState(() {
-          _enrolledCourses.clear();
-          for (var item in data) {
-            _enrolledCourses.add({
-              'id': item['id'].toString(),
-              'title': item['course_title'] ?? 'Unknown Course',
-              'progress': _parseProgress(item['progress_percentage']),
-              'instructor': 'AICerts',
-              'nextLesson': item['completed_at'] != null
-                  ? 'Completed'
-                  : 'Continue Learning',
-              'isAICERTS': true,
-              'aicertsCourseId': item['course'],
-            });
-          }
-        });
-      }
-    } catch (e) {
-      print('⚠️ Failed to fetch enrolled courses: $e');
+    // Data already loaded from login response - no API call needed!
+    // AuthService has the dashboard data from /api/v1/auth/login/
+    final dashboardData = await AuthService.getDashboardData();
+    if (dashboardData != null && mounted) {
+      setState(() {
+        final enrollments = dashboardData['enrollments'] as List<dynamic>? ?? [];
+        for (var item in enrollments) {
+          _enrolledCourses.add({
+            'id': item['id'].toString(),
+            'title': item['title'] ?? item['programme_title'] ?? 'Course',
+            'progress': item['progress'] ?? 0.0,
+            'instructor': item['instructor'] ?? 'Hosi Academy',
+            'nextLesson': 'Continue Learning',
+            'isAICERTS': item['type'] == 'aicerts',
+            'status': item['status'] ?? 'active',
+            'type': item['type'] ?? 'learnership',
+            'start_date': item['start_date'] ?? 'TBD',
+            'end_date': item['end_date'] ?? 'TBD',
+            'ssoUrl': item['sso_url'],  // Capture SSO URL for AICERTS courses
+          });
+        }
+        print('📊 Dashboard loaded with ${_enrolledCourses.length} courses from login');
+      });
     }
   }
 
@@ -575,11 +576,11 @@ class _LearnerDashboardState extends State<StudentDashboard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Show enrolled courses at top when dashboard is selected
+            // Show Quick Stats at top when dashboard is selected
             if (_selectedMenu == 'dashboard') ...[
-              _buildEnrolledCoursesSection(theme, colors),
-              const SizedBox(height: 32),
               _buildDashboardStats(theme, colors),
+              const SizedBox(height: 32),
+              _buildEnrolledCoursesSection(theme, colors),
             ] else
               _buildSelectedContent(theme, colors),
           ],
@@ -663,10 +664,20 @@ class _LearnerDashboardState extends State<StudentDashboard> {
                   onPressed: () {
                     // Check if it's an AICERTS course
                     if (course['isAICERTS'] == true) {
-                      setState(() {
-                        _activeCourse = course;
-                        _isViewingCourse = true;
-                      });
+                      // Launch course using SSO URL
+                      final ssoUrl = course['ssoUrl'] as String?;
+                      if (ssoUrl != null && ssoUrl.isNotEmpty) {
+                        // Open AICERTS LMS in external browser
+                        launchUrl(Uri.parse(ssoUrl), mode: LaunchMode.externalApplication);
+                      } else {
+                        // No SSO URL available - show error
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Course access not available. Please contact support.'),
+                            backgroundColor: Colors.orange,
+                          ),
+                        );
+                      }
                     } else {
                       // Regular HOSI course - show coming soon
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -684,11 +695,15 @@ class _LearnerDashboardState extends State<StudentDashboard> {
                   ),
                   icon: Icon(
                     course['isAICERTS'] == true
-                        ? Icons.play_circle_outline
+                        ? Icons.open_in_new
                         : Icons.school,
                     size: 18,
                   ),
-                  label: const Text('Continue'),
+                  label: Text(
+                    course['isAICERTS'] == true
+                        ? 'Launch Course'
+                        : 'Continue',
+                  ),
                 ),
               ),
             );
@@ -719,13 +734,12 @@ class _LearnerDashboardState extends State<StudentDashboard> {
           ),
         ),
         const SizedBox(height: 16),
-        Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            SizedBox(
-              width: isMobile ? double.infinity : (screenWidth - 100) / 3,
-              child: _buildStatCard(
+        // Responsive layout: Column on mobile (1 card), Row on desktop/tablet (3 cards horizontal)
+        if (isMobile)
+          // Mobile: Stack cards vertically
+          Column(
+            children: [
+              _buildStatCard(
                 icon: Icons.school,
                 label: 'Active Courses',
                 value: '${_enrolledCourses.length}',
@@ -733,10 +747,8 @@ class _LearnerDashboardState extends State<StudentDashboard> {
                 theme: theme,
                 colors: colors,
               ),
-            ),
-            SizedBox(
-              width: isMobile ? double.infinity : (screenWidth - 100) / 3,
-              child: _buildStatCard(
+              const SizedBox(height: 12),
+              _buildStatCard(
                 icon: Icons.assignment,
                 label: 'Pending Tasks',
                 value: '0', // TODO: Load from assignments API
@@ -744,10 +756,8 @@ class _LearnerDashboardState extends State<StudentDashboard> {
                 theme: theme,
                 colors: colors,
               ),
-            ),
-            SizedBox(
-              width: isMobile ? double.infinity : (screenWidth - 100) / 3,
-              child: _buildStatCard(
+              const SizedBox(height: 12),
+              _buildStatCard(
                 icon: Icons.trending_up,
                 label: 'Avg Progress',
                 value: '${(avgProgress * 100).toInt()}%',
@@ -755,9 +765,49 @@ class _LearnerDashboardState extends State<StudentDashboard> {
                 theme: theme,
                 colors: colors,
               ),
-            ),
-          ],
-        ),
+            ],
+          )
+        else
+          // Desktop/Tablet: Horizontal row with equal-width cards
+          Row(
+            children: [
+              Flexible(
+                flex: 1,
+                child: _buildStatCard(
+                  icon: Icons.school,
+                  label: 'Active Courses',
+                  value: '${_enrolledCourses.length}',
+                  color: colors.primary,
+                  theme: theme,
+                  colors: colors,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Flexible(
+                flex: 1,
+                child: _buildStatCard(
+                  icon: Icons.assignment,
+                  label: 'Pending Tasks',
+                  value: '0', // TODO: Load from assignments API
+                  color: colors.error,
+                  theme: theme,
+                  colors: colors,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Flexible(
+                flex: 1,
+                child: _buildStatCard(
+                  icon: Icons.trending_up,
+                  label: 'Avg Progress',
+                  value: '${(avgProgress * 100).toInt()}%',
+                  color: colors.tertiary,
+                  theme: theme,
+                  colors: colors,
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -771,7 +821,7 @@ class _LearnerDashboardState extends State<StudentDashboard> {
     required ColorScheme colors,
   }) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
@@ -779,15 +829,20 @@ class _LearnerDashboardState extends State<StudentDashboard> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 32),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
+          Row(
+            children: [
+              Icon(icon, color: color, size: 24),
+              const Spacer(),
+              Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(

@@ -21,6 +21,8 @@ class InstructorDashboard extends StatefulWidget {
 
 class _InstructorDashboardState extends State<InstructorDashboard> {
   String _userName = 'Instructor';
+  String _userId = '';
+  List<Map<String, dynamic>> _instructorStudents = [];
   int _unreadMessages = 0;
   List<Learnership> _teachingLearnerships = [];
   bool _isLoadingLearnerships = true;
@@ -49,12 +51,28 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
 
   Future<void> _loadInstructorLearnerships() async {
     try {
-      final learnerships = <dynamic>[]; // Replace with proper API call if implemented
-      if (!_isDisposed && mounted) {
-        setState(() {
-          _teachingLearnerships = learnerships.cast<Learnership>();
-          _isLoadingLearnerships = false;
-        });
+      final response = await ApiClient.get('/api/v1/auth/dashboard/');
+      if (response.statusCode == 200) {
+        final data = response.data['dashboard'] ?? {};
+        if (!_isDisposed && mounted) {
+          setState(() {
+            // Extract courses from aicerts designations
+            final aicertsCourses = data['aicerts']?['designated_courses'] as List<dynamic>? ?? [];
+            for (var item in aicertsCourses) {
+              final id = int.tryParse(item['course__id']?.toString() ?? '0') ?? 0;
+              _teachingLearnerships.add(Learnership(
+                id: id,
+                title: item['course__title'] ?? 'AICerts Course',
+                slug: 'aicerts-course-$id',
+                specialization: 'AICerts Designation',
+                active: true,
+              ));
+            }
+            // Extract students
+            _instructorStudents = List<Map<String, dynamic>>.from(data['students'] ?? []);
+            _isLoadingLearnerships = false;
+          });
+        }
       }
     } catch (e) {
       if (!_isDisposed && mounted) {
@@ -74,9 +92,11 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
 
   Future<void> _loadUserData() async {
     final name = await AuthService.getUserName();
+    final id = await AuthService.getUserId();
     if (!_isDisposed && mounted) {
       setState(() {
         _userName = name ?? 'Instructor';
+        _userId = id ?? '';
       });
     }
   }
@@ -202,12 +222,10 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                             ),
                           ),
                           child: InstructorChatPanel(
-                            userId: 'current-instructor-id',
+                            userId: _userId,
                             userName: _userName,
-                            teachingCourses: _teachingLearnerships.map((l) => {
-                              'id': l.id,
-                              'title': l.title,
-                            }).toList(),
+                            teachingCourses: _teachingLearnerships.map((l) => {'id': l.id, 'title': l.title}).toList(),
+                            students: _instructorStudents,
                             onUnreadCountChange: (count) {
                               setState(() {
                                 _unreadMessages = count;
@@ -281,12 +299,13 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                 const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: InstructorChatPanel(
-            userId: 'current-instructor-id',
+            userId: _userId,
             userName: _userName,
             teachingCourses: _teachingLearnerships.map((l) => {
               'id': l.id,
               'title': l.title,
             }).toList(),
+            students: _instructorStudents,
             onUnreadCountChange: (count) {
               setState(() {
                 _unreadMessages = count;

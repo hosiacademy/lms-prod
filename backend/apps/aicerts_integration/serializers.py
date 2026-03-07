@@ -22,6 +22,8 @@ class AICertsEnrollmentSerializer(serializers.ModelSerializer):
     course_title = serializers.CharField(source='course.title', read_only=True)
     course_shortname = serializers.CharField(source='course.shortname', read_only=True)
     course_lms_id = serializers.IntegerField(source='course.lms_course_id', read_only=True)
+    course_thumbnail = serializers.SerializerMethodField()
+    sso_url = serializers.SerializerMethodField()
 
     class Meta:
         model = AICertsEnrollment
@@ -34,6 +36,8 @@ class AICertsEnrollmentSerializer(serializers.ModelSerializer):
             'course_title',
             'course_shortname',
             'course_lms_id',
+            'course_thumbnail',
+            'sso_url',
             'aicerts_enrollment_status',
             'aicerts_already_enrolled',
             'enrolled_at',
@@ -55,6 +59,8 @@ class AICertsEnrollmentSerializer(serializers.ModelSerializer):
             'course_title',
             'course_shortname',
             'course_lms_id',
+            'course_thumbnail',
+            'sso_url',
             'aicerts_enrollment_status',
             'aicerts_already_enrolled',
             'enrolled_at',
@@ -65,6 +71,25 @@ class AICertsEnrollmentSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at'
         ]
+
+    def get_course_thumbnail(self, obj):
+        """Get course thumbnail URL"""
+        if obj.course:
+            return getattr(obj.course, 'feature_image_url', None)
+        return None
+
+    def get_sso_url(self, obj):
+        """Generate SSO URL for course access if enrolled"""
+        if obj.aicerts_enrollment_status != 'enrolled' or not obj.user.aicerts_user_id:
+            return None
+        try:
+            from apps.aicerts_integration.services import SSOService
+            return SSOService.generate_sso_url(
+                email=obj.user.email,
+                course_id=obj.course.lms_course_id if obj.course else None
+            )
+        except Exception:
+            return None  # SSO generation failed
 
 
 class EnrollUserSerializer(serializers.Serializer):

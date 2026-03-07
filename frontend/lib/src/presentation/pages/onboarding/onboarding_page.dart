@@ -15,6 +15,7 @@ import '../../../core/services/aicerts_service.dart';
 import '../../../data/models/course.dart';
 import 'widgets/sections/learning_pathways_compact.dart';
 import 'widgets/sections/payment_methods_marquee.dart';
+import '../../../core/services/cart_service.dart';
 
 import 'widgets/overlays/corporate_overlay.dart';
 import 'widgets/overlays/learnerships_overlay.dart';
@@ -35,6 +36,7 @@ import '../custom_selection/custom_selection_page.dart';
 import '../splash/splash_modal.dart';
 import '../splash/signin_prompt_modal.dart';
 import '../../../core/services/concierge_manager.dart';
+import '../../widgets/panels/cart_panel.dart';
 
 class OnboardingPage extends StatefulWidget {
   final VoidCallback? onHeroReady;
@@ -65,6 +67,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
   bool _showSplashModal = false;
   bool _showSignInPrompt = false;
   bool _isTrainingMenuVisible = false;
+  bool _showCartPanel = false;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -74,6 +78,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
       if (!_isDisposed && mounted) {
         _fetchFeaturedCourses();
         _checkAndShowModals();
+        // Initialize cart service
+        cartService.init();
       }
     });
   }
@@ -139,6 +145,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
   void _toggleLoginSheet() {
     if (_isDisposed || !mounted) return;
     setState(() => _showLoginSheet = !_showLoginSheet);
+  }
+
+  void _toggleCartPanel() {
+    if (_isDisposed || !mounted) return;
+    setState(() => _showCartPanel = !_showCartPanel);
   }
 
   void showOverlay(String name) {
@@ -450,6 +461,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   onHideOverlay: scheduleHideOverlay,
                   onNavigate: _onNavigate,
                   onMenuVisibilityChanged: _onTrainingMenuVisibilityChanged,
+                  onCartPressed: _toggleCartPanel,
                 ),
                 if (!_isTrainingMenuVisible)
                   PartnershipMarquee(
@@ -831,6 +843,32 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     ),
                   ),
                 ),
+              ),
+            ),
+          if (_showCartPanel)
+            Positioned.fill(
+              child: Stack(
+                children: [
+                  // Backdrop
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: _toggleCartPanel,
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ),
+                  // Cart Panel
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: GestureDetector(
+                      onTap: () {}, // Prevent closure when clicking on panel
+                      child: const CartPanel(),
+                    ),
+                  ),
+                ],
               ),
             ),
         ],

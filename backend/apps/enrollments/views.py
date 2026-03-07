@@ -1,5 +1,6 @@
 # apps/enrollments/views.py
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
@@ -8,7 +9,8 @@ from .serializers import ProvisionalEnrollmentSerializer, ProvisionalEnrollmentC
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+# Note: No authentication required - users create provisional enrollment before payment
+# Authentication happens after payment is confirmed
 def create_provisional_enrollment(request):
     """
     Create provisional enrollment for cash payments or learnership verification.
@@ -16,27 +18,66 @@ def create_provisional_enrollment(request):
     Cash payments: status=cash_pending, expires in 14 days
     Learnership online: status=provisional, expires in 7 days (prerequisite verification)
     """
-
-    serializer = ProvisionalEnrollmentCreateSerializer(data=request.data)
+    
+    # For provisional enrollment, we allow unauthenticated users in some cases
+    # (e.g., corporate enrollment where user is being created)
+    # So we make authentication optional but recommended
+    
+    # Handle frontend data structure: 
+    # Frontend sends: {program_id, type, method, amount, user_data: {...}}
+    # Backend expects: {programme_id, enrollment_type, payment_method, ...}
+    data = request.data.copy()
+    
+    # Map frontend fields to backend fields
+    if 'program_id' in data:
+        data['programme_id'] = data.pop('program_id')
+    if 'type' in data:
+        data['enrollment_type'] = data.pop('type')
+    if 'method' in data:
+        data['payment_method'] = data.pop('method')
+    
+    # Extract user_data fields if present
+    if 'user_data' in data:
+        user_data = data.pop('user_data', {})
+        if 'corporate_details' not in data and user_data.get('is_corporate'):
+            data['corporate_details'] = user_data.get('company', {})
+        if 'individual_details' not in data:
+            data['individual_details'] = user_data.get('individual_details', {})
+            # Also check for learners array
+            if not data['individual_details'] and 'learners' in user_data and len(user_data['learners']) > 0:
+                learner = user_data['learners'][0]
+                data['individual_details'] = {
+                    'email': learner.get('email'),
+                    'full_name': learner.get('full_name'),
+                }
+    
+    serializer = ProvisionalEnrollmentCreateSerializer(data=data)
     serializer.is_valid(raise_exception=True)
 
     programme_id = serializer.validated_data.get('programme_id')
     enrollment_type = serializer.validated_data['enrollment_type']
     payment_method = serializer.validated_data.get('payment_method', 'cash')
 
-    # Determine status based on payment method and enrollment type
-    if payment_method == 'cash':
-        initial_status = 'cash_pending'
-    elif enrollment_type == 'learnership':
-        initial_status = 'provisional'
+    # Determine status based on payment method
+    # Cash/Bank Transfer = pay later (provisional enrollment)
+    # This applies to ALL enrollment types (masterclass, custom_selection, learnership, etc.)
+    if payment_method in ['cash', 'bank_transfer']:
+        initial_status = 'cash_pending'  # Awaiting payment confirmation
     else:
-        return Response({
-            'error': 'Provisional enrollment not needed for this type'
-        }, status=status.HTTP_400_BAD_REQUEST)
+        # For other payment methods, create provisional enrollment pending payment
+        initial_status = 'provisional'
+    
+    # Note: This is for ACTUAL enrollments where user will pay later
+    # Payment will be processed through sandbox mode for testing
 
     # Create provisional enrollment
+    # Handle anonymous users (user will be linked after registration/payment)
+    user = None
+    if request.user and request.user.is_authenticated:
+        user = request.user
+    
     provisional = ProvisionalEnrollment.objects.create(
-        user=request.user,
+        user=user,
         programme_id=programme_id,
         enrollment_type=enrollment_type,
         status=initial_status,

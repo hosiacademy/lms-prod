@@ -304,6 +304,7 @@ class _LoginPageState extends State<LoginPage> {
             _devBtn('Admin', 'admin@hosiafrica.com', 'admin1234', Colors.red),
             _devBtn('Student', 'student@hosiafrica.com', '1111', Colors.green),
             _devBtn('Instructor', 'sam@hosiafrica.com', '2222', Colors.purple),
+            _devBtn('🎓 Richard (AICERTS)', 'richard.masukume@hosiacademy.co.za', 'Richard@2026', Colors.blue),
           ],
         ),
       ],
