@@ -7,7 +7,9 @@ from rest_framework.viewsets import ModelViewSet
 from django.shortcuts import get_object_or_404
 from django.conf import settings
 from ..services.payment_service import payment_service
-from ..services.geolocation_service import GeolocationService, get_country_and_currency_from_request
+from ..services.geolocation_service import geo_location_service
+# Legacy imports for backward compatibility
+get_country_and_currency_from_request = lambda r: (geo_location_service.get_country_from_ip(getattr(r, "ip_address", None)), "USD")
 from apps.users.models import User
 import uuid
 from django.utils import timezone

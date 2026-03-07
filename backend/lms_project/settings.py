@@ -84,6 +84,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'apps.payments.middleware.currency_middleware.CurrencyDetectionMiddleware',
+    'apps.payments.middleware_module.CountryDetectionMiddleware',
 ]
 
 # ==================== TEMPLATES & URLS ====================
@@ -679,3 +680,21 @@ STRIPE_SANDBOX = config('STRIPE_SANDBOX', default=True, cast=bool)
 PAYPAL_CLIENT_ID = config('PAYPAL_CLIENT_ID', default='')
 PAYPAL_CLIENT_SECRET = config('PAYPAL_CLIENT_SECRET', default='')
 PAYPAL_MODE = config('PAYPAL_MODE', default='sandbox')
+# ==================== GEOLOCATION ====================
+# GeoIP2 database path for IP-based country detection
+# Download GeoLite2 database from: https://dev.maxmind.com/geoip/geolite2-free-geolocation-data
+# Or use: wget https://git.io/GeoLite2-Country.mmdb
+GEOIP_PATH = config('GEOIP_PATH', default=os.path.join(BASE_DIR, 'GeoLite2-Country.mmdb'))
+GEOIP_ENABLED = config('GEOIP_ENABLED', default='True', cast=bool)
+
+# Default country for fallback (when IP detection fails)
+DEFAULT_COUNTRY_CODE = config('DEFAULT_COUNTRY_CODE', default='ZW')
+
+# African countries list for payment provider filtering
+AFRICAN_COUNTRY_CODES = [
+    'ZW', 'KE', 'NG', 'ZA', 'GH', 'EG', 'TZ', 'UG', 'ET', 'RW',
+    'ZM', 'SN', 'CI', 'CM', 'MA', 'DZ', 'TN', 'MZ', 'BW', 'NA',
+    'AO', 'MW', 'BJ', 'BF', 'ML', 'NE', 'TG', 'GA', 'CG', 'CD',
+    'TD', 'CF', 'GN', 'SL', 'LR', 'MR', 'GM', 'GW', 'CV', 'ST',
+    'GQ', 'DJ', 'SO', 'ER', 'SS', 'SD', 'LY', 'EH'
+]

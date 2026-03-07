@@ -1,4 +1,4 @@
-﻿# apps/payments/urls.py
+# apps/payments/urls.py
 from django.urls import path, include
 
 # Import from the views package
@@ -13,16 +13,33 @@ from .views import (
     country_webhook,
     simulate_payment_success
 )
+
+# Import new country detection views
+from .views.country_views import (
+    DetectCountryView,
+    AvailableProvidersView as CountryProvidersView2,
+    CountryProvidersView,
+    TestIPDetectionView,
+)
+
 from .admin_views import (
     get_admin_payments, verify_payment, get_operational_admin_data,
     verify_provisional_enrollment, get_executive_analytics,
-    get_sales_marketing_analytics, get_hr_dashboard_data,
-    get_instructor_payroll_data, update_instructor_rate
+    get_sales_marketing_analytics,
+    get_hr_dashboard_data,
+    get_instructor_payroll_data,
+    update_instructor_rate
 )
 
 urlpatterns = [
-    # Payment endpoints
-    path('providers/', AvailableProvidersView.as_view(), name='available_providers'),
+    # ===== NEW IP-BASED COUNTRY DETECTION ENDPOINTS =====
+    path('detect-country/', DetectCountryView.as_view(), name='detect_country'),
+    path('providers/', CountryProvidersView2.as_view(), name='available_providers_by_country'),
+    path('countries/', CountryProvidersView.as_view(), name='all_countries'),
+    path('test-ip-detection/', TestIPDetectionView.as_view(), name='test_ip_detection'),
+    
+    # ===== LEGACY PAYMENT ENDPOINTS (kept for backward compatibility) =====
+    path('providers-list/', AvailableProvidersView.as_view(), name='available_providers'),
     path('initiate/', InitiatePaymentView.as_view(), name='initiate_payment'),
     path('verify/<str:transaction_id>/', VerifyPaymentView.as_view(), name='verify_payment'),
     path('callback/<uuid:transaction_id>/', PaymentCallbackView.as_view(), name='payment_callback'),
