@@ -16,12 +16,48 @@ class LearningPathwaysCompact extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final screenWidth = MediaQuery.of(context).size.width;
+    
+    // Use AppTheme colors
+    final hosiBrown = AppTheme.hosiBrown;
+    final successGreen = AppTheme.successGreen;
+    final hosiPeach = AppTheme.hosiPeach;
+    
+    // Determine if mobile and calculate appropriate sizing
+    final isMobile = screenWidth < 600;
+    final isSmallMobile = screenWidth < 400;
+    
+    // Adjust sizing based on screen width
+    final double cardMinWidth;
+    final double imageSize;
+    final double fontSize;
+    final int columns;
+    
+    if (isSmallMobile) {
+      // Very small screens: single column, full width cards
+      cardMinWidth = screenWidth - 32; // Account for padding
+      imageSize = 60;
+      fontSize = 12;
+      columns = 1;
+    } else if (isMobile) {
+      // Small mobile: 2 columns
+      cardMinWidth = (screenWidth - 48) / 2; // Account for padding and spacing
+      imageSize = 70;
+      fontSize = 12;
+      columns = 2;
+    } else {
+      // Tablet/Desktop: larger cards
+      cardMinWidth = 180;
+      imageSize = 80;
+      fontSize = 13;
+      columns = 5;
+    }
 
     final pathways = [
       _Pathway(
         title: 'Corporate Training',
         icon: Icons.business_rounded,
-        color: AppTheme.hosiBrown,
+        color: hosiBrown,
         route: '/enroll/corporate',
         svgAsset: 'assets/images/pathways/corporate_training.svg',
         showImage: true,
@@ -29,14 +65,14 @@ class LearningPathwaysCompact extends StatelessWidget {
       _Pathway(
         title: 'Learnerships',
         icon: Icons.school_rounded,
-        color: AppTheme.successGreen,
+        color: successGreen,
         route: '/enroll/learnerships',
         showImage: false,
       ),
       _Pathway(
         title: 'Industry Specific & Role-based',
         icon: Icons.engineering_rounded,
-        color: const Color(0xFF1E88E5),
+        color: AppTheme.hosiBrown, // Use hosiBrown instead of blue
         route: '/enroll/industry',
         svgAsset: 'assets/images/pathways/industry_training.svg',
         showImage: true,
@@ -44,7 +80,7 @@ class LearningPathwaysCompact extends StatelessWidget {
       _Pathway(
         title: 'Custom Selection',
         icon: Icons.dashboard_customize_rounded,
-        color: AppTheme.hosiPeach,
+        color: hosiPeach,
         route: '/enroll/custom',
         svgAsset: 'assets/images/pathways/custom_selection.svg',
         showImage: true,
@@ -52,86 +88,119 @@ class LearningPathwaysCompact extends StatelessWidget {
       _Pathway(
         title: 'Expert Trainers',
         icon: Icons.person_rounded,
-        color: const Color(0xFFF79150),
+        color: hosiPeach,
         route: 'trainers',
         svgAsset: 'assets/images/pathways/masterclasses.svg',
         showImage: true,
       ),
     ];
 
-    return Wrap(
-      spacing: 16,
-      runSpacing: 16,
-      alignment: WrapAlignment.center,
-      children: pathways
-          .asMap()
-          .entries
-          .map((entry) {
-            final index = entry.key;
-            final pathway = entry.value;
-            return GestureDetector(
-              onTap: () => onPathSelected(pathway.route),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: pathway.color.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: pathway.color.withValues(alpha: 0.25),
-                    width: 1.5,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        final isNarrow = availableWidth < 600;
+        final isVeryNarrow = availableWidth < 400;
+        
+        // Calculate dynamic spacing based on screen size
+        final spacing = isVeryNarrow ? 12.0 : (isNarrow ? 14.0 : 16.0);
+        final runSpacing = isVeryNarrow ? 12.0 : (isNarrow ? 14.0 : 16.0);
+        
+        return Wrap(
+          spacing: spacing,
+          runSpacing: runSpacing,
+          alignment: WrapAlignment.center,
+          runAlignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: pathways
+              .asMap()
+              .entries
+              .map((entry) {
+                final index = entry.key;
+                final pathway = entry.value;
+                
+                // Calculate actual card width based on screen size
+                final cardWidth = isVeryNarrow
+                    ? availableWidth - 32
+                    : isNarrow
+                        ? (availableWidth - spacing * 2) / 2
+                        : null; // Let card size itself on larger screens
+                
+                return GestureDetector(
+                  onTap: () => onPathSelected(pathway.route),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    constraints: BoxConstraints(
+                      minWidth: cardMinWidth,
+                      maxWidth: cardWidth ?? cardMinWidth + 40,
+                    ),
+                    padding: EdgeInsets.all(isVeryNarrow ? 10 : 12),
+                    decoration: BoxDecoration(
+                      color: pathway.color.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: pathway.color.withValues(alpha: 0.25),
+                        width: 1.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: pathway.color.withValues(alpha: 0.1),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // SVG Image or Icon
+                        if (pathway.showImage && pathway.svgAsset != null) ...[
+                          SizedBox(
+                            width: isVeryNarrow ? 60 : imageSize,
+                            height: isVeryNarrow ? 60 : imageSize,
+                            child: SvgPicture.asset(
+                              pathway.svgAsset!,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                          SizedBox(height: isVeryNarrow ? 6 : 8),
+                        ] else ...[
+                          Container(
+                            padding: EdgeInsets.all(isVeryNarrow ? 10 : 12),
+                            decoration: BoxDecoration(
+                              color: pathway.color.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              pathway.icon,
+                              color: pathway.color,
+                              size: isVeryNarrow ? 24 : 28,
+                            ),
+                          ),
+                          SizedBox(height: isVeryNarrow ? 6 : 8),
+                        ],
+                        // Title - with responsive font size
+                        Text(
+                          pathway.title,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: isVeryNarrow ? 11 : fontSize,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
+                            height: 1.3, // Better line height for multi-line
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 3, // Allow 3 lines on very small screens
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: pathway.color.withValues(alpha: 0.1),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // SVG Image or Icon
-                    if (pathway.showImage && pathway.svgAsset != null) ...[
-                      SizedBox(
-                        width: 80,
-                        height: 80,
-                        child: SvgPicture.asset(
-                          pathway.svgAsset!,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ] else ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: pathway.color.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(pathway.icon, color: pathway.color, size: 28),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    // Title
-                    Text(
-                      pathway.title,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: colorScheme.onSurface,
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ).animate(delay: Duration(milliseconds: index * 80)).fadeIn().slideY(begin: 0.15, end: 0);
-          })
-          .toList(),
+                ).animate(
+                  delay: Duration(milliseconds: index * 80)
+                ).fadeIn().slideY(begin: 0.15, end: 0);
+              })
+              .toList(),
+        );
+      },
     );
   }
 }

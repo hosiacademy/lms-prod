@@ -531,9 +531,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   final isMobile = constraints.maxWidth < 640;
+                                  final isSmallMobile = constraints.maxWidth < 480;
                                   return Padding(
                                     padding: EdgeInsets.fromLTRB(
-                                        isMobile ? 16 : 32, 32, isMobile ? 16 : 32, 24),
+                                        isSmallMobile ? 12 : (isMobile ? 16 : 32), 
+                                        32, 
+                                        isSmallMobile ? 12 : (isMobile ? 16 : 32), 
+                                        24),
                                     child: Builder(
                                       builder: (context) {
                                         final colPrograms = _footerColumn(
@@ -570,8 +574,43 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                           ],
                                         );
 
-                                        if (isMobile) {
-                                          // Mobile: logo top, then 3 columns below
+                                        if (isSmallMobile) {
+                                          // Very small mobile: stack everything vertically with compact spacing
+                                          return Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              // Logo section
+                                              Image.asset(
+                                                'assets/images/logo.png',
+                                                height: 40,
+                                                fit: BoxFit.contain,
+                                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Text(
+                                                'Empowering Africa through AI & Technology',
+                                                style: theme.textTheme.bodySmall?.copyWith(
+                                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                                                  fontSize: 10,
+                                                  height: 1.4,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 20),
+                                              // Stack columns vertically
+                                              Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  colPrograms,
+                                                  const SizedBox(height: 20),
+                                                  colEcosystem,
+                                                  const SizedBox(height: 20),
+                                                  colContact,
+                                                ],
+                                              ),
+                                            ],
+                                          );
+                                        } else if (isMobile) {
+                                          // Mobile: logo top, then 3 columns in responsive grid
                                           return Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
@@ -583,20 +622,31 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                               ),
                                               const SizedBox(height: 6),
                                               Text(
-                                                'Empowering Africa through AI & Technology',
+                                                'Empowering Africa\nthrough AI & Technology',
                                                 style: theme.textTheme.bodySmall?.copyWith(
                                                   color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                                                   fontSize: 11,
+                                                  height: 1.5,
                                                 ),
                                               ),
                                               const SizedBox(height: 24),
+                                              // Use Wrap for better responsiveness
                                               Wrap(
-                                                spacing: 0,
-                                                runSpacing: 24,
+                                                spacing: 16,
+                                                runSpacing: 20,
                                                 children: [
-                                                  SizedBox(width: constraints.maxWidth / 2 - 8, child: colPrograms),
-                                                  SizedBox(width: constraints.maxWidth / 2 - 8, child: colEcosystem),
-                                                  SizedBox(width: constraints.maxWidth, child: colContact),
+                                                  SizedBox(
+                                                    width: (constraints.maxWidth - 16) / 2,
+                                                    child: colPrograms,
+                                                  ),
+                                                  SizedBox(
+                                                    width: (constraints.maxWidth - 16) / 2,
+                                                    child: colEcosystem,
+                                                  ),
+                                                  SizedBox(
+                                                    width: constraints.maxWidth,
+                                                    child: colContact,
+                                                  ),
                                                 ],
                                               ),
                                             ],

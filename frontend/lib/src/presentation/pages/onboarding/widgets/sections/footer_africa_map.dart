@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../../core/theme/app_theme.dart';
 
 // ── Contact data ──────────────────────────────────────────────────────────────
 
@@ -100,8 +101,15 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDarkMode = theme.brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 700;
+
+    // Use AppTheme colors
+    final hosiPeach = AppTheme.hosiPeach;
+    final hosiMidnight = AppTheme.hosiMidnight;
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -109,12 +117,18 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
         horizontal: screenWidth < 600 ? 20 : 48,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D1E2B),
+        color: isDarkMode ? hosiMidnight : colorScheme.surface,
         border: Border(
           top: BorderSide(
-              color: Colors.white.withValues(alpha: 0.06), width: 1),
+              color: isDarkMode 
+                  ? colorScheme.outline.withValues(alpha: 0.1)
+                  : colorScheme.outline.withValues(alpha: 0.15), 
+              width: 1),
           bottom: BorderSide(
-              color: Colors.white.withValues(alpha: 0.06), width: 1),
+              color: isDarkMode 
+                  ? colorScheme.outline.withValues(alpha: 0.1)
+                  : colorScheme.outline.withValues(alpha: 0.15), 
+              width: 1),
         ),
       ),
       child: Column(
@@ -126,11 +140,11 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF79150).withValues(alpha: 0.15),
+                  color: hosiPeach.withValues(alpha: isDarkMode ? 0.15 : 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.language_rounded,
-                    color: Color(0xFFF79150), size: 18),
+                child: Icon(Icons.language_rounded,
+                    color: hosiPeach, size: 18),
               ),
               const SizedBox(width: 12),
               Column(
@@ -139,7 +153,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                   Text(
                     'Our African Offices',
                     style: GoogleFonts.plusJakartaSans(
-                      color: Colors.white,
+                      color: isDarkMode ? Colors.white : colorScheme.onSurface,
                       fontWeight: FontWeight.w800,
                       fontSize: screenWidth < 600 ? 16 : 20,
                       letterSpacing: 0.2,
@@ -148,7 +162,9 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                   Text(
                     'Tap a country to see contact details',
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.45),
+                      color: isDarkMode 
+                          ? colorScheme.onSurface.withValues(alpha: 0.5)
+                          : colorScheme.onSurface.withValues(alpha: 0.5),
                       fontSize: 12,
                     ),
                   ),
@@ -160,7 +176,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
           const SizedBox(height: 24),
 
           // ── Map + info ────────────────────────────────────────────────
-          isMobile ? _buildMobileLayout() : _buildDesktopLayout(),
+          isMobile ? _buildMobileLayout(colorScheme, isDarkMode, hosiPeach) : _buildDesktopLayout(colorScheme, isDarkMode, hosiPeach),
 
           const SizedBox(height: 20),
 
@@ -178,13 +194,15 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                       horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: sel
-                        ? const Color(0xFFF79150).withValues(alpha: 0.18)
-                        : Colors.white.withValues(alpha: 0.05),
+                        ? hosiPeach.withValues(alpha: isDarkMode ? 0.18 : 0.15)
+                        : (isDarkMode ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.1) : colorScheme.outline.withValues(alpha: 0.08)),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: sel
-                          ? const Color(0xFFF79150)
-                          : Colors.white.withValues(alpha: 0.10),
+                          ? hosiPeach
+                          : isDarkMode 
+                              ? colorScheme.outline.withValues(alpha: 0.15)
+                              : colorScheme.outline.withValues(alpha: 0.2),
                     ),
                   ),
                   child: Row(
@@ -197,8 +215,10 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                         o.country,
                         style: TextStyle(
                           color: sel
-                              ? const Color(0xFFF79150)
-                              : Colors.white.withValues(alpha: 0.6),
+                              ? hosiPeach
+                              : isDarkMode 
+                                  ? colorScheme.onSurface.withValues(alpha: 0.7)
+                                  : colorScheme.onSurface.withValues(alpha: 0.7),
                           fontSize: 12,
                           fontWeight: sel
                               ? FontWeight.w700
@@ -218,7 +238,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
 
   // ── Layouts ───────────────────────────────────────────────────────────────
 
-  Widget _buildDesktopLayout() {
+  Widget _buildDesktopLayout(ColorScheme colorScheme, bool isDarkMode, Color hosiPeach) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -231,13 +251,13 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
         // Contact card — 42 %
         Expanded(
           flex: 42,
-          child: _buildContactCard(),
+          child: _buildContactCard(colorScheme, isDarkMode, hosiPeach),
         ),
       ],
     );
   }
 
-  Widget _buildMobileLayout() {
+  Widget _buildMobileLayout(ColorScheme colorScheme, bool isDarkMode, Color hosiPeach) {
     return Column(
       children: [
         SizedBox(
@@ -246,7 +266,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
           child: _buildMap(),
         ),
         const SizedBox(height: 20),
-        _buildContactCard(),
+        _buildContactCard(colorScheme, isDarkMode, hosiPeach),
       ],
     );
   }
@@ -261,7 +281,6 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
       builder: (context, constraints) {
         final containerW = constraints.maxWidth;
         final containerH = constraints.maxHeight;
-        const r = 13.0; // dot radius
 
         // Compute actual rendered image bounds under BoxFit.contain
         final double renderedW, renderedH;
@@ -272,13 +291,11 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
           renderedW = containerW;
           renderedH = containerW / _kImgAspect;
         }
-        final offsetX = (containerW - renderedW) / 2;
-        final offsetY = (containerH - renderedH) / 2;
 
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            // Map image
+            // Map image - no pins/dots overlay
             Positioned.fill(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
@@ -300,72 +317,28 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
               ),
             ),
 
-            // Country dots — placed at geographic capital-city positions
-            for (final o in _kOffices)
-              Positioned(
-                left: offsetX + (o.nx * renderedW) - r,
-                top: offsetY + (o.ny * renderedH) - r,
-                child: Tooltip(
-                  message: '${o.flag} ${o.country}',
-                  preferBelow: false,
-                  child: GestureDetector(
-                    onTap: () => _pick(o),
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: _buildDot(o, r),
-                    ),
-                  ),
-                ),
-              ),
+            // Note: Country pins/dots have been removed as per design requirements
+            // Users can still select countries via the chip buttons below the map
           ],
         );
       },
     );
   }
 
-  Widget _buildDot(_Office o, double r) {
-    final sel = o == _selected;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      width: r * 2,
-      height: r * 2,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: sel
-            ? const Color(0xFFF79150)
-            : const Color(0xFFF79150).withValues(alpha: 0.5),
-        border: Border.all(
-          color: Colors.white,
-          width: sel ? 2.5 : 1.5,
-        ),
-        boxShadow: sel
-            ? [
-                BoxShadow(
-                  color: const Color(0xFFF79150).withValues(alpha: 0.7),
-                  blurRadius: 14,
-                  spreadRadius: 2,
-                )
-              ]
-            : [],
-      ),
-      child: Center(
-        child: Text(o.flag, style: TextStyle(fontSize: sel ? 9 : 8)),
-      ),
-    );
-  }
-
   // ── Contact card ──────────────────────────────────────────────────────────
 
-  Widget _buildContactCard() {
+  Widget _buildContactCard(ColorScheme colorScheme, bool isDarkMode, Color hosiPeach) {
     return FadeTransition(
       opacity: _fade,
       child: Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.05),
+          color: isDarkMode 
+              ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.1)
+              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: const Color(0xFFF79150).withValues(alpha: 0.35),
+            color: hosiPeach.withValues(alpha: 0.35),
           ),
         ),
         child: Column(
@@ -385,7 +358,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                       Text(
                         _selected.country,
                         style: GoogleFonts.plusJakartaSans(
-                          color: Colors.white,
+                          color: isDarkMode ? Colors.white : colorScheme.onSurface,
                           fontWeight: FontWeight.w800,
                           fontSize: 20,
                         ),
@@ -393,7 +366,9 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                       Text(
                         _selected.city,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.5),
+                          color: isDarkMode 
+                              ? colorScheme.onSurface.withValues(alpha: 0.5)
+                              : colorScheme.onSurface.withValues(alpha: 0.5),
                           fontSize: 13,
                         ),
                       ),
@@ -404,21 +379,27 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
             ),
 
             const SizedBox(height: 18),
-            Divider(color: Colors.white.withValues(alpha: 0.1)),
+            Divider(
+              color: isDarkMode 
+                  ? colorScheme.outline.withValues(alpha: 0.15)
+                  : colorScheme.outline.withValues(alpha: 0.2),
+            ),
             const SizedBox(height: 14),
 
             if (_selected.email != null)
               _InfoRow(
                 icon: Icons.email_outlined,
                 text: _selected.email!,
-                color: const Color(0xFFF79150),
+                color: hosiPeach,
               ),
             if (_selected.phone != null) ...[
               const SizedBox(height: 10),
               _InfoRow(
                 icon: Icons.phone_outlined,
                 text: _selected.phone!,
-                color: Colors.white.withValues(alpha: 0.7),
+                color: isDarkMode 
+                    ? colorScheme.onSurface.withValues(alpha: 0.7)
+                    : colorScheme.onSurface.withValues(alpha: 0.6),
               ),
             ],
 
@@ -427,13 +408,13 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
               padding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFFF79150).withValues(alpha: 0.15),
+                color: hosiPeach.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Text(
+              child: Text(
                 'Active Office',
                 style: TextStyle(
-                  color: Color(0xFFF79150),
+                  color: hosiPeach,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),

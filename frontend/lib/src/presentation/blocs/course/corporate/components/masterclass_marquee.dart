@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:frontend/src/data/models/masterclass.dart';
+import '../../../../../core/theme/app_theme.dart';
 import '../../../../widgets/aicerts/aicerts_image_widget.dart';
 
 class MasterclassMarquee extends StatefulWidget {
@@ -133,6 +134,10 @@ class _MasterclassMarqueeState extends State<MasterclassMarquee> {
     ThemeData theme,
     ColorScheme colorScheme,
   ) {
+    final isDarkMode = theme.brightness == Brightness.dark;
+    final hosiPeach = AppTheme.hosiPeach;
+    final hosiBrown = AppTheme.hosiBrown;
+    
     return GestureDetector(
       onTap: () => widget.onMarqueeItemTap(masterclass),
       child: Container(
@@ -141,16 +146,31 @@ class _MasterclassMarqueeState extends State<MasterclassMarquee> {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isRunning
-                ? colorScheme.error.withValues(alpha: 0.4)
-                : colorScheme.primary.withValues(alpha: 0.4),
+                ? colorScheme.error.withValues(alpha: isDarkMode ? 0.4 : 0.6)
+                : hosiPeach.withValues(alpha: isDarkMode ? 0.4 : 0.6),
             width: 1,
           ),
           gradient: LinearGradient(
             colors: [
-              colorScheme.surface.withValues(alpha: 0.9),
-              colorScheme.surface.withValues(alpha: 0.7),
+              colorScheme.surface.withValues(alpha: isDarkMode ? 0.9 : 0.95),
+              colorScheme.surface.withValues(alpha: isDarkMode ? 0.7 : 0.85),
             ],
           ),
+          boxShadow: isDarkMode
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -167,14 +187,24 @@ class _MasterclassMarqueeState extends State<MasterclassMarquee> {
               ),
               const SizedBox(width: 8),
             ],
-            // Status indicator
+            // Status indicator using AppTheme colors
             Container(
               width: 8,
               height: 8,
               margin: const EdgeInsets.only(right: 8),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isRunning ? colorScheme.error : colorScheme.primary,
+                color: isRunning ? colorScheme.error : hosiPeach,
+                boxShadow: isDarkMode
+                    ? [
+                        BoxShadow(
+                          color: (isRunning ? colorScheme.error : hosiPeach)
+                              .withValues(alpha: 0.4),
+                          blurRadius: 6,
+                          spreadRadius: 1,
+                        ),
+                      ]
+                    : null,
               ),
             ),
 
@@ -182,28 +212,28 @@ class _MasterclassMarqueeState extends State<MasterclassMarquee> {
             Text(
               masterclass.title,
               style: theme.textTheme.bodyMedium!.copyWith(
-                color: colorScheme.onSurface,
+                color: colorScheme.onSurface.withValues(alpha: isDarkMode ? 1.0 : 0.9),
                 fontWeight: FontWeight.w600,
               ),
             ),
 
             const SizedBox(width: 12),
 
-            // Stream type
+            // Stream type using AppTheme colors
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: masterclass.streamType.toLowerCase() == 'technical'
-                    ? colorScheme.primary.withValues(alpha: 0.1)
-                    : colorScheme.secondary.withValues(alpha: 0.1),
+                    ? hosiPeach.withValues(alpha: isDarkMode ? 0.15 : 0.1)
+                    : hosiBrown.withValues(alpha: isDarkMode ? 0.15 : 0.1),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 masterclass.streamType.toUpperCase(),
                 style: theme.textTheme.labelSmall!.copyWith(
                   color: masterclass.streamType.toLowerCase() == 'technical'
-                      ? colorScheme.primary
-                      : colorScheme.secondary,
+                      ? hosiPeach
+                      : hosiBrown,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -211,19 +241,19 @@ class _MasterclassMarqueeState extends State<MasterclassMarquee> {
 
             const SizedBox(width: 12),
 
-            // Status badge
+            // Status badge using AppTheme colors
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: isRunning
-                    ? colorScheme.error.withValues(alpha: 0.1)
-                    : colorScheme.primary.withValues(alpha: 0.1),
+                    ? colorScheme.error.withValues(alpha: isDarkMode ? 0.15 : 0.1)
+                    : hosiPeach.withValues(alpha: isDarkMode ? 0.15 : 0.1),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 isRunning ? 'LIVE' : 'UPCOMING',
                 style: theme.textTheme.labelSmall!.copyWith(
-                  color: isRunning ? colorScheme.error : colorScheme.primary,
+                  color: isRunning ? colorScheme.error : hosiPeach,
                   fontWeight: FontWeight.w700,
                   fontSize: 10,
                 ),
