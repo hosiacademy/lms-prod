@@ -308,12 +308,32 @@ CURRENCY_MAP = {
 
 ## Deployment Checklist
 
+- [x] Backend `/detect-location/` endpoint fixed to return correct currency
+- [x] Frontend defaults to Zimbabwe (USD) instead of South Africa (ZAR)
 - [ ] GeoLite2 database downloaded and placed at `GEOIP_PATH`
 - [ ] `geoip2` package installed: `pip install geoip2`
 - [ ] Middleware enabled in `settings.py`
 - [ ] Celery worker running for hourly rate updates
 - [ ] Exchange rate API key configured (if using premium tier)
 - [ ] Test with various IP addresses to verify detection
+
+## Recent Fixes (March 8, 2026)
+
+### Issue: Prices Showing in Rands (ZAR) Instead of Local Currency
+
+**Problem:** Masterclass prices were displaying with South African Rand (R) symbol even for users in other countries.
+
+**Root Cause:**
+1. Backend `/api/v1/payments/detect-location/` endpoint was hardcoded to return "USD" for all countries
+2. Frontend currency service defaulted to South Africa (ZA/ZAR) when detection failed
+
+**Solution:**
+1. Fixed `DetectLocationView` to properly lookup currency from detected country code
+2. Changed frontend default from South Africa (ZAR) to Zimbabwe (USD) - Hosi Academy's home country
+
+**Files Modified:**
+- `backend/apps/payments/views/payment_views.py` - Fixed currency lookup
+- `frontend/lib/src/core/services/currency_service.dart` - Changed default to ZW/USD
 
 ## Troubleshooting
 
