@@ -340,7 +340,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
               'id': s.id,
               'name': s.name,
               'email': s.email,
-              'chat_room_id': s.chatRoomId,
+              'chat_room_id': s.chatRoomId ?? '',
               'unread_count': s.unreadCount,
             }).toList(),
             onUnreadCountChange: (count) {

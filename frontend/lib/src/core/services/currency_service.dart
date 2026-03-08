@@ -117,25 +117,36 @@ class CurrencyService extends ChangeNotifier {
     // Step 1 — backend endpoint (honours user profile country, explicit param,
     //           and IP geo in that priority order).
     try {
+      final url = '${Environment.apiBaseUrl}/api/v1/payments/detect-location/';
+      debugPrint('CurrencyService: Calling detect-location at $url');
+      
       final response = await _dio.get(
-        '${Environment.apiBaseUrl}/api/v1/payments/detect-location/',
+        url,
         options: Options(
           receiveTimeout: const Duration(seconds: 5),
           sendTimeout: const Duration(seconds: 5),
+          followRedirects: true,
         ),
       );
+      
+      debugPrint('CurrencyService: Response status: ${response.statusCode}');
+      debugPrint('CurrencyService: Response data: ${response.data}');
+      
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data as Map<String, dynamic>;
         final country = (data['country_code'] as String?)?.toUpperCase();
         final currency = (data['currency'] as String?)?.toUpperCase();
         _userCity = (data['city'] as String?) ?? '';
         _userRegion = (data['region'] as String?) ?? '';
+        debugPrint('CurrencyService: Detected country=$country, currency=$currency');
         if (country != null && currency != null) {
           _applyCountryCode(country, currency);
           return;
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('CurrencyService: Step 1 failed: $e');
+    }
 
     // Step 2 — ipapi.co direct IP lookup
     try {
@@ -212,6 +223,7 @@ class CurrencyService extends ChangeNotifier {
 
   /// Converts a USD amount to the user's currency and formats it.
   String formatUSDAmount(double amountUSD) {
+    debugPrint('CurrencyService.formatUSDAmount: amount=$amountUSD, currency=$_currencyCode, country=$_countryCode');
     return formatPrice(convertFromUSD(amountUSD));
   }
 
