@@ -9,6 +9,7 @@ class AnimatedTrainingMenu extends StatefulWidget {
   final Function(String) onOptionClick;
   final Function(bool)? onMenuVisibilityChanged;
   final bool isCybersecurity;
+  final VoidCallback? onPathwaysTap;
 
   const AnimatedTrainingMenu({
     super.key,
@@ -18,6 +19,7 @@ class AnimatedTrainingMenu extends StatefulWidget {
     required this.onOptionClick,
     this.onMenuVisibilityChanged,
     this.isCybersecurity = false,
+    this.onPathwaysTap,
   });
 
   @override
@@ -167,8 +169,8 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
           child: InkWell(
             onTap: () {
               _removeOverlay();
-              // Navigate to corporate training for both main training types
-              widget.onOptionClick('corporate');
+              // Scroll to Learning Pathways section
+              _scrollToPathways();
             },
             borderRadius: BorderRadius.circular(12),
             child: AnimatedContainer(
@@ -264,6 +266,11 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
                 Theme.of(context).colorScheme.primary.withValues(alpha: 0.3));
   }
 
+  void _scrollToPathways() {
+    // Call the callback to scroll to pathways section
+    widget.onPathwaysTap?.call();
+  }
+
   IconData _getIconForOption(String option) {
     switch (option) {
       case 'AI & Blockchain Training':
@@ -272,16 +279,6 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
         return Icons.security_rounded;
       default:
         return Icons.arrow_forward;
-    }
-  }
-
-  String? _getOverlayKey(String option) {
-    switch (option) {
-      case 'AI & Blockchain Training':
-      case 'Cybersecurity Training':
-        return 'corporate';
-      default:
-        return null;
     }
   }
 

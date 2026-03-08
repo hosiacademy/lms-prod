@@ -20,6 +20,7 @@ class OnboardingHeader extends StatefulWidget {
   final Function(String) onNavigate;
   final Function(bool)? onMenuVisibilityChanged;
   final VoidCallback? onCartPressed;
+  final VoidCallback? onPathwaysTap;
 
   const OnboardingHeader({
     super.key,
@@ -32,6 +33,7 @@ class OnboardingHeader extends StatefulWidget {
     required this.onNavigate,
     this.onMenuVisibilityChanged,
     this.onCartPressed,
+    this.onPathwaysTap,
   });
 
   @override
@@ -404,6 +406,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
       },
       onMenuVisibilityChanged: widget.onMenuVisibilityChanged,
       isCybersecurity: isCybersecurity,
+      onPathwaysTap: widget.onPathwaysTap,
     );
   }
 

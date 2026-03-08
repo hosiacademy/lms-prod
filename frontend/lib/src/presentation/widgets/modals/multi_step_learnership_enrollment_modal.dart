@@ -1941,63 +1941,221 @@ class _MultiStepLearnershipEnrollmentModalState
 // ============================================================================
 
 class LearnerFormData {
+  // ===== PERSONAL DETAILS =====
   final fullNameController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final lastNameController = TextEditingController();
   final emailController = TextEditingController();
   final phoneController = TextEditingController();
   final idNumberController = TextEditingController();
+  final idTypeController = TextEditingController(); // ID/Passport/Asylum/Refugee
   final dobController = TextEditingController();
   String? selectedGender;
+  String? selectedRace; // For employment equity
+  String? selectedDisability; // Yes/No
+  String? selectedNationality;
+  
+  // ===== PHYSICAL ADDRESS =====
   final addressController = TextEditingController();
+  final suburbController = TextEditingController();
   location_models.Country? selectedCountry;
   location_models.State? selectedState;
   location_models.City? selectedCity;
   String phoneIsoCode = 'ZA';
-  String emergencyPhoneIsoCode = 'ZA';
   final postalCodeController = TextEditingController();
-  final occupationController = TextEditingController();
+  final postalAddressController = TextEditingController();
+  final postalSuburbController = TextEditingController();
+  final postalPostalCodeController = TextEditingController();
+  bool sameAsPhysical = true;
+  
+  // ===== ACADEMIC INFORMATION =====
+  final highestQualificationController = TextEditingController();
+  final qualificationInstitutionController = TextEditingController();
+  final qualificationYearController = TextEditingController();
   String? selectedEducationLevel;
-  final institutionController = TextEditingController();
+  final occupationController = TextEditingController();
+  final employerController = TextEditingController();
+  final jobTitleController = TextEditingController();
+  final employmentStatusController = TextEditingController(); // Employed/Unemployed/Student
+  final monthlyIncomeController = TextEditingController(); // For SETA reporting
+  final skillsController = TextEditingController(); // Existing skills
+  
+  // ===== EMERGENCY CONTACT =====
   final emergencyNameController = TextEditingController();
   final emergencyPhoneController = TextEditingController();
   String? selectedEmergencyRelationship;
-  final dietaryController = TextEditingController();
-  final accessibilityController = TextEditingController();
-  final notesController = TextEditingController();
+  final emergencyAddressController = TextEditingController();
+  
+  // ===== NEXT OF KIN (Separate from Emergency) =====
+  final nextOfKinNameController = TextEditingController();
+  final nextOfKinPhoneController = TextEditingController();
+  String? selectedNextOfKinRelationship;
+  final nextOfKinEmailController = TextEditingController();
+  final nextOfKinAddressController = TextEditingController();
+  
+  // ===== MEDICAL & ACCESSIBILITY =====
+  final medicalConditionsController = TextEditingController();
+  final allergiesController = TextEditingController();
+  final medicationsController = TextEditingController();
+  final accessibilityNeedsController = TextEditingController();
+  final dietaryRequirementsController = TextEditingController();
+  
+  // ===== LEARNING SUPPORT =====
+  String? requiresLearningSupport; // Yes/No
+  final learningSupportDetailsController = TextEditingController();
+  String? hasPreviousLearnershipExperience; // Yes/No
+  final previousLearnershipDetailsController = TextEditingController();
+  
+  // ===== DOCUMENTATION =====
+  String? hasIDCopy; // Checkbox
+  String? hasQualificationCertificates; // Checkbox
+  String? hasProofOfResidence; // Checkbox
+  String? hasCV; // Checkbox
+  String? hasMotivationalLetter; // Checkbox
+  
+  // ===== PAYMENT & FUNDING =====
+  String? fundingSource; // Self-funded/Company-funded/SETA/NSFAS/Other
+  final companyNameController = TextEditingController(); // If company-funded
+  final companyRegistrationController = TextEditingController();
+  final companyVATController = TextEditingController();
+  final purchaseOrderNumberController = TextEditingController(); // If company-funded
+  String? requiresDebitOrder; // Yes/No
+  final bankNameController = TextEditingController();
+  final bankAccountNumberController = TextEditingController();
+  final bankBranchCodeController = TextEditingController();
+  final bankAccountTypeController = TextEditingController(); // Savings/Cheque
+  final bankAccountHolderNameController = TextEditingController();
+  
+  // ===== DECLARATIONS =====
   bool termsAccepted = false;
+  bool dataProtectionAccepted = false;
+  bool certificationDeclarationAccepted = false;
+  bool setaDeclarationAccepted = false; // For SETA-funded learnerships
+  
+  // ===== ADDITIONAL =====
+  final additionalNotesController = TextEditingController();
+  final referralSourceController = TextEditingController(); // How did you hear about us?
 
   bool validate() {
-    return fullNameController.text.isNotEmpty &&
-        emailController.text.isNotEmpty &&
-        phoneController.text.isNotEmpty &&
-        idNumberController.text.isNotEmpty &&
-        dobController.text.isNotEmpty &&
-        selectedGender != null &&
-        addressController.text.isNotEmpty &&
-        selectedCountry != null &&
-        postalCodeController.text.isNotEmpty &&
-        occupationController.text.isNotEmpty &&
-        selectedEducationLevel != null &&
-        institutionController.text.isNotEmpty &&
-        emergencyNameController.text.isNotEmpty &&
-        emergencyPhoneController.text.isNotEmpty &&
-        selectedEmergencyRelationship != null;
+    // Personal Details
+    if (fullNameController.text.isEmpty ||
+        emailController.text.isEmpty ||
+        phoneController.text.isEmpty ||
+        idNumberController.text.isEmpty ||
+        dobController.text.isEmpty ||
+        selectedGender == null) {
+      return false;
+    }
+    
+    // Address
+    if (addressController.text.isEmpty ||
+        selectedCountry == null ||
+        postalCodeController.text.isEmpty) {
+      return false;
+    }
+    
+    // Academic
+    if (highestQualificationController.text.isEmpty ||
+        selectedEducationLevel == null ||
+        occupationController.text.isEmpty) {
+      return false;
+    }
+    
+    // Emergency Contact
+    if (emergencyNameController.text.isEmpty ||
+        emergencyPhoneController.text.isEmpty ||
+        selectedEmergencyRelationship == null) {
+      return false;
+    }
+    
+    // Payment
+    if (fundingSource == null) {
+      return false;
+    }
+    
+    // Bank details if debit order required
+    if (requiresDebitOrder == 'Yes') {
+      if (bankNameController.text.isEmpty ||
+          bankAccountNumberController.text.isEmpty ||
+          bankBranchCodeController.text.isEmpty) {
+        return false;
+      }
+    }
+    
+    // Declarations
+    if (!termsAccepted ||
+        !dataProtectionAccepted ||
+        !certificationDeclarationAccepted) {
+      return false;
+    }
+    
+    return true;
   }
 
   void dispose() {
+    // Personal
     fullNameController.dispose();
+    firstNameController.dispose();
+    lastNameController.dispose();
     emailController.dispose();
     phoneController.dispose();
     idNumberController.dispose();
+    idTypeController.dispose();
     dobController.dispose();
+    
+    // Address
     addressController.dispose();
+    suburbController.dispose();
     postalCodeController.dispose();
+    postalAddressController.dispose();
+    postalSuburbController.dispose();
+    postalPostalCodeController.dispose();
+    
+    // Academic
+    highestQualificationController.dispose();
+    qualificationInstitutionController.dispose();
+    qualificationYearController.dispose();
     occupationController.dispose();
-    institutionController.dispose();
+    employerController.dispose();
+    jobTitleController.dispose();
+    employmentStatusController.dispose();
+    monthlyIncomeController.dispose();
+    skillsController.dispose();
+    
+    // Emergency & Next of Kin
     emergencyNameController.dispose();
     emergencyPhoneController.dispose();
-    dietaryController.dispose();
-    accessibilityController.dispose();
-    notesController.dispose();
+    emergencyAddressController.dispose();
+    nextOfKinNameController.dispose();
+    nextOfKinPhoneController.dispose();
+    nextOfKinEmailController.dispose();
+    nextOfKinAddressController.dispose();
+    
+    // Medical
+    medicalConditionsController.dispose();
+    allergiesController.dispose();
+    medicationsController.dispose();
+    accessibilityNeedsController.dispose();
+    dietaryRequirementsController.dispose();
+    
+    // Learning Support
+    learningSupportDetailsController.dispose();
+    previousLearnershipDetailsController.dispose();
+    
+    // Payment & Bank
+    companyNameController.dispose();
+    companyRegistrationController.dispose();
+    companyVATController.dispose();
+    purchaseOrderNumberController.dispose();
+    bankNameController.dispose();
+    bankAccountNumberController.dispose();
+    bankBranchCodeController.dispose();
+    bankAccountTypeController.dispose();
+    bankAccountHolderNameController.dispose();
+    
+    // Additional
+    additionalNotesController.dispose();
+    referralSourceController.dispose();
   }
 }
 

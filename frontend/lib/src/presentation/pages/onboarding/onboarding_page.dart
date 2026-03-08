@@ -70,6 +70,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
   bool _isTrainingMenuVisible = false;
   bool _showCartPanel = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey _pathwaysSectionKey = GlobalKey();
+
+  void scrollToPathways() {
+    final context = _pathwaysSectionKey.currentContext;
+    if (context != null) {
+      Scrollable.ensureVisible(
+        context,
+        duration: const Duration(milliseconds: 800),
+        curve: Curves.easeInOutCubic,
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -463,6 +475,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   onNavigate: _onNavigate,
                   onMenuVisibilityChanged: _onTrainingMenuVisibilityChanged,
                   onCartPressed: _toggleCartPanel,
+                  onPathwaysTap: scrollToPathways,
                 ),
                 if (!_isTrainingMenuVisible)
                   PartnershipMarquee(
@@ -501,8 +514,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           ),
                         ),
                         const SizedBox(height: 32),
-                        LearningPathwaysCompact(
-                            onPathSelected: _navigateToEnrollment),
+                        KeyedSubtree(
+                          key: _pathwaysSectionKey,
+                          child: LearningPathwaysCompact(
+                              onPathSelected: _navigateToEnrollment),
+                        ),
                         const SizedBox(height: 40),
                         // Expert Trainers - Centered standalone button
                         Center(
