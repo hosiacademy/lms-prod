@@ -28,7 +28,8 @@ class AiCertsCourseListSerializer(serializers.ModelSerializer):
     title = serializers.CharField(read_only=True)
     categories = serializers.SerializerMethodField()  # Split string to array
     description = serializers.CharField(source='summary', allow_null=True)  # Use summary as description
-    
+    stream_type = serializers.CharField(read_only=True)
+
     price_individual = LocalizedPriceField(read_only=True)
     currency = CurrencyField(read_only=True)
     formatted_price = FormattedPriceField(source='*', price_field='price_individual', read_only=True)
@@ -45,6 +46,7 @@ class AiCertsCourseListSerializer(serializers.ModelSerializer):
             'certificate_image_jpg_url',
             'categories',
             'description',
+            'stream_type',
             'price_individual',
             'currency',
             'formatted_price',
@@ -62,7 +64,8 @@ class AiCertsCourseSerializer(serializers.ModelSerializer):
     title = serializers.CharField(read_only=True)
     categories = serializers.SerializerMethodField()
     description = serializers.CharField(source='summary', allow_null=True, read_only=True)
-    
+    stream_type = serializers.CharField(read_only=True)
+
     price_individual = LocalizedPriceField(read_only=True)
     price_package = LocalizedPriceField(read_only=True)
     currency = CurrencyField(read_only=True)
@@ -83,6 +86,7 @@ class AiCertsCourseSerializer(serializers.ModelSerializer):
             'categories',
             'description',
             'provider',
+            'stream_type',
             'price_individual',
             'price_package',
             'currency',

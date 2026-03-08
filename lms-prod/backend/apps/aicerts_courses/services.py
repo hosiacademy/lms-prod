@@ -71,8 +71,13 @@ def sync_courses():
             logger.warning(f"Detail fetch failed for course {course_id}: {e}")
             detail = {}
 
-        # Combine list + detail data (detail takes precedence)
-        full_course_data = {**item, **detail}
+        # badge URL + JPG come ONLY from the list endpoint
+        # feature image + JPG + ai_tools come ONLY from the detail endpoint
+        # Merge: list as base, detail overrides only non-None values
+        full_course_data = {**item}
+        for k, v in detail.items():
+            if v is not None or k not in full_course_data:
+                full_course_data[k] = v
 
         # Ensure lms_course_id is never null
         lms_id_value = (
@@ -81,16 +86,26 @@ def sync_courses():
         )
 
         # 1. Sync to RAW courses (AiCertsCourse model)
+        stream_type = classify_course_stream_type(
+            raw_course.title,
+            raw_course.category_name
+        )
+        
         raw_course, raw_created = RawCourse.objects.update_or_create(
             external_id=course_id,
             defaults={
-                'title': full_course_data.get('title', item.get('fullname', '')),
+                'title': full_course_data.get('title', item.get('title', '')),
                 'shortname': full_course_data.get('shortname', item.get('title', '')[:100]),
                 'description': full_course_data.get('description', ''),
                 'summary': full_course_data.get('summary', '') or full_course_data.get('description', '')[:200],
-                'category_name': ', '.join(full_course_data.get('categories', [])),
-                'certificate_badge_url': full_course_data.get('certificate_badge_url', ''),
-                'feature_image_url': full_course_data.get('feature_image_url', ''),
+                'category_name': ', '.join(full_course_data.get('categories', []))[:499],
+                # Badge fields from list endpoint
+                'certificate_badge_url': item.get('certificate_badge_url', ''),
+                'certificate_image_jpg_url': item.get('certificate_image_jpg_url', ''),
+                # Feature image fields from detail endpoint
+                'feature_image_url': detail.get('feature_image_url', ''),
+                'feature_image_jpg_url': detail.get('feature_image_jpg_url', ''),
+                'ai_tools': detail.get('ai_tools', []),
                 'lms_course_id': lms_id_value,
                 'price_individual': full_course_data.get('price_individual'),
                 'price_package': full_course_data.get('price_package'),
@@ -98,6 +113,7 @@ def sync_courses():
                 'package_name': full_course_data.get('package_name', ''),
                 'is_self_paced': full_course_data.get('is_self_paced', False),
                 'is_offered': full_course_data.get('is_offered', False),
+                'stream_type': stream_type,
                 'raw_data': {
                     'list_item': item,
                     'detail_data': detail,
@@ -187,3 +203,46 @@ def map_course_to_industry(title, categories):
             return industry_name
 
     return 'General AI'
+
+
+def classify_course_stream_type(title, categories):
+    """
+    Classify course as 'technical' or 'professional' based on title and categories.
+    
+    Priority order:
+    1. Check for explicit "Technical" or "Professional" in title/categories
+    2. Check for technical role keywords (developer, engineer, etc.)
+    3. Default to professional
+    """
+    lower_title = title.lower()
+    lower_categories = categories.lower() if categories else ''
+    combined = f"{lower_title} {lower_categories}"
+    
+    # PRIORITY 1: Check for explicit stream type keywords
+    if 'technical' in lower_categories or 'technical' in lower_title:
+        return 'technical'
+    
+    if 'professional' in lower_categories or 'professional' in lower_title:
+        return 'professional'
+    
+    # PRIORITY 2: Check for technical role keywords
+    technical_keywords = [
+        'developer', 'development', 'engineer', 'engineering', 'programming',
+        'coding', 'implementation', 'devops', 'cloud architect',
+        'security analyst', 'data scientist', 'machine learning engineer',
+        'blockchain developer', 'ai developer', 'software', 'programmer',
+        'full stack', 'backend', 'frontend', 'mobile developer',
+        'cybersecurity', 'network security', 'penetration testing',
+        'data analytics', 'business intelligence', 'data engineer',
+        'robotics', 'automation engineer', 'ai implementation',
+        'vibe coder', 'ai+ developer', 'blockchain', 'smart contracts',
+        'quantum', 'system engineer', 'ai technical',
+    ]
+    
+    # Check for technical keywords
+    for keyword in technical_keywords:
+        if keyword in combined:
+            return 'technical'
+    
+    # PRIORITY 3: Default to professional
+    return 'professional'

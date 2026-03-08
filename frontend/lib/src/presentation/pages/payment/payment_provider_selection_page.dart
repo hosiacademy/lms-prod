@@ -412,7 +412,7 @@ class _PaymentProviderSelectionPageState
         ),
       );
 
-      if (confirmed == true && mounted) {
+      if (completed == true && mounted) {
         setState(() {
           _showSuccess = true;
           // For cash, we update the reference to the one returned (if any) or keep existing
@@ -422,6 +422,7 @@ class _PaymentProviderSelectionPageState
           // or we can pass a new reference to PaymentSuccessPage if we had it.
           // For now, let's stick to simple state switch.
         });
+      }
       }
     } catch (e) {
       if (mounted) {

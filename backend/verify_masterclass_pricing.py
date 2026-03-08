@@ -3,9 +3,11 @@
 Masterclass Pricing Verification Script
 
 Verifies that:
-1. Technical masterclasses have correct prices (Physical $1,100 / Online $420)
-2. Professional masterclasses have correct prices (Physical $700 / Online $300)
+1. Technical masterclasses have correct prices (Physical $1,100 / Online $750)
+2. Professional masterclasses have correct prices (Physical $700 / Online $500)
 3. Currency conversion works for different African countries
+
+No discounts - prices are stored directly in the database.
 """
 
 import os
@@ -37,7 +39,7 @@ def verify_pricing():
         
         # Verify expected values
         assert technical.price_physical == Decimal('1100.00'), f"Expected $1,100, got ${technical.price_physical}"
-        assert technical.price_online == Decimal('420.00'), f"Expected $420, got ${technical.price_online}"
+        assert technical.price_online == Decimal('750.00'), f"Expected $750, got ${technical.price_online}"
         print("   ✓ Pricing correct!")
     else:
         print("   ⚠ No Technical masterclasses found")
@@ -53,7 +55,7 @@ def verify_pricing():
         
         # Verify expected values
         assert professional.price_physical == Decimal('700.00'), f"Expected $700, got ${professional.price_physical}"
-        assert professional.price_online == Decimal('300.00'), f"Expected $300, got ${professional.price_online}"
+        assert professional.price_online == Decimal('500.00'), f"Expected $500, got ${professional.price_online}"
         print("   ✓ Pricing correct!")
     else:
         print("   ⚠ No Professional masterclasses found")
@@ -71,25 +73,25 @@ def verify_pricing():
         ('UG', 'UGX', 'Uganda'),
     ]
     
-    print("\n   Technical Masterclass (Physical: $1,100 / Online: $420):")
+    print("\n   Technical Masterclass (Physical: $1,100 / Online: $750):")
     print("   " + "-" * 65)
     for country_code, currency, country_name in test_countries:
         physical_local = CurrencyConversionService.convert_amount(
             Decimal('1100.00'), 'USD', currency
         )
         online_local = CurrencyConversionService.convert_amount(
-            Decimal('420.00'), 'USD', currency
+            Decimal('750.00'), 'USD', currency
         )
         print(f"   {country_name:20} ({currency}): Physical {physical_local:>10,.0f} | Online {online_local:>10,.0f}")
-    
-    print("\n   Professional Masterclass (Physical: $700 / Online: $300):")
+
+    print("\n   Professional Masterclass (Physical: $700 / Online: $500):")
     print("   " + "-" * 65)
     for country_code, currency, country_name in test_countries:
         physical_local = CurrencyConversionService.convert_amount(
             Decimal('700.00'), 'USD', currency
         )
         online_local = CurrencyConversionService.convert_amount(
-            Decimal('300.00'), 'USD', currency
+            Decimal('500.00'), 'USD', currency
         )
         print(f"   {country_name:20} ({currency}): Physical {physical_local:>10,.0f} | Online {online_local:>10,.0f}")
     

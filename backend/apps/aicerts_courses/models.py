@@ -98,6 +98,13 @@ class AiCertsCourse(models.Model):
         default=False,
         help_text="Self-paced course?"
     )
+    stream_type = models.CharField(
+        max_length=20,
+        choices=[('technical', 'Technical'), ('professional', 'Professional')],
+        default='professional',
+        db_index=True,
+        help_text="Stream type for pricing: Technical ($420) or Professional ($250)"
+    )
 
     # Pricing Information (full support)
     price_individual = models.DecimalField(

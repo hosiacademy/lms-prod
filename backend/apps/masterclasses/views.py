@@ -62,13 +62,15 @@ def masterclass_list(request):
     
     if min_price:
         try:
-            masterclasses = masterclasses.filter(price__gte=float(min_price))
+            # Filter by price_online (main price field)
+            masterclasses = masterclasses.filter(price_online__gte=float(min_price))
         except ValueError:
             pass
-    
+
     if max_price:
         try:
-            masterclasses = masterclasses.filter(price__lte=float(max_price))
+            # Filter by price_online (main price field)
+            masterclasses = masterclasses.filter(price_online__lte=float(max_price))
         except ValueError:
             pass
     
@@ -102,12 +104,13 @@ def masterclass_list(request):
             'country': mc.country_name,
             'country_name': mc.country_name,
             'venue': mc.venue,
-            'price': float(mc.price) if mc.price else None,
-            'price_usd': float(mc.price) if mc.price else None,
+            'price': float(mc.price_online) if mc.price_online else None,
+            'price_usd': float(mc.price_online) if mc.price_online else None,
+            'price_physical': float(mc.price_physical) if mc.price_physical else None,
             'currency': mc.currency,
             'is_featured': mc.is_featured,
-            'seats_remaining': mc.seats_remaining,
-            'is_full': mc.is_full,
+            'seats_remaining': mc.seats_remaining if hasattr(mc, 'seats_remaining') else None,
+            'is_full': mc.is_full if hasattr(mc, 'is_full') else None,
             'feature_image_url': feature_image_url,  # Added: Image from linked AICERTS course
         })
 

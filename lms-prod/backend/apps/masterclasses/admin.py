@@ -34,6 +34,8 @@ class MasterclassAdminForm(forms.ModelForm):
                 'currency': 'USD',
                 'stream_type': 'professional',
                 'tier': 'standard',
+                'price_physical': 700.00,
+                'price_online': 500.00,
             })
 
 # ==================== CUSTOM FILTERS ====================
@@ -123,6 +125,7 @@ class MasterclassAdmin(admin.ModelAdmin):
         'category_badge',
         'focus_area_short',
         'price_display',
+        'online_price_display',
         'participants_progress',
         'duration_display',
         'is_featured_icon',
@@ -275,8 +278,12 @@ class MasterclassAdmin(admin.ModelAdmin):
     focus_area_short.short_description = "Focus Area"
 
     def price_display(self, obj):
-        return f"{obj.currency} {obj.price:,.0f}" if obj.price else "—"
-    price_display.short_description = "Price"
+        return f"{obj.currency} {obj.price_physical:,.0f}" if obj.price_physical else "—"
+    price_display.short_description = "Physical Price"
+
+    def online_price_display(self, obj):
+        return f"{obj.currency} {obj.price_online:,.0f}" if obj.price_online else "—"
+    online_price_display.short_description = "Online Price"
 
     def participants_progress(self, obj):
         if obj.max_participants == 0:

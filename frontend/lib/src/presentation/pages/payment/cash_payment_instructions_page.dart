@@ -30,7 +30,7 @@ class CashPaymentInstructionsPage extends StatefulWidget {
     this.isDialog = false,
   });
 
-  static Future<void> show(
+  static Future<bool?> show(
     BuildContext context, {
     required String enrollmentType,
     required String programId,
@@ -39,7 +39,7 @@ class CashPaymentInstructionsPage extends StatefulWidget {
     required double amount,
     required String currency,
   }) {
-    return showDialog(
+    return showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => Dialog(
@@ -171,25 +171,25 @@ class _CashPaymentInstructionsPageState
       child: Column(
         children: [
           // Header
-          _buildHeader(colors),
-          
+          _buildHeader(theme, colors),
+
           // Content
           Expanded(
             child: _isLoading
-                ? _buildLoadingIndicator(colors)
+                ? _buildLoadingIndicator(theme, colors)
                 : _isLoadingError
-                    ? _buildErrorView(colors)
-                    : _buildInstructionsContent(colors),
+                    ? _buildErrorView(theme, colors)
+                    : _buildInstructionsContent(theme, colors),
           ),
-          
+
           // Action Buttons
-          _buildActionButtons(colors),
+          _buildActionButtons(theme, colors),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(ColorScheme colors) {
+  Widget _buildHeader(ThemeData theme, ColorScheme colors) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -331,7 +331,7 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildLoadingIndicator(ColorScheme colors) {
+  Widget _buildLoadingIndicator(ThemeData theme, ColorScheme colors) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -340,14 +340,16 @@ class _CashPaymentInstructionsPageState
           const SizedBox(height: 24),
           Text(
             'Loading payment instructions...',
-            style: TextStyle(color: colors.onSurface),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: colors.onSurface,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildErrorView(ColorScheme colors) {
+  Widget _buildErrorView(ThemeData theme, ColorScheme colors) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -371,7 +373,9 @@ class _CashPaymentInstructionsPageState
             Text(
               _error ?? 'An unknown error occurred',
               textAlign: TextAlign.center,
-              style: TextStyle(color: colors.onSurface),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurface,
+              ),
             ),
             const SizedBox(height: 32),
             FilledButton.icon(
@@ -385,7 +389,7 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildInstructionsContent(ColorScheme colors) {
+  Widget _buildInstructionsContent(ThemeData theme, ColorScheme colors) {
     if (_instructions == null) return const SizedBox.shrink();
 
     return SingleChildScrollView(
@@ -394,68 +398,71 @@ class _CashPaymentInstructionsPageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Overview Section
-          _buildOverviewSection(colors),
-          
+          _buildOverviewSection(theme, colors),
+
           const SizedBox(height: 32),
-          
+
           // Steps Section
-          _buildStepsSection(colors),
-          
+          _buildStepsSection(theme, colors),
+
           const SizedBox(height: 32),
-          
+
           // Required Documents (Expandable)
-          _buildDocumentsSection(colors),
-          
+          _buildDocumentsSection(theme, colors),
+
           const SizedBox(height: 32),
-          
+
           // Payment Locations (Expandable)
-          _buildLocationsSection(colors),
-          
+          _buildLocationsSection(theme, colors),
+
           const SizedBox(height: 32),
-          
+
           // Timeline
-          _buildTimelineSection(colors),
-          
+          _buildTimelineSection(theme, colors),
+
           const SizedBox(height: 32),
-          
+
           // Important Notes
-          _buildImportantNotesSection(colors),
-          
+          _buildImportantNotesSection(theme, colors),
+
           const SizedBox(height: 32),
-          
+
           // Benefits
-          _buildBenefitsSection(colors),
-          
+          _buildBenefitsSection(theme, colors),
+
           const SizedBox(height: 32),
-          
+
           // Special Sections (SETA, Corporate, Career Support)
           if (_instructions!['seta_compliance'] != null)
             _buildSpecialSection(
+              theme,
               colors,
               _instructions!['seta_compliance'] as Map<String, dynamic>,
             ),
-          
+
           if (_instructions!['corporate_options'] != null)
             _buildSpecialSection(
+              theme,
               colors,
               _instructions!['corporate_options'] as Map<String, dynamic>,
             ),
-          
+
           if (_instructions!['career_support'] != null)
             _buildSpecialSection(
+              theme,
               colors,
               _instructions!['career_support'] as Map<String, dynamic>,
             ),
-          
+
           const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  Widget _buildOverviewSection(ColorScheme colors) {
+  Widget _buildOverviewSection(ThemeData theme, ColorScheme colors) {
     final overview = _instructions!['overview'] as Map<String, dynamic>;
-    
+
     return Card(
       color: colors.primaryContainer.withValues(alpha: 0.3),
       child: Padding(
@@ -513,9 +520,9 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildStepsSection(ColorScheme colors) {
+  Widget _buildStepsSection(ThemeData theme, ColorScheme colors) {
     final steps = _instructions!['steps'] as List<dynamic>? ?? [];
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -638,9 +645,9 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildDocumentsSection(ColorScheme colors) {
+  Widget _buildDocumentsSection(ThemeData theme, ColorScheme colors) {
     final documents = _instructions!['required_documents'] as List<dynamic>? ?? [];
-    
+
     return Card(
       child: ExpansionTile(
         leading: Icon(
@@ -687,11 +694,11 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildLocationsSection(ColorScheme colors) {
+  Widget _buildLocationsSection(ThemeData theme, ColorScheme colors) {
     final locations = _instructions!['payment_locations'] as Map<String, dynamic>?;
-    
+
     if (locations == null) return const SizedBox.shrink();
-    
+
     return Card(
       child: ExpansionTile(
         leading: Icon(
@@ -775,11 +782,11 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildTimelineSection(ColorScheme colors) {
+  Widget _buildTimelineSection(ThemeData theme, ColorScheme colors) {
     final timeline = _instructions!['timeline'] as Map<String, dynamic>?;
-    
+
     if (timeline == null) return const SizedBox.shrink();
-    
+
     return Card(
       color: colors.tertiaryContainer.withValues(alpha: 0.3),
       child: Padding(
@@ -842,9 +849,9 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildImportantNotesSection(ColorScheme colors) {
+  Widget _buildImportantNotesSection(ThemeData theme, ColorScheme colors) {
     final notes = _instructions!['important_notes'] as List<dynamic>? ?? [];
-    
+
     return Card(
       color: colors.errorContainer.withValues(alpha: 0.2),
       child: Padding(
@@ -896,9 +903,9 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildBenefitsSection(ColorScheme colors) {
+  Widget _buildBenefitsSection(ThemeData theme, ColorScheme colors) {
     final benefits = _instructions!['benefits'] as List<dynamic>? ?? [];
-    
+
     return Card(
       color: colors.secondaryContainer.withValues(alpha: 0.3),
       child: Padding(
@@ -952,6 +959,7 @@ class _CashPaymentInstructionsPageState
   }
 
   Widget _buildSpecialSection(
+    ThemeData theme,
     ColorScheme colors,
     Map<String, dynamic> section,
   ) {
@@ -960,7 +968,7 @@ class _CashPaymentInstructionsPageState
     final requirements = section['requirements'] as List<dynamic>?;
     final options = section['options'] as List<dynamic>?;
     final services = section['services'] as List<dynamic>?;
-    
+
     return Card(
       color: colors.tertiaryContainer.withValues(alpha: 0.3),
       child: Padding(
@@ -1064,7 +1072,7 @@ class _CashPaymentInstructionsPageState
     );
   }
 
-  Widget _buildActionButtons(ColorScheme colors) {
+  Widget _buildActionButtons(ThemeData theme, ColorScheme colors) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1088,7 +1096,7 @@ class _CashPaymentInstructionsPageState
               ),
             ),
             const SizedBox(width: 12),
-            
+
             // Proceed to Office Button
             Expanded(
               child: FilledButton.icon(
@@ -1121,7 +1129,7 @@ class _CashPaymentInstructionsPageState
       case 'work':
         return Icons.work;
       case 'career':
-        return Icons.career;
+        return Icons.business_center;
       case 'qr_code':
         return Icons.qr_code;
       case 'location_on':

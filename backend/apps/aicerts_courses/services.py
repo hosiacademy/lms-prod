@@ -86,6 +86,11 @@ def sync_courses():
         )
 
         # 1. Sync to RAW courses (AiCertsCourse model)
+        stream_type = classify_course_stream_type(
+            raw_course.title,
+            raw_course.category_name
+        )
+        
         raw_course, raw_created = RawCourse.objects.update_or_create(
             external_id=course_id,
             defaults={
@@ -108,6 +113,7 @@ def sync_courses():
                 'package_name': full_course_data.get('package_name', ''),
                 'is_self_paced': full_course_data.get('is_self_paced', False),
                 'is_offered': full_course_data.get('is_offered', False),
+                'stream_type': stream_type,
                 'raw_data': {
                     'list_item': item,
                     'detail_data': detail,
@@ -197,3 +203,46 @@ def map_course_to_industry(title, categories):
             return industry_name
 
     return 'General AI'
+
+
+def classify_course_stream_type(title, categories):
+    """
+    Classify course as 'technical' or 'professional' based on title and categories.
+    
+    Priority order:
+    1. Check for explicit "Technical" or "Professional" in title/categories
+    2. Check for technical role keywords (developer, engineer, etc.)
+    3. Default to professional
+    """
+    lower_title = title.lower()
+    lower_categories = categories.lower() if categories else ''
+    combined = f"{lower_title} {lower_categories}"
+    
+    # PRIORITY 1: Check for explicit stream type keywords
+    if 'technical' in lower_categories or 'technical' in lower_title:
+        return 'technical'
+    
+    if 'professional' in lower_categories or 'professional' in lower_title:
+        return 'professional'
+    
+    # PRIORITY 2: Check for technical role keywords
+    technical_keywords = [
+        'developer', 'development', 'engineer', 'engineering', 'programming',
+        'coding', 'implementation', 'devops', 'cloud architect',
+        'security analyst', 'data scientist', 'machine learning engineer',
+        'blockchain developer', 'ai developer', 'software', 'programmer',
+        'full stack', 'backend', 'frontend', 'mobile developer',
+        'cybersecurity', 'network security', 'penetration testing',
+        'data analytics', 'business intelligence', 'data engineer',
+        'robotics', 'automation engineer', 'ai implementation',
+        'vibe coder', 'ai+ developer', 'blockchain', 'smart contracts',
+        'quantum', 'system engineer', 'ai technical',
+    ]
+    
+    # Check for technical keywords
+    for keyword in technical_keywords:
+        if keyword in combined:
+            return 'technical'
+    
+    # PRIORITY 3: Default to professional
+    return 'professional'

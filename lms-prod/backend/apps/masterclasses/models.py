@@ -117,11 +117,17 @@ class Masterclass(models.Model):
     end_date = models.DateField()
 
     # ===== PRICING =====
-    price = models.DecimalField(
+    price_physical = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         validators=[MinValueValidator(0)],
-        help_text="Price in the specified currency"
+        help_text="Physical attendance price in USD"
+    )
+    price_online = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(0)],
+        help_text="Online attendance price in USD"
     )
     currency = models.CharField(max_length=3, default='USD')
 
@@ -132,16 +138,14 @@ class Masterclass(models.Model):
         default='scheduled'
     )
     is_featured = models.BooleanField(default=False)
+    has_online_option = models.BooleanField(
+        default=True,
+        help_text="Whether this masterclass can be attended online"
+    )
 
     # ===== CAPACITY =====
     max_participants = models.PositiveIntegerField(default=35)
     current_participants = models.PositiveIntegerField(default=0)
-
-    # ===== ONLINE OPTION =====
-    has_online_option = models.BooleanField(
-        default=True,
-        help_text="Whether this masterclass can be attended online ($200 discount applies)"
-    )
 
     # ===== RELATIONSHIPS =====
     provider_courses = models.ManyToManyField(
@@ -205,30 +209,18 @@ class Masterclass(models.Model):
 
     @property
     def formatted_price(self):
-        """Format price with currency"""
-        return f"{self.currency} {self.price:,.2f}"
+        """Format physical price with currency"""
+        return f"{self.currency} {self.price_physical:,.2f}"
 
     @property
     def online_price(self):
-        """
-        Calculate online price based on stream type:
-        - Technical: $150 discount
-        - Professional: $250 discount
-        """
-        if not self.has_online_option:
-            return None
-            
-        discount = 0
-        if self.stream_type == 'technical':
-            discount = 150
-        elif self.stream_type == 'professional':
-            discount = 250
-        else:
-            # Default fallback if any other type exists
-            discount = 200
-            
-        # Ensure price doesn't go below 0
-        return max(0, self.price - discount)
+        """Return online price as stored in database - no discounts applied"""
+        return float(self.price_online) if self.price_online else None
+
+    @property
+    def physical_price(self):
+        """Return physical price as stored in database"""
+        return float(self.price_physical)
 
     @property
     def location_display(self):

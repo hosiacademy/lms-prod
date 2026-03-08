@@ -1,8 +1,79 @@
 ﻿from django.shortcuts import render
 from django.http import JsonResponse
 from django.core.paginator import Paginator
-from .models import Industry, AiCertsCourse
+from django.db import models
+from .models import Industry, AiCertsCourse, Offering
 from .services import sync_courses
+
+def course_list(request):
+    """
+    API Endpoint: List all industry & role-based training courses
+    GET /api/v1/industry-training/courses/
+    
+    Query Parameters:
+    - industry: Filter by industry ID or name
+    - role: Filter by role (maps to categories)
+    - search: Search in title and description
+    - page: Page number (default: 1)
+    - page_size: Items per page (default: 50)
+    """
+    # Trigger sync if no courses exist (auto-seed)
+    if not AiCertsCourse.objects.exists():
+        sync_courses()
+
+    # Base queryset - only select_related('industry') to avoid raw_course schema issues
+    queryset = AiCertsCourse.objects.select_related('industry').all().order_by('-last_synced')
+
+    # Filter by industry
+    industry = request.GET.get('industry')
+    if industry:
+        if industry.isdigit():
+            queryset = queryset.filter(industry_id=industry)
+        else:
+            queryset = queryset.filter(industry__name__iexact=industry)
+
+    # Filter by role (matches against categories)
+    role = request.GET.get('role')
+    if role:
+        # Role filtering maps to course categories
+        queryset = queryset.filter(categories__icontains=role)
+
+    # Search filter
+    search = request.GET.get('search')
+    if search:
+        queryset = queryset.filter(
+            models.Q(title__icontains=search) | 
+            models.Q(description__icontains=search)
+        )
+
+    # Pagination
+    page_number = request.GET.get('page', 1)
+    page_size = request.GET.get('page_size', 50)
+
+    paginator = Paginator(queryset, page_size)
+    page_obj = paginator.get_page(page_number)
+
+    data = {
+        'count': paginator.count,
+        'total_pages': paginator.num_pages,
+        'current_page': page_obj.number,
+        'results': [
+            {
+                'id': c.id,
+                'course_id': c.course_id,
+                'title': c.title,
+                'description': c.description,
+                'industry': c.industry.name if c.industry else None,
+                'industry_id': c.industry.id if c.industry else None,
+                'categories': c.categories,
+                'feature_image_url': c.feature_image_url,
+                'certificate_badge_url': c.certificate_badge_url,
+                'lms_id': c.lms_id,
+                'price_usd': float(c.price) if c.price is not None else None,
+            } for c in page_obj
+        ]
+    }
+    return JsonResponse(data)
 
 def industry_course_list(request, industry_id):
     # Sync courses on load (move to cron for production)
