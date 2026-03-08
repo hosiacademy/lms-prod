@@ -14,12 +14,13 @@ class CurrencyService extends ChangeNotifier {
   final Dio _dio = Dio();
 
   // Detected / selected state
-  String _countryCode = 'ZA';
-  String _currencyCode = 'ZAR';
-  String _countryName = 'South Africa';
+  String _countryCode = 'ZW';  // Default to Zimbabwe
+  String _currencyCode = 'USD'; // Default to USD (Zimbabwe's currency)
+  String _countryName = 'Zimbabwe';
   String _userCity = '';
   String _userRegion = '';
   bool _isManualOverride = false;
+  bool _isInitialized = false;
 
   // Exchange rates fetched from backend
   Map<String, double> _exchangeRates = {};
@@ -61,8 +62,11 @@ class CurrencyService extends ChangeNotifier {
   /// is active.
   Future<void> initialize() async {
     if (_isManualOverride) return;
+    debugPrint('CurrencyService: Initializing...');
     await _detectLocation();
     await _fetchExchangeRates();
+    _isInitialized = true;
+    debugPrint('CurrencyService: Initialized with currency=$_currencyCode, country=$_countryCode');
   }
 
   // ---------------------------------------------------------------------------
