@@ -400,9 +400,9 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
       title: title,
       isHovered: isHovered,
       onHover: widget.onHover,
-      onOptionClick: (optionKey) {
-        // Always show overlay for all options including trainers
-        widget.onShowOverlay(optionKey);
+      onOptionClick: (route) {
+        // Navigate directly to the enrollment page
+        widget.onNavigate(route);
       },
       onMenuVisibilityChanged: widget.onMenuVisibilityChanged,
       isCybersecurity: isCybersecurity,
