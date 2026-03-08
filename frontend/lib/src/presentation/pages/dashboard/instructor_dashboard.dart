@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/instructor_service.dart';
 import '../../../core/api/api_client.dart';
 import '../../../data/models/learnership.dart';
+import '../../../data/models/instructor_profile.dart';
 import '../../widgets/headers/dashboard_header.dart';
 import '../../widgets/chat/instructor_chat_panel.dart';
 import '../instructor/sessions_page.dart';
@@ -22,11 +24,19 @@ class InstructorDashboard extends StatefulWidget {
 class _InstructorDashboardState extends State<InstructorDashboard> {
   String _userName = 'Instructor';
   String _userId = '';
+
+  // Instructor dashboard data from backend
+  InstructorDashboardData? _dashboardData;
+  bool _isLoadingDashboard = true;
+  String? _dashboardError;
+
+  // Legacy support for learnerships
+  List<Learnership> _teachingLearnerships = [];
   List<Map<String, dynamic>> _instructorStudents = [];
   int _unreadMessages = 0;
-  List<Learnership> _teachingLearnerships = [];
   bool _isLoadingLearnerships = true;
   String? _learnershipsError;
+
   bool _isDisposed = false;
 
   static const Map<String, int> _tabIndex = {
@@ -46,38 +56,53 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
   void initState() {
     super.initState();
     _loadUserData();
-    _loadInstructorLearnerships();
+    _loadInstructorDashboard();
   }
 
-  Future<void> _loadInstructorLearnerships() async {
+  Future<void> _loadInstructorDashboard() async {
     try {
-      final response = await ApiClient.get('/api/v1/auth/dashboard/');
-      if (response.statusCode == 200) {
-        final data = response.data['dashboard'] ?? {};
-        if (!_isDisposed && mounted) {
-          setState(() {
-            // Extract courses from aicerts designations
-            final aicertsCourses = data['aicerts']?['designated_courses'] as List<dynamic>? ?? [];
-            for (var item in aicertsCourses) {
-              final id = int.tryParse(item['course__id']?.toString() ?? '0') ?? 0;
-              _teachingLearnerships.add(Learnership(
-                id: id,
-                title: item['course__title'] ?? 'AICerts Course',
-                slug: 'aicerts-course-$id',
-                specialization: 'AICerts Designation',
-                active: true,
-              ));
-            }
-            // Extract students
-            _instructorStudents = List<Map<String, dynamic>>.from(data['students'] ?? []);
-            _isLoadingLearnerships = false;
-          });
-        }
+      setState(() {
+        _isLoadingDashboard = true;
+      });
+      
+      // Try to fetch from backend API
+      final dashboardData = await InstructorService.fetchDashboardData();
+      
+      if (!_isDisposed && mounted) {
+        setState(() {
+          _dashboardData = dashboardData;
+          _userName = dashboardData.profile.name;
+          
+          // Convert instructor courses to learnerships for legacy compatibility
+          _teachingLearnerships = dashboardData.courses.map((c) => Learnership(
+            id: c.id,
+            title: c.title,
+            slug: 'course-${c.id}',
+            specialization: c.type ?? 'Assigned Course',
+            active: c.status == 'active' || c.status == 'ongoing',
+          )).toList();
+          
+          // Convert instructor students to legacy format
+          _instructorStudents = dashboardData.students.map((s) => {
+            'id': s.id,
+            'name': s.name,
+            'email': s.email,
+            'chat_room_id': s.chatRoomId,
+            'unread_count': s.unreadCount,
+          }).toList();
+
+          // Update unread messages count
+          _unreadMessages = dashboardData.stats.unreadMessages;
+
+          _isLoadingDashboard = false;
+          _isLoadingLearnerships = false;
+        });
       }
     } catch (e) {
       if (!_isDisposed && mounted) {
         setState(() {
-          _learnershipsError = e.toString();
+          _dashboardError = e.toString();
+          _isLoadingDashboard = false;
           _isLoadingLearnerships = false;
         });
       }
@@ -141,7 +166,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                 userDesignation: 'Instructor Portal',
                 userImageUrl: null,
                 isAdmin: false,
-                notificationCount: _unreadMessages,
+                notificationCount: _dashboardData?.stats.unreadMessages ?? _unreadMessages,
                 showMenuButton: false,
                 showCart: false,
                 showWishlist: false,
@@ -149,7 +174,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                         content: Text(
-                            '$_unreadMessages unread messages from students')),
+                            '${_dashboardData?.stats.unreadMessages ?? _unreadMessages} unread messages from students')),
                   );
                 },
                 onProfileTap: () {
@@ -178,12 +203,12 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                       children: [
                         _buildMainContent(theme, colors),
                         _buildMyCourses(theme, colors),
-                        _buildPlaceholder(theme, colors, 'Students'),
+                        _buildMyStudents(theme, colors),
                         _buildPlaceholder(theme, colors, 'Assignments'),
                         _buildPlaceholder(theme, colors, 'Grading'),
                         _buildScheduleLecture(theme, colors),
                         _buildBigBlueButton(theme, colors),
-                        _buildPlaceholder(theme, colors, 'Recordings'),
+                        _buildRecordings(theme, colors),
                         _buildAICERTsAccess(theme, colors),
                         _buildEarningsAndHR(theme, colors),
                       ],
@@ -197,12 +222,12 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                             children: [
                               _buildMainContent(theme, colors),
                               _buildMyCourses(theme, colors),
-                              _buildPlaceholder(theme, colors, 'Students'),
+                              _buildMyStudents(theme, colors),
                               _buildPlaceholder(theme, colors, 'Assignments'),
                               _buildPlaceholder(theme, colors, 'Grading'),
                               _buildScheduleLecture(theme, colors),
                               _buildBigBlueButton(theme, colors),
-                              _buildPlaceholder(theme, colors, 'Recordings'),
+                              _buildRecordings(theme, colors),
                               _buildAICERTsAccess(theme, colors),
                               _buildEarningsAndHR(theme, colors),
                             ],
@@ -224,8 +249,14 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                           child: InstructorChatPanel(
                             userId: _userId,
                             userName: _userName,
-                            teachingCourses: _teachingLearnerships.map((l) => {'id': l.id, 'title': l.title}).toList(),
-                            students: _instructorStudents,
+                            teachingCourses: (_dashboardData?.courses ?? []).map((c) => {'id': c.id, 'title': c.title}).toList(),
+                            students: (_dashboardData?.students ?? []).map((s) => {
+                              'id': s.id,
+                              'name': s.name,
+                              'email': s.email,
+                              'chat_room_id': s.chatRoomId,
+                              'unread_count': s.unreadCount,
+                            }).toList(),
                             onUnreadCountChange: (count) {
                               setState(() {
                                 _unreadMessages = count;
@@ -301,11 +332,17 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
           child: InstructorChatPanel(
             userId: _userId,
             userName: _userName,
-            teachingCourses: _teachingLearnerships.map((l) => {
-              'id': l.id,
-              'title': l.title,
+            teachingCourses: (_dashboardData?.courses ?? []).map((c) => {
+              'id': c.id,
+              'title': c.title,
             }).toList(),
-            students: _instructorStudents,
+            students: (_dashboardData?.students ?? []).map((s) => {
+              'id': s.id,
+              'name': s.name,
+              'email': s.email,
+              'chat_room_id': s.chatRoomId,
+              'unread_count': s.unreadCount,
+            }).toList(),
             onUnreadCountChange: (count) {
               setState(() {
                 _unreadMessages = count;
@@ -416,11 +453,33 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
   }
 
   Widget _buildStatCards(ThemeData theme, ColorScheme colors) {
-    final stats = [
-      _StatCard(Icons.school, 'Courses', '—', colors.primary),
-      _StatCard(Icons.people, 'Students', '—', Colors.green),
-      _StatCard(Icons.ondemand_video, 'Sessions', '—', Colors.orange),
-      _StatCard(Icons.payments, 'Earnings', '—', Colors.purple),
+    // Use real data from dashboard if available
+    final stats = _dashboardData?.stats;
+    final statsCards = [
+      _StatCard(
+        Icons.school, 
+        'Courses', 
+        stats?.coursesCount.toString() ?? '—', 
+        colors.primary
+      ),
+      _StatCard(
+        Icons.people, 
+        'Students', 
+        stats?.studentsCount.toString() ?? '—', 
+        Colors.green
+      ),
+      _StatCard(
+        Icons.ondemand_video, 
+        'Sessions', 
+        stats?.sessionsCount.toString() ?? '—', 
+        Colors.orange
+      ),
+      _StatCard(
+        Icons.payments, 
+        'Earnings', 
+        '—', // TODO: Add earnings from backend
+        Colors.purple
+      ),
     ];
     return GridView.count(
       crossAxisCount: 2,
@@ -429,7 +488,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
       childAspectRatio: 2.5,
       mainAxisSpacing: 12,
       crossAxisSpacing: 12,
-      children: stats.map((s) => _buildStatCard(theme, colors, s)).toList(),
+      children: statsCards.map((s) => _buildStatCard(theme, colors, s)).toList(),
     );
   }
 
@@ -492,11 +551,13 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
   }
 
   Widget _buildMyCourses(ThemeData theme, ColorScheme colors) {
-    if (_isLoadingLearnerships) {
+    // Show loading state
+    if (_isLoadingDashboard) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_learnershipsError != null) {
+    // Show error state
+    if (_dashboardError != null) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -505,12 +566,12 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
             const SizedBox(height: 16),
             Text('Failed to load courses', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(_learnershipsError!,
+            Text(_dashboardError!,
                 style: theme.textTheme.bodyMedium
                     ?.copyWith(color: colors.onSurface.withValues(alpha: 0.6))),
             const SizedBox(height: 16),
             ElevatedButton(
-              onPressed: _loadInstructorLearnerships,
+              onPressed: _loadInstructorDashboard,
               child: const Text('Retry'),
             ),
           ],
@@ -518,7 +579,9 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
       );
     }
 
-    if (_teachingLearnerships.isEmpty) {
+    // Show empty state
+    final courses = _dashboardData?.courses ?? [];
+    if (courses.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -527,7 +590,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
             const SizedBox(height: 16),
             Text('No Courses Assigned', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text('You are not currently assigned to any learnerships.',
+            Text('You are not currently assigned to any courses.',
                 style: theme.textTheme.bodyMedium
                     ?.copyWith(color: colors.onSurface.withValues(alpha: 0.6))),
           ],
@@ -535,11 +598,12 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
       );
     }
 
+    // Show courses list
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: _teachingLearnerships.length,
+      itemCount: courses.length,
       itemBuilder: (context, index) {
-        final learnership = _teachingLearnerships[index];
+        final course = courses[index];
         return Card(
           margin: const EdgeInsets.only(bottom: 16),
           child: ListTile(
@@ -549,7 +613,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
               child: Icon(Icons.school, color: colors.onPrimary),
             ),
             title: Text(
-              learnership.title,
+              course.title,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -558,23 +622,31 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 8),
-                if (learnership.specialization.isNotEmpty)
-                  Text(learnership.specialization),
-                if (learnership.deliveryMode?.isNotEmpty ?? false)
-                  Text('Delivery: ${learnership.deliveryMode}'),
-                if ((learnership.durationMonths ?? 0) > 0)
-                  Text('Duration: ${learnership.durationMonths} months'),
+                Text('Status: ${course.status}'),
+                if (course.enrolledCount > 0)
+                  Text('Students: ${course.enrolledCount}'),
+                if (course.startDate != null)
+                  Text('Started: ${_formatDate(course.startDate)}'),
               ],
             ),
             trailing: Icon(
-              learnership.active ? Icons.check_circle : Icons.cancel,
-              color: learnership.active ? colors.primary : colors.error,
+              course.status == 'active' || course.status == 'ongoing'
+                  ? Icons.check_circle
+                  : Icons.info_outline,
+              color: course.status == 'active' || course.status == 'ongoing'
+                  ? colors.primary
+                  : colors.onSurface.withValues(alpha: 0.5),
             ),
             isThreeLine: true,
           ),
         );
       },
     );
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return '';
+    return '${date.day}/${date.month}/${date.year}';
   }
 
   Widget _buildPlaceholder(
@@ -626,6 +698,155 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
   /// Full session management — embedded SessionsPage (Upcoming / Live / Past)
   Widget _buildBigBlueButton(ThemeData theme, ColorScheme colors) {
     return const SessionsPage();
+  }
+
+  /// Build recordings page
+  Widget _buildRecordings(ThemeData theme, ColorScheme colors) {
+    return const RecordingsPage();
+  }
+
+  /// Build students list with chat integration
+  Widget _buildMyStudents(ThemeData theme, ColorScheme colors) {
+    // Show loading state
+    if (_isLoadingDashboard) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // Show error state
+    if (_dashboardError != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline, size: 64, color: colors.error),
+            const SizedBox(height: 16),
+            Text('Failed to load students', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(_dashboardError!,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: colors.onSurface.withValues(alpha: 0.6))),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadInstructorDashboard,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Show empty state
+    final students = _dashboardData?.students ?? [];
+    if (students.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.people, size: 64, color: colors.primary.withValues(alpha: 0.5)),
+            const SizedBox(height: 16),
+            Text('No Students Found', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text('You don\'t have any students enrolled in your courses.',
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: colors.onSurface.withValues(alpha: 0.6))),
+          ],
+        ),
+      );
+    }
+
+    // Show students list with chat integration
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: students.length,
+      itemBuilder: (context, index) {
+        final student = students[index];
+        final hasUnread = student.unreadCount > 0;
+        
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(16),
+            leading: CircleAvatar(
+              backgroundColor: hasUnread ? colors.primary : colors.surfaceContainerHighest,
+              child: Text(
+                student.name.split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join(),
+                style: TextStyle(
+                  color: hasUnread ? colors.onPrimary : colors.onSurface,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            title: Row(
+              children: [
+                Text(
+                  student.name,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (hasUnread) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${student.unreadCount}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 4),
+                Text(student.email),
+                if (student.lastMessage != null) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      if (student.lastMessageFromMe)
+                        Icon(Icons.done_all, size: 16, color: colors.primary)
+                      else
+                        const SizedBox.shrink(),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          student.lastMessage!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: hasUnread ? colors.primary : colors.onSurface.withValues(alpha: 0.6),
+                            fontWeight: hasUnread ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+            trailing: IconButton(
+              icon: Icon(Icons.chat, color: colors.primary),
+              onPressed: () {
+                // Open chat with this student
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Chat with ${student.name} coming soon')),
+                );
+              },
+            ),
+            isThreeLine: true,
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildAICERTsAccess(ThemeData theme, ColorScheme colors) {

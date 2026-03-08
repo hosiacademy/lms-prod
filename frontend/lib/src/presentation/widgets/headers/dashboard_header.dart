@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../core/services/theme_service.dart';
 import '../../../core/services/wishlist_service.dart';
+import '../../../core/services/concierge_manager.dart';
 import '../../../data/models/course.dart';
 import '../../../data/models/learnership.dart';
 import '../../../data/models/masterclass.dart';
@@ -13,8 +14,6 @@ import '../panels/wishlist_panel.dart';
 import '../panels/cart_panel.dart';
 import '../../../core/services/cart_service.dart';
 import '../ai/native_ai_assistant.dart';
-import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 
 class DashboardHeader extends StatefulWidget {
   final String userName;
@@ -56,33 +55,18 @@ class _DashboardHeaderState extends State<DashboardHeader> {
   bool _showNotifications = false;
   int _wishlistCount = 0;
   int _cartCount = 0;
+  final GlobalKey _conciergeButtonKey = GlobalKey();
 
   void _toggleConcierge() {
     if (!kIsWeb) return;
-    const script = '''
-    (function() {
-      const existing = document.getElementById('hosi-concierge-panel');
-      if (existing) {
-        existing.style.display = existing.style.display === 'none' ? 'block' : 'none';
-        return;
-      }
-      const panel = document.createElement('div');
-      panel.id = 'hosi-concierge-panel';
-      panel.style.cssText = [
-        'position:fixed','top:70px','right:16px',
-        'width:420px','height:calc(100vh - 86px)',
-        'z-index:9000','display:block',
-        'background:transparent','overflow:hidden',
-      ].join(';');
-      const iframe = document.createElement('iframe');
-      iframe.src = '/concierge/';
-      iframe.style.cssText = 'width:100%;height:100%;border:none;';
-      iframe.allow = 'microphone';
-      panel.appendChild(iframe);
-      document.body.appendChild(panel);
-    })();
-    ''';
-    globalContext.callMethod('eval'.toJS, script.toJS);
+    final buttonContext = _conciergeButtonKey.currentContext;
+    if (buttonContext == null) return;
+
+    final renderBox = buttonContext.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+
+    final buttonRect = renderBox.localToGlobal(Offset.zero) & renderBox.size;
+    ConciergeManager.toggle(buttonRect: buttonRect);
   }
 
   @override
@@ -236,6 +220,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
               MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: GestureDetector(
+                  key: _conciergeButtonKey,
                   onTap: _toggleConcierge,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),

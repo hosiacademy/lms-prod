@@ -319,25 +319,43 @@ class AuthService {
         print('✅ STUDENT COURSES FETCHED: ${courses.length} active courses');
         
       } else if (roleId == 2) {
-        // Instructor: Fetch assigned learnerships
-        print('👨‍🏫 INSTRUCTOR LOGIN: Fetching assigned learnerships...');
-        
-        final learnerships = <dynamic>[]; // Fallback or implement getInstructorLearnerships properly if needed
-        
-        final courses = learnerships.map((l) => {
-          'id': l.id,
-          'title': l.title,
-          'type': 'learnership',
-          'status': l.active ? 'active' : 'inactive',
-          'specialization': l.specialization,
-          'duration_months': l.durationMonths,
-        }).toList();
+        // Instructor: Fetch assigned learnerships from facilitators dashboard API
+        print('👨‍🏫 INSTRUCTOR LOGIN: Fetching dashboard data...');
 
-        result['courses'] = courses;
-        result['active_courses_count'] = courses.where((c) => c['status'] == 'active').length;
-        result['success'] = true;
-        
-        print('✅ INSTRUCTOR COURSES FETCHED: ${courses.length} active courses');
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final dashboardResponse = await ApiClient.get('/api/v1/facilitators/profiles/dashboard/');
+          if (dashboardResponse.statusCode == 200) {
+            final dashboardData = dashboardResponse.data;
+
+            // Save dashboard data to shared preferences
+            await prefs.setString(_keyDashboardData, json.encode(dashboardData));
+
+            // Extract courses from dashboard data
+            final coursesData = dashboardData['courses'] as List<dynamic>? ?? [];
+            final courses = coursesData.map((c) => {
+              'id': c['id'] ?? 0,
+              'title': c['title'] ?? 'Unknown Course',
+              'type': 'learnership',
+              'status': c['status'] ?? 'assigned',
+              'enrolled_count': c['enrolled_count'] ?? 0,
+              'start_date': c['start_date'],
+            }).toList();
+
+            result['courses'] = courses;
+            result['active_courses_count'] = courses.where((c) => c['status'] == 'active' || c['status'] == 'ongoing').length;
+            result['dashboard_data'] = dashboardData;
+            result['success'] = true;
+
+            print('✅ INSTRUCTOR DASHBOARD FETCHED: ${courses.length} courses, ${dashboardData['stats']?['students_count'] ?? 0} students');
+          } else {
+            throw Exception('Failed to fetch dashboard data: ${dashboardResponse.statusCode}');
+          }
+        } catch (e) {
+          print('⚠️ Failed to fetch instructor dashboard: $e');
+          result['error'] = e.toString();
+          result['success'] = false;
+        }
       } else {
         // Admin or other roles
         print('ℹ️ ADMIN/OTHER ROLE: No course data to fetch');

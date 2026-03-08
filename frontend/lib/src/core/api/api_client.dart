@@ -573,6 +573,12 @@ class ApiClient {
   // FACILITATOR / INSTRUCTOR METHODS
   // ==============================
 
+  /// Fetch instructor dashboard data from backend
+  static Future<Map<String, dynamic>> getInstructorDashboard() async {
+    final response = await get('/api/v1/facilitators/profiles/dashboard/');
+    return response.data as Map<String, dynamic>;
+  }
+
   static Future<Map<String, dynamic>> getMyInstructorProfile() async {
     final response = await get('/api/v1/facilitators/profiles/me/');
     return response.data as Map<String, dynamic>;
