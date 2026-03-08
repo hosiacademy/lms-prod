@@ -167,12 +167,8 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
           child: InkWell(
             onTap: () {
               _removeOverlay();
-              // Show pathways overlay based on training type
-              if (option == 'AI & Blockchain Training') {
-                widget.onOptionClick('ai_blockchain_pathways');
-              } else if (option == 'Cybersecurity Training') {
-                widget.onOptionClick('cybersecurity_pathways');
-              }
+              // Navigate to corporate training for both main training types
+              widget.onOptionClick('corporate');
             },
             borderRadius: BorderRadius.circular(12),
             child: AnimatedContainer(
@@ -282,9 +278,8 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
   String? _getOverlayKey(String option) {
     switch (option) {
       case 'AI & Blockchain Training':
-        return 'ai_blockchain_pathways';
       case 'Cybersecurity Training':
-        return 'cybersecurity_pathways';
+        return 'corporate';
       default:
         return null;
     }

@@ -581,11 +581,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                         icon: Icons.psychology_rounded,
                         color: colors.primary,
                         options: [
-                          _MenuOption('Masterclasses', () {
-                            Navigator.pop(context);
-                            widget.onNavigate('/enroll/corporate');
-                          }),
-                          _MenuOption('Custom Cohorts', () {
+                          _MenuOption('Corporate Training', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/corporate');
                           }),
@@ -593,17 +589,13 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/learnerships');
                           }),
-                          _MenuOption('Industry Training', () {
+                          _MenuOption('Industry & Role Based Training', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/industry');
                           }),
                           _MenuOption('Custom Selection', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/custom');
-                          }),
-                          _MenuOption('Expert Trainers', () {
-                            Navigator.pop(context);
-                            widget.onShowOverlay('trainers');
                           }),
                         ],
                         delay: 200.ms,
@@ -617,11 +609,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                         icon: Icons.security_rounded,
                         color: Colors.red.shade700,
                         options: [
-                          _MenuOption('Masterclasses', () {
-                            Navigator.pop(context);
-                            widget.onNavigate('/enroll/corporate');
-                          }),
-                          _MenuOption('Role-based Modules', () {
+                          _MenuOption('Corporate Training', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/corporate');
                           }),
@@ -629,7 +617,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/learnerships');
                           }),
-                          _MenuOption('Industry Training', () {
+                          _MenuOption('Industry & Role Based Training', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/industry');
                           }),
@@ -637,12 +625,22 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/custom');
                           }),
-                          _MenuOption('Expert Trainers', () {
-                            Navigator.pop(context);
-                            widget.onShowOverlay('trainers');
-                          }),
                         ],
                         delay: 300.ms,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Expert Trainers - standalone
+                      _buildMenuTile(
+                        context,
+                        title: 'Expert Trainers',
+                        icon: Icons.people_rounded,
+                        color: Colors.blue.shade700,
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onShowOverlay('trainers');
+                        },
+                        delay: 400.ms,
                       ),
                     ],
                   ),

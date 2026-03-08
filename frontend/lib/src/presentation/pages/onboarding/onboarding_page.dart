@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'widgets/onboarding_header.dart';
 import 'widgets/partnership_marquee.dart';
@@ -22,7 +23,6 @@ import 'widgets/overlays/learnerships_overlay.dart';
 import 'widgets/overlays/industry_overlay.dart';
 import 'widgets/overlays/instructors_profiles_overlay.dart';
 import 'widgets/overlays/custom_selection_overlay.dart';
-import 'widgets/overlays/pathways_overlay.dart';
 
 import 'widgets/dialogs/africa_contacts_dialog.dart';
 import 'widgets/dialogs/legal_modals.dart' as legal;
@@ -316,28 +316,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
           onMouseExit: scheduleHideOverlay,
         );
 
-      case 'ai_blockchain_pathways':
-        return PathwaysOverlay(
-          isCybersecurity: false,
-          onHide: hideOverlayImmediately,
-          onNavigate: _navigateToEnrollment,
-          onShowTrainers: () {
-            hideOverlayImmediately();
-            showOverlay('trainers');
-          },
-        );
-
-      case 'cybersecurity_pathways':
-        return PathwaysOverlay(
-          isCybersecurity: true,
-          onHide: hideOverlayImmediately,
-          onNavigate: _navigateToEnrollment,
-          onShowTrainers: () {
-            hideOverlayImmediately();
-            showOverlay('trainers');
-          },
-        );
-
       default:
         return const SizedBox.shrink();
     }
@@ -525,6 +503,49 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         const SizedBox(height: 32),
                         LearningPathwaysCompact(
                             onPathSelected: _navigateToEnrollment),
+                        const SizedBox(height: 40),
+                        // Expert Trainers - Centered standalone button
+                        Center(
+                          child: GestureDetector(
+                            onTap: () => showOverlay('trainers'),
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFF1A1A2E), Color(0xFF8C4928)],
+                                  ),
+                                  borderRadius: BorderRadius.circular(30),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.3),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.people_rounded, color: Colors.white, size: 24),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      'Meet Our Expert Trainers',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 40),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Text(

@@ -2023,3 +2023,350 @@ class EvidenceUploadData {
     descriptionController.dispose();
   }
 }
+
+// ============================================================================
+// LEARNER INFORMATION FORM (Learnership-specific)
+// ============================================================================
+
+class LearnerInformationForm extends StatefulWidget {
+  final LearnerFormData learnerData;
+
+  const LearnerInformationForm({
+    super.key,
+    required this.learnerData,
+  });
+
+  @override
+  State<LearnerInformationForm> createState() => _LearnerInformationFormState();
+}
+
+class _LearnerInformationFormState extends State<LearnerInformationForm> {
+  @override
+  Widget build(BuildContext context) {
+    final learnerData = widget.learnerData;
+    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Personal Information', Icons.person, colors),
+        const SizedBox(height: 16),
+        _buildTextField(
+          controller: learnerData.fullNameController,
+          label: 'Full Name *',
+          icon: Icons.person_outline,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(
+          controller: learnerData.emailController,
+          label: 'Email Address *',
+          icon: Icons.email_outlined,
+          keyboardType: TextInputType.emailAddress,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        InternationalPhoneNumberInput(
+          onInputChanged: (PhoneNumber number) {
+            learnerData.phoneIsoCode = number.isoCode ?? learnerData.phoneIsoCode;
+            learnerData.phoneController.text = number.phoneNumber ?? '';
+          },
+          selectorConfig: const SelectorConfig(
+            selectorType: PhoneInputSelectorType.DROPDOWN,
+            showFlags: true,
+            setSelectorButtonAsPrefixIcon: true,
+          ),
+          initialValue: PhoneNumber(isoCode: learnerData.phoneIsoCode),
+          textFieldController: learnerData.phoneController,
+          formatInput: true,
+          keyboardType: const TextInputType.numberWithOptions(
+            signed: true,
+            decimal: true,
+          ),
+          inputDecoration: InputDecoration(
+            labelText: 'Phone Number *',
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            prefixIcon: const Icon(Icons.phone_outlined),
+            filled: true,
+            fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(
+          controller: learnerData.idNumberController,
+          label: 'ID / Passport Number *',
+          icon: Icons.badge_outlined,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(
+          controller: learnerData.dobController,
+          label: 'Date of Birth (YYYY-MM-DD) *',
+          icon: Icons.calendar_today_outlined,
+          hint: 'e.g., 1990-01-15',
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildDropdownField(
+          value: learnerData.selectedGender,
+          label: 'Gender *',
+          icon: Icons.wc_outlined,
+          items: ['Male', 'Female', 'Other', 'Prefer not to say'],
+          onChanged: (value) {
+            setState(() {
+              learnerData.selectedGender = value;
+            });
+          },
+          colors: colors,
+        ),
+        const SizedBox(height: 24),
+        _buildSectionHeader('Address Information', Icons.location_on, colors),
+        const SizedBox(height: 16),
+        _buildTextField(
+          controller: learnerData.addressController,
+          label: 'Physical Address *',
+          icon: Icons.home_outlined,
+          maxLines: 2,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        BlocProvider(
+          create: (context) => LocationBloc(),
+          child: CascadingLocationDropdowns(
+            key: ObjectKey(learnerData),
+            isRequired: true,
+            initialCountry: learnerData.selectedCountry,
+            initialState: learnerData.selectedState,
+            initialCity: learnerData.selectedCity,
+            onLocationChanged: (country, state, city) {
+              setState(() {
+                learnerData.selectedCountry = country;
+                learnerData.selectedState = state;
+                learnerData.selectedCity = city;
+                if (country != null) {
+                  learnerData.phoneIsoCode = country.code;
+                  learnerData.emergencyPhoneIsoCode = country.code;
+                }
+              });
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(
+          controller: learnerData.postalCodeController,
+          label: 'Postal Code *',
+          icon: Icons.markunread_mailbox_outlined,
+          colors: colors,
+        ),
+        const SizedBox(height: 24),
+        _buildSectionHeader('Professional Information', Icons.work, colors),
+        const SizedBox(height: 16),
+        _buildTextField(
+          controller: learnerData.occupationController,
+          label: 'Current Occupation *',
+          icon: Icons.work_outline,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildDropdownField(
+          value: learnerData.selectedEducationLevel,
+          label: 'Education Level *',
+          icon: Icons.school_outlined,
+          items: [
+            'High School',
+            'Some College',
+            'Associate Degree',
+            'Bachelor\'s Degree',
+            'Master\'s Degree',
+            'Doctorate',
+            'Other',
+          ],
+          onChanged: (value) {
+            setState(() {
+              learnerData.selectedEducationLevel = value;
+            });
+          },
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(
+          controller: learnerData.institutionController,
+          label: 'Institution/Company *',
+          icon: Icons.business_outlined,
+          colors: colors,
+        ),
+        const SizedBox(height: 24),
+        _buildSectionHeader('Emergency Contact', Icons.emergency, colors),
+        const SizedBox(height: 16),
+        _buildTextField(
+          controller: learnerData.emergencyNameController,
+          label: 'Emergency Contact Name *',
+          icon: Icons.person_outline,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        InternationalPhoneNumberInput(
+          onInputChanged: (PhoneNumber number) {
+            learnerData.emergencyPhoneIsoCode =
+                number.isoCode ?? learnerData.emergencyPhoneIsoCode;
+            learnerData.emergencyPhoneController.text =
+                number.phoneNumber ?? '';
+          },
+          selectorConfig: const SelectorConfig(
+            selectorType: PhoneInputSelectorType.DROPDOWN,
+            showFlags: true,
+            setSelectorButtonAsPrefixIcon: true,
+          ),
+          initialValue: PhoneNumber(isoCode: learnerData.emergencyPhoneIsoCode),
+          textFieldController: learnerData.emergencyPhoneController,
+          formatInput: true,
+          keyboardType: const TextInputType.numberWithOptions(
+            signed: true,
+            decimal: true,
+          ),
+          inputDecoration: InputDecoration(
+            labelText: 'Emergency Contact Phone *',
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            prefixIcon: const Icon(Icons.phone_outlined),
+            filled: true,
+            fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _buildDropdownField(
+          value: learnerData.selectedEmergencyRelationship,
+          label: 'Relationship to Emergency Contact *',
+          icon: Icons.family_restroom_outlined,
+          items: ['Parent', 'Spouse', 'Sibling', 'Friend', 'Other'],
+          onChanged: (value) {
+            setState(() {
+              learnerData.selectedEmergencyRelationship = value;
+            });
+          },
+          colors: colors,
+        ),
+        const SizedBox(height: 24),
+        _buildSectionHeader('Additional Information (Optional)', Icons.info_outline, colors),
+        const SizedBox(height: 16),
+        _buildTextField(
+          controller: learnerData.dietaryController,
+          label: 'Dietary Requirements',
+          icon: Icons.restaurant_outlined,
+          maxLines: 2,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(
+          controller: learnerData.accessibilityController,
+          label: 'Accessibility Needs',
+          icon: Icons.accessible_outlined,
+          maxLines: 2,
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _buildTextField(
+          controller: learnerData.notesController,
+          label: 'Additional Notes',
+          icon: Icons.note_outlined,
+          maxLines: 3,
+          colors: colors,
+        ),
+        const SizedBox(height: 24),
+        CheckboxListTile(
+          value: learnerData.termsAccepted,
+          onChanged: (value) {
+            setState(() {
+              learnerData.termsAccepted = value ?? false;
+            });
+          },
+          title: const Text('I accept the terms and conditions *'),
+          subtitle: Text(
+            'Required to complete enrollment',
+            style: theme.textTheme.bodySmall,
+          ),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          activeColor: colors.primary,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionHeader(String title, IconData icon, ColorScheme colors) {
+    return Row(
+      children: [
+        Icon(icon, color: colors.primary, size: 20),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: colors.primary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    TextInputType? keyboardType,
+    int maxLines = 1,
+    String? hint,
+    required ColorScheme colors,
+  }) {
+    return TextField(
+      controller: controller,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        prefixIcon: Icon(icon),
+        filled: true,
+        fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
+      ),
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+    );
+  }
+
+  Widget _buildDropdownField({
+    required String? value,
+    required String label,
+    required IconData icon,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
+    required ColorScheme colors,
+  }) {
+    return DropdownButtonFormField<String>(
+      value: value,
+      decoration: InputDecoration(
+        labelText: label,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        prefixIcon: Icon(icon),
+        filled: true,
+        fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
+      ),
+      items: items.map((item) {
+        return DropdownMenuItem(
+          value: item,
+          child: Text(item),
+        );
+      }).toList(),
+      onChanged: onChanged,
+      icon: const Icon(Icons.arrow_drop_down),
+    );
+  }
+}
