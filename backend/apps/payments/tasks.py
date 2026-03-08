@@ -7,11 +7,140 @@ from celery import shared_task
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
+from datetime import timedelta
+import requests
 
 # Import Sentry monitoring
 from apps.payments.services.sentry_service import sentry_monitor
 
 logger = logging.getLogger(__name__)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def fetch_exchange_rates(self):
+    """
+    Fetch exchange rates from external API and cache them.
+    Runs daily via Celery Beat.
+    
+    Uses exchangerate-api.com (free tier: 1500 requests/month)
+    Alternative: exchangeratesapi.io, openexchangerates.org
+    """
+    from apps.payments.exchange_rate_models import ExchangeRate, ExchangeRateLog
+    
+    # African currencies to fetch
+    AFRICAN_CURRENCIES = {
+        'ZAR': ('South African Rand', 'R', 'ZA', 'South Africa'),
+        'KES': ('Kenyan Shilling', 'KSh', 'KE', 'Kenya'),
+        'NGN': ('Nigerian Naira', '₦', 'NG', 'Nigeria'),
+        'GHS': ('Ghanaian Cedi', 'GH₵', 'GH', 'Ghana'),
+        'TZS': ('Tanzanian Shilling', 'TSh', 'TZ', 'Tanzania'),
+        'UGX': ('Ugandan Shilling', 'USh', 'UG', 'Uganda'),
+        'ETB': ('Ethiopian Birr', 'Br', 'ET', 'Ethiopia'),
+        'RWF': ('Rwandan Franc', 'FRw', 'RW', 'Rwanda'),
+        'ZMW': ('Zambian Kwacha', 'ZK', 'ZM', 'Zambia'),
+        'ZWL': ('Zimbabwean Dollar', 'Z$', 'ZW', 'Zimbabwe'),
+        'BWP': ('Botswana Pula', 'P', 'BW', 'Botswana'),
+        'MZN': ('Mozambican Metical', 'MT', 'MZ', 'Mozambique'),
+        'MWK': ('Malawian Kwacha', 'MK', 'MW', 'Malawi'),
+        'NAD': ('Namibian Dollar', 'N$', 'NA', 'Namibia'),
+        'SZL': ('Swazi Lilangeni', 'E', 'SZ', 'Eswatini'),
+        'LSL': ('Lesotho Loti', 'L', 'LS', 'Lesotho'),
+        'EGP': ('Egyptian Pound', '£', 'EG', 'Egypt'),
+        'MAD': ('Moroccan Dirham', 'DH', 'MA', 'Morocco'),
+        'TND': ('Tunisian Dinar', 'د.ت', 'TN', 'Tunisia'),
+        'DZD': ('Algerian Dinar', 'د.ج', 'DZ', 'Algeria'),
+        'XOF': ('West African CFA Franc', 'CFA', 'SN', 'Senegal'),
+        'XAF': ('Central African CFA Franc', 'FCFA', 'CM', 'Cameroon'),
+        'CDF': ('Congolese Franc', 'FC', 'CD', 'DR Congo'),
+        'BIF': ('Burundian Franc', 'FBu', 'BI', 'Burundi'),
+        'GNF': ('Guinean Franc', 'FG', 'GN', 'Guinea'),
+        'LRD': ('Liberian Dollar', 'L$', 'LR', 'Liberia'),
+        'SLL': ('Sierra Leonean Leone', 'Le', 'SL', 'Sierra Leone'),
+        'AOA': ('Angolan Kwanza', 'Kz', 'AO', 'Angola'),
+        'MGA': ('Malagasy Ariary', 'Ar', 'MG', 'Madagascar'),
+        'MUR': ('Mauritian Rupee', '₨', 'MU', 'Mauritius'),
+        'SCR': ('Seychellois Rupee', '₨', 'SC', 'Seychelles'),
+        'SDG': ('Sudanese Pound', 'ج.س.', 'SD', 'Sudan'),
+        'SOS': ('Somali Shilling', 'S', 'SO', 'Somalia'),
+        'DJF': ('Djiboutian Franc', 'Fdj', 'DJ', 'Djibouti'),
+        'MRU': ('Mauritanian Ouguiya', 'UM', 'MR', 'Mauritania'),
+        'GMD': ('Gambian Dalasi', 'D', 'GM', 'Gambia'),
+    }
+    
+    try:
+        # Use free API - no key required for base endpoint
+        API_URL = "https://api.exchangerate-api.com/v4/latest/USD"
+        
+        logger.info(f"Fetching exchange rates from {API_URL}")
+        
+        response = requests.get(API_URL, timeout=30)
+        response.raise_for_status()
+        
+        data = response.json()
+        rates = data.get('rates', {})
+        
+        if not rates:
+            raise Exception("No rates in API response")
+        
+        rates_count = 0
+        for currency_code, rate in rates.items():
+            if currency_code in AFRICAN_CURRENCIES:
+                currency_name, symbol, country_code, country_name = AFRICAN_CURRENCIES[currency_code]
+                
+                ExchangeRate.objects.update_or_create(
+                    currency_code=currency_code,
+                    defaults={
+                        'rate': rate,
+                        'currency_name': currency_name,
+                        'currency_symbol': symbol,
+                        'country_code': country_code,
+                        'country_name': country_name,
+                        'expires_at': timezone.now() + timedelta(hours=24),
+                        'source': 'exchangerate-api',
+                        'is_active': True,
+                    }
+                )
+                rates_count += 1
+        
+        # Log success
+        ExchangeRateLog.objects.create(
+            source='exchangerate-api',
+            status='success',
+            rates_fetched=rates_count,
+            raw_response={'base': data.get('base'), 'date': data.get('date')}
+        )
+        
+        logger.info(f"Successfully fetched {rates_count} exchange rates")
+        
+        return {
+            'success': True,
+            'rates_fetched': rates_count,
+            'timestamp': timezone.now().isoformat()
+        }
+        
+    except requests.exceptions.RequestException as e:
+        error_msg = f"API request failed: {str(e)}"
+        logger.error(error_msg, exc_info=True)
+        
+        ExchangeRateLog.objects.create(
+            source='exchangerate-api',
+            status='failed',
+            error_message=error_msg
+        )
+        
+        raise self.retry(exc=e)
+        
+    except Exception as e:
+        error_msg = f"Failed to fetch exchange rates: {str(e)}"
+        logger.error(error_msg, exc_info=True)
+        
+        ExchangeRateLog.objects.create(
+            source='exchangerate-api',
+            status='failed',
+            error_message=error_msg
+        )
+        
+        raise self.retry(exc=e)
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=300)

@@ -138,13 +138,18 @@ class Command(BaseCommand):
                 return existing_user, False
             existing_user.delete()
         
-        # Create student user
+        # Create student user with proper name format for AICERTS
+        first_name = f'Student{student_num}'
+        last_name = config['name']  # Use country name as lastname
+        
         student = User.objects.create_user(
             username=username,
             email=email,
             password=password,
             role_id=3,  # Student role
-            name=f'Test Student {student_num} - {config["name"]}',
+            name=f'{first_name} {last_name}',
+            first_name=first_name,
+            last_name=last_name,
             country=country,
             phone=phone,
             email_verified_at=timezone.now(),
@@ -188,14 +193,18 @@ class Command(BaseCommand):
         price = self.PRICES['masterclass'].get(currency, 100)
         
         # Get or create a test masterclass
-        masterclass, _ = Masterclass.objects.get_or_create(
+        masterclass, created = Masterclass.objects.get_or_create(
             title=f'Test Masterclass - {config["name"]}',
             defaults={
                 'description': f'Test masterclass for {config["name"]} students',
                 'price': price,
                 'currency': currency,
                 'country_code': country_code,
-                'is_active': True,
+                'country_name': config['name'],
+                'slug': f'test-masterclass-{country_code.lower()}-{timezone.now().strftime("%Y%m%d")}',
+                'start_date': timezone.now() + timedelta(days=30),
+                'end_date': timezone.now() + timedelta(days=32),
+                'status': 'scheduled',
             }
         )
         
@@ -203,7 +212,7 @@ class Command(BaseCommand):
         provider = random.choice([config['primary_provider'], config['secondary_provider']])
         transaction = self.simulate_payment(
             student, price, currency, provider,
-            'masterclass', f'MC-{country_code}-{student.id}'
+            'masterclass', f'MC-{country_code}-{student.id}-{random.randint(1000,9999)}'
         )
         
         # Create provisional enrollment
@@ -217,6 +226,7 @@ class Command(BaseCommand):
                     'training_id': masterclass.id,
                     'training_title': masterclass.title,
                     'payment_provider': provider,
+                    'test_enrollment': True,
                 }
             }
         )
@@ -236,7 +246,6 @@ class Command(BaseCommand):
             defaults={
                 'description': f'Test custom selection programme for {config["name"]}',
                 'specialization': 'Custom',
-                'is_active': True,
             }
         )
         
@@ -244,7 +253,7 @@ class Command(BaseCommand):
         provider = random.choice([config['primary_provider'], config['secondary_provider']])
         transaction = self.simulate_payment(
             student, price, currency, provider,
-            'custom_selection', f'CS-{country_code}-{student.id}'
+            'custom_selection', f'CS-{country_code}-{student.id}-{random.randint(1000,9999)}'
         )
         
         # Create provisional enrollment
@@ -259,6 +268,7 @@ class Command(BaseCommand):
                     'training_id': programme.id,
                     'training_title': programme.title,
                     'payment_provider': provider,
+                    'test_enrollment': True,
                 }
             }
         )
@@ -291,7 +301,7 @@ class Command(BaseCommand):
         provider = random.choice([config['primary_provider'], config['secondary_provider']])
         transaction = self.simulate_payment(
             student, price, currency, provider,
-            'industry', f'IT-{country_code}-{student.id}'
+            'industry', f'IT-{country_code}-{student.id}-{random.randint(1000,9999)}'
         )
         
         # Create provisional enrollment
@@ -305,6 +315,7 @@ class Command(BaseCommand):
                     'training_id': offering.id,
                     'training_title': offering.name,
                     'payment_provider': provider,
+                    'test_enrollment': True,
                 }
             }
         )
@@ -323,7 +334,6 @@ class Command(BaseCommand):
             defaults={
                 'description': f'Test learnership programme for {config["name"]}',
                 'specialization': 'Learnership',
-                'is_active': True,
                 'start_date': timezone.now() + timedelta(days=30),
                 'end_date': timezone.now() + timedelta(days=180),
             }
@@ -333,21 +343,30 @@ class Command(BaseCommand):
         provider = random.choice([config['primary_provider'], config['secondary_provider']])
         transaction = self.simulate_payment(
             student, price, currency, provider,
-            'learnership', f'LP-{country_code}-{student.id}'
+            'learnership', f'LP-{country_code}-{student.id}-{random.randint(1000,9999)}'
         )
         
-        # Create learnership enrollment
+        # Create learnership enrollment with required fields
         enrollment, created = LearnershipEnrollment.objects.get_or_create(
             user=student,
             programme=programme,
             defaults={
                 'status': 'enrolled',
                 'active': True,
+                'enrollment_type': 'individual',
+                'payment_status': 'paid',
                 'payment_transaction': transaction,
+                'currency': currency,
+                'amount_paid': price,
+                'total_amount': price,
+                'prerequisites_verified': True,
+                'verified_at': timezone.now(),
+                'verified_by': student,
                 'metadata': {
                     'payment_provider': provider,
                     'payment_amount': price,
                     'payment_currency': currency,
+                    'test_enrollment': True,
                 }
             }
         )

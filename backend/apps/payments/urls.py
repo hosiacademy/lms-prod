@@ -31,13 +31,23 @@ from .admin_views import (
     update_instructor_rate
 )
 
+# Import exchange rate endpoints
+from .exchange_rate_views import (
+    get_exchange_rates,
+    convert_currency,
+)
+
 urlpatterns = [
     # ===== NEW IP-BASED COUNTRY DETECTION ENDPOINTS =====
     path('detect-country/', DetectCountryView.as_view(), name='detect_country'),
     path('providers/', CountryProvidersView2.as_view(), name='available_providers_by_country'),
     path('countries/', CountryProvidersView.as_view(), name='all_countries'),
     path('test-ip-detection/', TestIPDetectionView.as_view(), name='test_ip_detection'),
-    
+
+    # ===== EXCHANGE RATE ENDPOINTS =====
+    path('exchange-rates/', get_exchange_rates, name='get_exchange_rates'),
+    path('convert/', convert_currency, name='convert_currency'),
+
     # ===== LEGACY PAYMENT ENDPOINTS (kept for backward compatibility) =====
     path('providers-list/', AvailableProvidersView.as_view(), name='available_providers'),
     path('initiate/', InitiatePaymentView.as_view(), name='initiate_payment'),

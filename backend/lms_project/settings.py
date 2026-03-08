@@ -239,6 +239,11 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': 3600.0,  # Every hour
         'options': {'expires': 1800},
     },
+    'daily-exchange-rates-fetch': {
+        'task': 'apps.payments.tasks.fetch_exchange_rates',
+        'schedule': 86400.0,  # Every 24 hours (daily)
+        'options': {'expires': 3600},
+    },
 }
 
 # ==================== FACILITATORS CONFIG ====================
