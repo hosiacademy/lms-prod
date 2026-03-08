@@ -752,7 +752,7 @@ class _MultiStepLearnershipEnrollmentModalState
         const SizedBox(height: 8),
         Text(
           'Upload documents to prove you meet the prerequisites for this learnership. '
-          'Your enrollment will be reviewed after submission.',
+          'Your enrollment will be confirmed after payment is honoured AND prerequisites are validated.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colors.onSurface,
           ),
@@ -781,6 +781,68 @@ class _MultiStepLearnershipEnrollmentModalState
             ),
           ),
         ] else ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.list_alt, color: colors.primary, size: 20),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Required Prerequisites',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'This learnership requires the following prerequisites. Upload evidence for each:',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...prerequisites.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final prereq = entry.value;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${index + 1}. ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: colors.primary,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            prereq,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
           ...prerequisites.asMap().entries.map((entry) {
             final index = entry.key;
             final prereq = entry.value;
@@ -799,17 +861,33 @@ class _MultiStepLearnershipEnrollmentModalState
             color: colors.surfaceContainerHighest.withValues(alpha: 0.3),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.info_outline, color: colors.primary, size: 20),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Your enrollment will be reviewed after submission. You will receive an email once your prerequisites are verified.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurface,
-                    height: 1.4,
+              Row(
+                children: [
+                  Icon(Icons.info_outline, color: colors.primary, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Review Process',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: colors.primary,
+                      ),
+                    ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '1. Upload evidence for all prerequisites\n'
+                '2. Admin will review your documents\n'
+                '3. You will be notified once prerequisites are validated\n'
+                '4. Full enrollment requires both payment AND prerequisites validated',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurface,
+                  height: 1.4,
                 ),
               ),
             ],
@@ -952,6 +1030,7 @@ class _MultiStepLearnershipEnrollmentModalState
     final totalAmount = widget.learnership.costUsd ?? 0.0;
     final depositAmount = _calculateDeposit();
     final monthlyInstallment = _calculateMonthlyInstallment();
+    final adminFee = _calculateAdminFee();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -964,7 +1043,7 @@ class _MultiStepLearnershipEnrollmentModalState
         ),
         const SizedBox(height: 8),
         Text(
-          'Choose how you want to pay for your learnership.',
+          'Choose how you want to pay for your learnership. Your enrollment will be confirmed once payment is honoured AND prerequisites are validated.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colors.onSurface,
           ),
@@ -992,18 +1071,18 @@ class _MultiStepLearnershipEnrollmentModalState
               ),
               const SizedBox(height: 4),
               Text(
-                'Save on administrative fees',
+                'Full payment before course start',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.primary,
+                  color: colors.onSurface.withValues(alpha: 0.7),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        // Option 2: Installment Plan
+        // Option 2: Deposit + Debit Order
         _buildPaymentOptionCard(
-          title: 'Monthly Installments',
+          title: 'Deposit + Monthly Debit Order',
           subtitle: 'Pay over the duration of the learnership',
           icon: Icons.calendar_month,
           isSelected: _paymentOption == 'installments',
@@ -1015,6 +1094,25 @@ class _MultiStepLearnershipEnrollmentModalState
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Admin Fee',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurface.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      Text(
+                        CurrencyService.instance.formatUSDAmount(adminFee),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Icon(Icons.add, size: 16, color: colors.onSurface),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1052,19 +1150,79 @@ class _MultiStepLearnershipEnrollmentModalState
                       ),
                     ],
                   ),
-                  Text(
-                    '× ${widget.learnership.durationMonths} months',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurface.withValues(alpha: 0.7),
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                'Total: ${CurrencyService.instance.formatUSDAmount(depositAmount + (monthlyInstallment * widget.learnership.durationMonths))}',
+                '× ${widget.learnership.durationMonths} months (debit order)',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'Total: ${CurrencyService.instance.formatUSDAmount(adminFee + depositAmount + (monthlyInstallment * widget.learnership.durationMonths))}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // Option 3: Cash at Office
+        _buildPaymentOptionCard(
+          title: 'Pay Cash at Office',
+          subtitle: 'Make payment at our office within 14 days',
+          icon: Icons.payments,
+          isSelected: _paymentOption == 'cash',
+          onTap: () => setState(() => _paymentOption = 'cash'),
+          colors: colors,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                CurrencyService.instance.formatUSDAmount(totalAmount),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Payment due within 14 days at our office',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colors.warningContainer,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 16, color: colors.warning),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Enrollment remains provisional until cash payment is received',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1085,7 +1243,7 @@ class _MultiStepLearnershipEnrollmentModalState
                   Icon(Icons.info_outline, color: colors.primary, size: 20),
                   const SizedBox(width: 12),
                   Text(
-                    'Payment Terms',
+                    'Payment & Enrollment Terms',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: colors.primary,
@@ -1096,11 +1254,21 @@ class _MultiStepLearnershipEnrollmentModalState
               const SizedBox(height: 8),
               Text(
                 _paymentOption == 'upfront'
-                    ? 'Full payment is due before the learnership start date.'
-                    : 'Deposit is due now. Monthly installments will be billed automatically on the same date each month.',
+                    ? 'Full payment is due before the learnership start date. You can upload prerequisites while payment is being processed.'
+                    : _paymentOption == 'cash'
+                        ? 'You have 14 days to make payment at our office. Your enrollment will be provisional until payment is received. You can upload prerequisites during this period.'
+                        : 'Admin fee and deposit are due now. A debit order will be set up for monthly installments. You can upload prerequisites while debit order is being processed.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurface,
                   height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '⚠️ Full enrollment requires BOTH: (1) Payment honoured, AND (2) Prerequisites validated',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.error,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -1108,6 +1276,12 @@ class _MultiStepLearnershipEnrollmentModalState
         ),
       ],
     );
+  }
+
+  double _calculateAdminFee() {
+    // Admin fee is typically 5% of total or fixed amount
+    final totalAmount = widget.learnership.costUsd ?? 0.0;
+    return totalAmount * 0.05; // 5% admin fee
   }
 
   Widget _buildPaymentOptionCard({
@@ -1646,17 +1820,56 @@ class _MultiStepLearnershipEnrollmentModalState
         };
       }).toList();
 
+      final totalAmount = widget.learnership.costUsd ?? 0.0;
+      final depositAmount = _calculateDeposit();
+      final adminFee = _calculateAdminFee();
+      final monthlyInstallment = _calculateMonthlyInstallment();
+
+      // Determine payment plan type and status
+      String paymentPlanType;
+      String paymentStatus;
+      decimal? amountPaid;
+      
+      switch (_paymentOption) {
+        case 'upfront':
+          paymentPlanType = 'full';
+          paymentStatus = 'pending'; // Will be updated after payment
+          amountPaid = totalAmount;
+          break;
+        case 'installments':
+          paymentPlanType = 'deposit_debit';
+          paymentStatus = 'partial_paid';
+          amountPaid = adminFee + depositAmount;
+          break;
+        case 'cash':
+          paymentPlanType = 'cash_office';
+          paymentStatus = 'cash_promise';
+          amountPaid = 0; // Nothing paid yet, just promising to pay
+          break;
+        default:
+          paymentPlanType = 'full';
+          paymentStatus = 'pending';
+          amountPaid = totalAmount;
+      }
+
       // Create individual enrollment payload matching backend model
       final enrollmentData = {
         'enrollment_type': 'learnership',
         'training_id': widget.learnership.id,
         'is_corporate': false,
+        'payment_plan_type': paymentPlanType,
         'payment_option': _paymentOption,
-        'payment_status': 'pending',
-        'amount_paid': _paymentOption == 'upfront'
-            ? (widget.learnership.costUsd ?? 0.0)
-            : _calculateDeposit(),
+        'payment_status': paymentStatus,
+        'amount_paid': amountPaid,
+        'total_amount': totalAmount,
+        'deposit_paid': _paymentOption == 'installments' ? depositAmount : null,
         'currency': widget.learnership.currency ?? 'USD',
+        
+        // Debit order details (if installments)
+        if (_paymentOption == 'installments') ...{
+          'debit_order_amount': monthlyInstallment,
+          'installments_remaining': widget.learnership.durationMonths,
+        },
         
         // Learner personal information
         'user': {
@@ -1694,9 +1907,18 @@ class _MultiStepLearnershipEnrollmentModalState
 
       if (!mounted) return;
 
+      String successMessage;
+      if (_paymentOption == 'cash') {
+        successMessage = 'Enrollment submitted! Please make payment at our office within 14 days. You can upload prerequisites while payment is pending.';
+      } else if (_paymentOption == 'installments') {
+        successMessage = 'Enrollment submitted! Debit order will be set up. You can upload prerequisites while payment is being processed.';
+      } else {
+        successMessage = 'Enrollment submitted! Your prerequisites will be reviewed once payment is confirmed.';
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enrollment submitted! Your prerequisites will be reviewed.'),
+        SnackBar(
+          content: Text(successMessage),
           backgroundColor: Colors.green,
         ),
       );

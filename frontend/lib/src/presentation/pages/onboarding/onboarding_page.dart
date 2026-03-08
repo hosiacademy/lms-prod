@@ -22,6 +22,7 @@ import 'widgets/overlays/learnerships_overlay.dart';
 import 'widgets/overlays/industry_overlay.dart';
 import 'widgets/overlays/instructors_profiles_overlay.dart';
 import 'widgets/overlays/custom_selection_overlay.dart';
+import 'widgets/overlays/pathways_overlay.dart';
 
 import 'widgets/dialogs/africa_contacts_dialog.dart';
 import 'widgets/dialogs/legal_modals.dart' as legal;
@@ -313,6 +314,28 @@ class _OnboardingPageState extends State<OnboardingPage> {
           onHide: hideOverlayImmediately,
           onMouseEnter: cancelHideOverlay,
           onMouseExit: scheduleHideOverlay,
+        );
+
+      case 'ai_blockchain_pathways':
+        return PathwaysOverlay(
+          isCybersecurity: false,
+          onHide: hideOverlayImmediately,
+          onNavigate: _navigateToEnrollment,
+          onShowTrainers: () {
+            hideOverlayImmediately();
+            showOverlay('trainers');
+          },
+        );
+
+      case 'cybersecurity_pathways':
+        return PathwaysOverlay(
+          isCybersecurity: true,
+          onHide: hideOverlayImmediately,
+          onNavigate: _navigateToEnrollment,
+          onShowTrainers: () {
+            hideOverlayImmediately();
+            showOverlay('trainers');
+          },
         );
 
       default:

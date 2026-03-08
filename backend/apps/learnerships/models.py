@@ -138,16 +138,20 @@ class PhaseCourse(models.Model):
 class EnrollmentStatus(models.TextChoices):
     """Status choices for Learnership Enrollment"""
     PROVISIONAL = 'provisional', 'Provisional (Payment Pending)'
+    PAYMENT_PENDING = 'payment_pending', 'Payment Pending (Cash Promise)'
+    PAYMENT_PARTIAL = 'payment_partial', 'Partial Payment Made (Debit Order Setup)'
+    PAYMENT_COMPLETE = 'payment_complete', 'Payment Complete'
     PENDING_EVIDENCE = 'pending_evidence', 'Pending Evidence Upload'
     EVIDENCE_SUBMITTED = 'evidence_submitted', 'Evidence Submitted'
     UNDER_REVIEW = 'under_review', 'Under Review'
-    CONFIRMED = 'confirmed', 'Confirmed (Prerequisites Met)'
+    CONFIRMED = 'confirmed', 'Confirmed (Payment + Prerequisites Met)'
     REJECTED = 'rejected', 'Rejected (Prerequisites Not Met)'
     REFUNDED = 'refunded', 'Refunded'
     EXPIRED = 'expired', 'Expired'
     ACTIVE = 'active', 'Active (Learning in Progress)'
     COMPLETED = 'completed', 'Completed'
     DROPPED_OUT = 'dropped_out', 'Dropped Out'
+    DEBIT_ORDER_PENDING = 'debit_order_pending', 'Debit Order Setup Pending'
 
 
 class LearnershipEnrollment(models.Model):
@@ -214,13 +218,16 @@ class LearnershipEnrollment(models.Model):
         related_name='learnership_enrollments'
     )
     payment_status = models.CharField(
-        max_length=20,
+        max_length=30,
         default='pending',
         choices=[
             ('pending', 'Pending'),
-            ('paid', 'Paid'),
+            ('cash_promise', 'Cash Promise (To Pay at Office)'),
+            ('partial_paid', 'Partially Paid (Deposit + Debit Order)'),
+            ('paid', 'Paid in Full'),
             ('refunded', 'Refunded'),
             ('failed', 'Failed'),
+            ('debit_order_active', 'Debit Order Active'),
         ]
     )
     amount_paid = models.DecimalField(
@@ -230,6 +237,41 @@ class LearnershipEnrollment(models.Model):
         blank=True
     )
     currency = models.CharField(max_length=3, default='USD')
+    
+    # Debit Order Information (for installment payments)
+    debit_order_reference = models.CharField(max_length=100, blank=True)
+    debit_order_start_date = models.DateField(null=True, blank=True)
+    debit_order_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Monthly debit order amount"
+    )
+    debit_order_active = models.BooleanField(default=False)
+    
+    # Cash Payment Tracking (for cash at office)
+    cash_payment_reference = models.CharField(max_length=100, blank=True)
+    cash_payment_due_date = models.DateField(null=True, blank=True)
+    cash_payment_office = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Office location where cash payment should be made"
+    )
+    
+    # Payment Plan Details
+    payment_plan_type = models.CharField(
+        max_length=30,
+        default='full',
+        choices=[
+            ('full', 'Full Payment'),
+            ('deposit_debit', 'Deposit + Debit Order'),
+            ('cash_office', 'Cash at Office'),
+        ]
+    )
+    total_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    deposit_paid = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    installments_remaining = models.PositiveIntegerField(default=0)
     
     # Prerequisites Verification
     prerequisites_verified = models.BooleanField(default=False)
@@ -309,39 +351,53 @@ class LearnershipEnrollment(models.Model):
 
     def auto_update_status(self):
         """
-        Automatically update enrollment status based on evidence and payment.
-        Should be called after evidence changes.
+        Automatically update enrollment status based on payment AND evidence.
+        
+        Business Logic:
+        - Payment must be honoured (paid OR debit order active)
+        - Prerequisites must be validated
+        - Both conditions are INDEPENDENT - student can upload evidence before payment is honoured
+        - Full enrollment (CONFIRMED) requires BOTH conditions met
         """
         old_status = self.status
         
-        # Check payment status first
-        if self.payment_status != 'paid':
-            self.status = EnrollmentStatus.PROVISIONAL
-            return
+        # Check payment status
+        paymentHonoured = self._is_payment_honoured()
         
-        # No prerequisites required → auto-confirm
-        if not self.programme.prerequisites or len(self.programme.prerequisites) == 0:
+        # Check prerequisites status
+        prerequisitesMet = self.has_all_evidence_approved
+        
+        # Determine status based on both conditions
+        if paymentHonoured and prerequisitesMet:
+            # BOTH conditions met - full enrollment confirmed
             if self.status != EnrollmentStatus.CONFIRMED:
                 self.status = EnrollmentStatus.CONFIRMED
                 self.confirmed_at = timezone.now()
-            return
-        
-        # Check evidence status
-        if not self.has_all_evidence_submitted:
-            self.status = EnrollmentStatus.PENDING_EVIDENCE
-        elif not self.has_all_evidence_approved:
-            # Check if any evidence is still under review
-            if self.prerequisite_evidences.filter(status='pending_review').exists():
-                self.status = EnrollmentStatus.UNDER_REVIEW
+                if not self.prerequisites_verified:
+                    self.prerequisites_verified = True
+        elif paymentHonoured and not prerequisitesMet:
+            # Payment OK but prerequisites pending
+            if not self.has_all_evidence_submitted:
+                self.status = EnrollmentStatus.PENDING_EVIDENCE
+            elif not self.has_all_evidence_approved:
+                if self.prerequisite_evidences.filter(status='pending_review').exists():
+                    self.status = EnrollmentStatus.UNDER_REVIEW
+                else:
+                    self.status = EnrollmentStatus.EVIDENCE_SUBMITTED
+        elif not paymentHonoured and prerequisitesMet:
+            # Prerequisites OK but payment pending
+            if self.payment_status == 'cash_promise':
+                self.status = EnrollmentStatus.PAYMENT_PENDING
+            elif self.payment_status == 'partial_paid' or not self.debit_order_active:
+                self.status = EnrollmentStatus.DEBIT_ORDER_PENDING
             else:
-                self.status = EnrollmentStatus.EVIDENCE_SUBMITTED
+                self.status = EnrollmentStatus.PROVISIONAL
         else:
-            # All evidence approved
-            self.status = EnrollmentStatus.CONFIRMED
-            if not self.confirmed_at:
-                self.confirmed_at = timezone.now()
-            if not self.prerequisites_verified:
-                self.prerequisites_verified = True
+            # Neither condition met
+            if self.payment_status == 'cash_promise':
+                self.status = EnrollmentStatus.PAYMENT_PENDING
+            else:
+                self.status = EnrollmentStatus.PROVISIONAL
 
         # Log status change if it happened
         if old_status != self.status:
@@ -349,8 +405,23 @@ class LearnershipEnrollment(models.Model):
                 enrollment=self,
                 from_status=old_status,
                 to_status=self.status,
-                reason='Auto-updated based on evidence status'
+                reason='Auto-updated based on payment and evidence status'
             )
+    
+    def _is_payment_honoured(self):
+        """
+        Check if payment is honoured.
+        
+        Payment is honoured if:
+        - Paid in full, OR
+        - Debit order is active (deposit + debit order arrangement), OR
+        - Cash payment has been received (not just promised)
+        """
+        if self.payment_status == 'paid':
+            return True
+        if self.payment_status == 'debit_order_active' and self.debit_order_active:
+            return True
+        return False
 
     def confirm_enrollment(self, verified_by=None, reason=''):
         """

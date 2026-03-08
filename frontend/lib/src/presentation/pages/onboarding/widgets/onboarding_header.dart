@@ -574,14 +574,14 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Corporate Training (AI & Blockchain) (expandable)
+                      // AI & Blockchain Training (expandable)
                       _buildExpandablePathway(
                         context,
-                        title: 'Corporate Training',
-                        icon: Icons.business_rounded,
+                        title: 'AI & Blockchain Training',
+                        icon: Icons.psychology_rounded,
                         color: colors.primary,
                         options: [
-                          _MenuOption('AI Masterclasses', () {
+                          _MenuOption('Masterclasses', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/corporate');
                           }),
@@ -589,9 +589,17 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/corporate');
                           }),
-                          _MenuOption('Cybersecurity Training', () {
+                          _MenuOption('Learnerships', () {
                             Navigator.pop(context);
-                            widget.onNavigate('/enroll/corporate');
+                            widget.onNavigate('/enroll/learnerships');
+                          }),
+                          _MenuOption('Industry Training', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/industry');
+                          }),
+                          _MenuOption('Custom Selection', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/custom');
                           }),
                           _MenuOption('Expert Trainers', () {
                             Navigator.pop(context);
@@ -602,79 +610,39 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Learnerships (expandable)
+                      // Cybersecurity Training (expandable)
                       _buildExpandablePathway(
                         context,
-                        title: 'Learnerships',
-                        icon: Icons.school_rounded,
-                        color: AppTheme.successGreen,
+                        title: 'Cybersecurity Training',
+                        icon: Icons.security_rounded,
+                        color: Colors.red.shade700,
                         options: [
-                          _MenuOption('12-Month Programme', () {
+                          _MenuOption('Masterclasses', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/corporate');
+                          }),
+                          _MenuOption('Role-based Modules', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/corporate');
+                          }),
+                          _MenuOption('Learnerships', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/learnerships');
                           }),
-                          _MenuOption('Download Brochure', () {
+                          _MenuOption('Industry Training', () {
                             Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Downloading brochure...')),
-                            );
+                            widget.onNavigate('/enroll/industry');
+                          }),
+                          _MenuOption('Custom Selection', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/custom');
+                          }),
+                          _MenuOption('Expert Trainers', () {
+                            Navigator.pop(context);
+                            widget.onShowOverlay('trainers');
                           }),
                         ],
                         delay: 300.ms,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Industry Training (expandable)
-                      _buildExpandablePathway(
-                        context,
-                        title: 'Industry Training',
-                        icon: Icons.engineering_rounded,
-                        color: Colors.orange.shade700,
-                        options: [
-                          _MenuOption('Browse Catalog', () {
-                            Navigator.pop(context);
-                            widget.onNavigate('/enroll/industry');
-                          }),
-                          _MenuOption('Schedule Consultation', () {
-                            Navigator.pop(context);
-                            widget.onNavigate('/enroll/industry');
-                          }),
-                        ],
-                        delay: 400.ms,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Custom Selection (expandable)
-                      _buildExpandablePathway(
-                        context,
-                        title: 'Custom Selection',
-                        icon: Icons.dashboard_customize_rounded,
-                        color: Colors.purple.shade700,
-                        options: [
-                          _MenuOption('Browse Courses', () {
-                            Navigator.pop(context);
-                            widget.onNavigate('/enroll/custom');
-                          }),
-                          _MenuOption('View Cart', () {
-                            Navigator.pop(context);
-                            widget.onNavigate('/enroll/custom');
-                          }),
-                        ],
-                        delay: 500.ms,
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Expert Trainers
-                      _buildMenuTile(
-                        context,
-                        title: 'Expert Trainers',
-                        icon: Icons.people_rounded,
-                        color: Colors.blue.shade700,
-                        onTap: () {
-                          Navigator.pop(context);
-                          widget.onShowOverlay('trainers');
-                        },
-                        delay: 600.ms,
                       ),
                     ],
                   ),

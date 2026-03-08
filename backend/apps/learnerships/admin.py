@@ -238,7 +238,7 @@ class LearnershipEnrollmentAdmin(admin.ModelAdmin):
         }),
     )
 
-    def get_form(self, self, request, obj=None, **kwargs):
+    def get_form(self, request, obj=None, **kwargs):
         if obj:
             request._programme_id = obj.programme_id
         return super().get_form(request, obj, **kwargs)

@@ -31,13 +31,10 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
       GlobalKey(debugLabel: 'TrainingMenu_${widget.title}');
   String? _hoveredOption;
 
-  // Updated list — Custom Selection is now included
+  // Updated menu structure - 2 main training types with pathways under each
   final List<String> _menuOptions = [
-    'Corporate Training',
-    'Learnerships',
-    'Industry Specific & Role-based',
-    'Custom Selection', // ← ADDED HERE
-    'Trainers',
+    'AI & Blockchain Training',
+    'Cybersecurity Training',
   ];
 
   @override
@@ -170,13 +167,11 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
           child: InkWell(
             onTap: () {
               _removeOverlay();
-              if (widget.isCybersecurity && option != 'Trainers') {
-                _showCybersecurityInfo(option);
-              } else {
-                final overlayKey = _getOverlayKey(option);
-                if (overlayKey != null) {
-                  widget.onOptionClick(overlayKey);
-                }
+              // Show pathways overlay based on training type
+              if (option == 'AI & Blockchain Training') {
+                widget.onOptionClick('ai_blockchain_pathways');
+              } else if (option == 'Cybersecurity Training') {
+                widget.onOptionClick('cybersecurity_pathways');
               }
             },
             borderRadius: BorderRadius.circular(12),
@@ -275,16 +270,10 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
 
   IconData _getIconForOption(String option) {
     switch (option) {
-      case 'Corporate Training':
-        return Icons.business;
-      case 'Learnerships':
-        return Icons.school;
-      case 'Industry Specific & Role-based':
-        return Icons.work;
-      case 'Custom Selection': // ← Added for Custom Selection
-        return Icons.dashboard_customize_rounded;
-      case 'Trainers':
-        return Icons.person;
+      case 'AI & Blockchain Training':
+        return Icons.psychology_rounded;
+      case 'Cybersecurity Training':
+        return Icons.security_rounded;
       default:
         return Icons.arrow_forward;
     }
@@ -292,34 +281,12 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
 
   String? _getOverlayKey(String option) {
     switch (option) {
-      case 'Corporate Training':
-        return 'corporate';
-      case 'Learnerships':
-        return 'learnerships';
-      case 'Industry Specific & Role-based':
-        return 'industry';
-      case 'Custom Selection': // ← Added here — triggers custom_selection overlay
-        return 'custom_selection';
-      case 'Trainers':
-        return 'trainers';
+      case 'AI & Blockchain Training':
+        return 'ai_blockchain_pathways';
+      case 'Cybersecurity Training':
+        return 'cybersecurity_pathways';
       default:
         return null;
-    }
-  }
-
-  void _showCybersecurityInfo(String option) {
-    final context = _buttonKey.currentContext;
-    if (context != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Cybersecurity $option – Coming Soon!'),
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          duration: const Duration(seconds: 3),
-        ),
-      );
     }
   }
 

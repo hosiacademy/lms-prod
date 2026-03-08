@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('learnerships', '0009_learnershipprogramme_instructor'),
         ('payments', '0013_alter_order_user_paymentreference_enrollment_and_more'),
-        ('localization', '0003_city_state_country'),
+        ('localization', '0009_alter_city_options_state_alter_city_unique_together_and_more'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
@@ -116,12 +116,15 @@ class Migration(migrations.Migration):
             field=models.CharField(
                 choices=[
                     ('pending', 'Pending'),
-                    ('paid', 'Paid'),
+                    ('cash_promise', 'Cash Promise (To Pay at Office)'),
+                    ('partial_paid', 'Partially Paid (Deposit + Debit Order)'),
+                    ('paid', 'Paid in Full'),
                     ('refunded', 'Refunded'),
                     ('failed', 'Failed'),
+                    ('debit_order_active', 'Debit Order Active'),
                 ],
                 default='pending',
-                max_length=20
+                max_length=30
             ),
         ),
         migrations.AddField(
@@ -138,6 +141,64 @@ class Migration(migrations.Migration):
             model_name='learnershipenrollment',
             name='currency',
             field=models.CharField(default='USD', max_length=3),
+        ),
+        # Debit Order fields
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='debit_order_reference',
+            field=models.CharField(blank=True, max_length=100),
+        ),
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='debit_order_start_date',
+            field=models.DateField(blank=True, null=True),
+        ),
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='debit_order_amount',
+            field=models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True, help_text='Monthly debit order amount'),
+        ),
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='debit_order_active',
+            field=models.BooleanField(default=False),
+        ),
+        # Cash Payment fields
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='cash_payment_reference',
+            field=models.CharField(blank=True, max_length=100),
+        ),
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='cash_payment_due_date',
+            field=models.DateField(blank=True, null=True),
+        ),
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='cash_payment_office',
+            field=models.CharField(blank=True, max_length=255, help_text='Office location where cash payment should be made'),
+        ),
+        # Payment Plan fields
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='payment_plan_type',
+            field=models.CharField(default='full', max_length=30, choices=[('full', 'Full Payment'), ('deposit_debit', 'Deposit + Debit Order'), ('cash_office', 'Cash at Office')]),
+        ),
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='total_amount',
+            field=models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True),
+        ),
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='deposit_paid',
+            field=models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True),
+        ),
+        migrations.AddField(
+            model_name='learnershipenrollment',
+            name='installments_remaining',
+            field=models.PositiveIntegerField(default=0),
         ),
         # Prerequisites verification
         migrations.AddField(
