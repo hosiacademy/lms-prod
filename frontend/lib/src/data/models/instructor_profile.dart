@@ -139,7 +139,7 @@ class InstructorStudent {
   final int id;
   final String name;
   final String email;
-  final int chatRoomId;
+  final String? chatRoomId;  // Changed from int to String? to match backend
   final int unreadCount;
   final String? lastMessage;
   final DateTime? lastMessageAt;
@@ -149,7 +149,7 @@ class InstructorStudent {
     required this.id,
     required this.name,
     required this.email,
-    required this.chatRoomId,
+    this.chatRoomId,  // Now nullable String
     this.unreadCount = 0,
     this.lastMessage,
     this.lastMessageAt,
@@ -161,7 +161,7 @@ class InstructorStudent {
       id: json['id'] ?? 0,
       name: json['name'] ?? '',
       email: json['email'] ?? '',
-      chatRoomId: json['chat_room_id'] ?? 0,
+      chatRoomId: json['chat_room_id'] as String?,  // Keep as String from backend
       unreadCount: json['unread_count'] ?? 0,
       lastMessage: json['last_message'],
       lastMessageAt: json['last_message_at'] != null

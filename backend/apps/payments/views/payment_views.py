@@ -7,9 +7,7 @@ from rest_framework.viewsets import ModelViewSet
 from django.shortcuts import get_object_or_404
 from django.conf import settings
 from ..services.payment_service import payment_service
-from ..services.geolocation_service import geo_location_service
-# Legacy imports for backward compatibility
-get_country_and_currency_from_request = lambda r: (geo_location_service.get_country_from_ip(getattr(r, "ip_address", None)), "USD")
+from ..services.geolocation_service import geo_location_service, GeolocationService
 from apps.users.models import User
 import uuid
 from django.utils import timezone
@@ -31,11 +29,21 @@ class DetectLocationView(APIView):
 
     def get(self, request):
         try:
-            country_code, currency_code = get_country_and_currency_from_request(request)
+            # Get country code from IP
+            country_code = geo_location_service.get_country_from_ip(
+                getattr(request, 'ip_address', None)
+            )
+            
+            # Get currency from country code
+            currency_code = GeolocationService.get_currency_from_country(
+                country_code or 'ZW'
+            )
+            
+            # Get full location data
             location_data = GeolocationService.get_location_from_request(request)
 
             return Response({
-                'country_code': country_code,
+                'country_code': country_code or 'ZW',
                 'currency': currency_code,
                 'city': location_data.get('city'),
                 'region': location_data.get('region'),
@@ -44,8 +52,8 @@ class DetectLocationView(APIView):
         except Exception as e:
             logger.error(f"Error detecting location: {str(e)}")
             return Response({
-                'country_code': 'ZA',
-                'currency': 'ZAR',
+                'country_code': 'ZW',  # Default to Zimbabwe
+                'currency': 'USD',     # Zimbabwe uses USD
                 'error': str(e)
             })
 

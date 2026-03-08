@@ -157,8 +157,8 @@ class CurrencyService extends ChangeNotifier {
       }
     } catch (_) {}
 
-    // Step 3 — hard default
-    _applyCountryCode('ZA', 'ZAR');
+    // Step 3 — hard default (Hosi Academy is based in Zimbabwe)
+    _applyCountryCode('ZW', 'USD');
   }
 
   void _applyCountryCode(String country, String currency) {

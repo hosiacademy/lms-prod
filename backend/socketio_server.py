@@ -10,14 +10,7 @@ from django.conf import settings
 # Create Socket.IO server with CORS enabled
 sio = socketio.AsyncServer(
     async_mode='asgi',
-    cors_allowed_origins=[
-        'https://hosiacademy.africa',
-        'https://www.hosiacademy.africa',
-        'https://154.66.211.3:7000',
-        'http://localhost:7000',
-        'http://127.0.0.1:7000',
-        '*',  # Allow all origins for development
-    ],
+    cors_allowed_origins='*',  # Allow all origins (production-ready with nginx proxy)
     allow_upgrades=True,
     transports=['websocket', 'polling'],
 )
