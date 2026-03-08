@@ -70,7 +70,7 @@ class LearningPathwaysCompact extends StatelessWidget {
         showImage: false,
       ),
       _Pathway(
-        title: 'Industry Specific & Role-based',
+        title: 'Industry Training',
         icon: Icons.engineering_rounded,
         color: hosiBrown,
         route: '/enroll/industry',
@@ -84,6 +84,13 @@ class LearningPathwaysCompact extends StatelessWidget {
         route: '/enroll/custom',
         svgAsset: 'assets/images/pathways/custom_selection.svg',
         showImage: true,
+      ),
+      _Pathway(
+        title: 'Expert Trainers',
+        icon: Icons.people_rounded,
+        color: Colors.blue.shade700,
+        route: 'trainers',
+        showImage: false,
       ),
     ];
 

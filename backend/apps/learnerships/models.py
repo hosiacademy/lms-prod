@@ -135,21 +135,434 @@ class PhaseCourse(models.Model):
 # Enrollments
 # -----------------------------------
 
+class EnrollmentStatus(models.TextChoices):
+    """Status choices for Learnership Enrollment"""
+    PROVISIONAL = 'provisional', 'Provisional (Payment Pending)'
+    PENDING_EVIDENCE = 'pending_evidence', 'Pending Evidence Upload'
+    EVIDENCE_SUBMITTED = 'evidence_submitted', 'Evidence Submitted'
+    UNDER_REVIEW = 'under_review', 'Under Review'
+    CONFIRMED = 'confirmed', 'Confirmed (Prerequisites Met)'
+    REJECTED = 'rejected', 'Rejected (Prerequisites Not Met)'
+    REFUNDED = 'refunded', 'Refunded'
+    EXPIRED = 'expired', 'Expired'
+    ACTIVE = 'active', 'Active (Learning in Progress)'
+    COMPLETED = 'completed', 'Completed'
+    DROPPED_OUT = 'dropped_out', 'Dropped Out'
+
+
 class LearnershipEnrollment(models.Model):
-    programme = models.ForeignKey(LearnershipProgramme, on_delete=models.PROTECT, related_name='enrollments')
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='learnership_enrollments')
+    """
+    Dedicated Learnership Enrollment model.
+    
+    Unlike Masterclasses, Learnerships require:
+    1. Prerequisite verification before confirmation
+    2. Evidence upload and admin approval
+    3. Phase and schedule assignment
+    4. Corporate enrollment support with company details
+    """
+    programme = models.ForeignKey(
+        LearnershipProgramme,
+        on_delete=models.PROTECT,
+        related_name='enrollments'
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='learnership_enrollments'
+    )
+    
+    # Enrollment Status Tracking
+    status = models.CharField(
+        max_length=20,
+        choices=EnrollmentStatus.choices,
+        default=EnrollmentStatus.PROVISIONAL,
+        help_text="Current enrollment status in the learnership pathway"
+    )
+    
+    # Enrollment Type
+    enrollment_type = models.CharField(
+        max_length=20,
+        choices=[
+            ('individual', 'Individual Enrollment'),
+            ('corporate', 'Corporate Enrollment'),
+        ],
+        default='individual'
+    )
+    
+    # Corporate Enrollment Fields
+    company_name = models.CharField(max_length=255, blank=True)
+    company_registration_number = models.CharField(max_length=100, blank=True)
+    company_tax_number = models.CharField(max_length=100, blank=True)
+    company_contact_person = models.CharField(max_length=255, blank=True)
+    company_email = models.EmailField(blank=True)
+    company_phone = models.CharField(max_length=50, blank=True)
+    company_address = models.TextField(blank=True)
+    company_country = models.ForeignKey(
+        'localization.Country',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='corporate_learnership_enrollments'
+    )
+    
+    # Payment Tracking
+    payment_transaction = models.ForeignKey(
+        'payments.PaymentTransaction',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='learnership_enrollments'
+    )
+    payment_status = models.CharField(
+        max_length=20,
+        default='pending',
+        choices=[
+            ('pending', 'Pending'),
+            ('paid', 'Paid'),
+            ('refunded', 'Refunded'),
+            ('failed', 'Failed'),
+        ]
+    )
+    amount_paid = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+    currency = models.CharField(max_length=3, default='USD')
+    
+    # Prerequisites Verification
+    prerequisites_verified = models.BooleanField(default=False)
+    verification_notes = models.TextField(
+        blank=True,
+        help_text="Admin notes on prerequisite verification"
+    )
+    verified_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='verified_learnership_enrollments'
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    
+    # Timeline
     enrolled_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    dropped_out_at = models.DateTimeField(null=True, blank=True)
+    
+    # Active flag (legacy support)
     active = models.BooleanField(default=True)
+    
+    # Metadata for additional data
+    metadata = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        verbose_name = "Learnership Enrollment"
+        verbose_name_plural = "Learnership Enrollments"
+        ordering = ['-enrolled_at']
         unique_together = ('programme', 'user')
+        indexes = [
+            models.Index(fields=['status', 'enrolled_at']),
+            models.Index(fields=['user', 'status']),
+            models.Index(fields=['programme', 'status']),
+        ]
 
     def __str__(self):
-        return f"{self.user.display_name} enrolled in {self.programme.title}"
+        return f"{self.user.display_name} - {self.programme.title} ({self.get_status_display()})"
 
     def get_enrolled_item(self):
         """Return the enrolled item (programme) for chat room setup"""
         return self.programme
+
+    @property
+    def has_all_evidence_submitted(self):
+        """Check if all prerequisite evidence has been submitted"""
+        if not self.programme.prerequisites:
+            return True
+        submitted_count = self.prerequisite_evidences.filter(
+            status__in=['submitted', 'approved']
+        ).count()
+        return submitted_count >= len(self.programme.prerequisites)
+
+    @property
+    def has_all_evidence_approved(self):
+        """Check if all prerequisite evidence has been approved"""
+        if not self.programme.prerequisites:
+            return True
+        approved_count = self.prerequisite_evidences.filter(
+            status='approved'
+        ).count()
+        return approved_count >= len(self.programme.prerequisites)
+
+    @property
+    def pending_evidence_count(self):
+        """Get count of evidence still pending submission"""
+        if not self.programme.prerequisites:
+            return 0
+        submitted_keys = set(
+            self.prerequisite_evidences.values_list('prerequisite_key', flat=True)
+        )
+        return len(self.programme.prerequisites) - len(submitted_keys)
+
+    def auto_update_status(self):
+        """
+        Automatically update enrollment status based on evidence and payment.
+        Should be called after evidence changes.
+        """
+        old_status = self.status
+        
+        # Check payment status first
+        if self.payment_status != 'paid':
+            self.status = EnrollmentStatus.PROVISIONAL
+            return
+        
+        # No prerequisites required → auto-confirm
+        if not self.programme.prerequisites or len(self.programme.prerequisites) == 0:
+            if self.status != EnrollmentStatus.CONFIRMED:
+                self.status = EnrollmentStatus.CONFIRMED
+                self.confirmed_at = timezone.now()
+            return
+        
+        # Check evidence status
+        if not self.has_all_evidence_submitted:
+            self.status = EnrollmentStatus.PENDING_EVIDENCE
+        elif not self.has_all_evidence_approved:
+            # Check if any evidence is still under review
+            if self.prerequisite_evidences.filter(status='pending_review').exists():
+                self.status = EnrollmentStatus.UNDER_REVIEW
+            else:
+                self.status = EnrollmentStatus.EVIDENCE_SUBMITTED
+        else:
+            # All evidence approved
+            self.status = EnrollmentStatus.CONFIRMED
+            if not self.confirmed_at:
+                self.confirmed_at = timezone.now()
+            if not self.prerequisites_verified:
+                self.prerequisites_verified = True
+
+        # Log status change if it happened
+        if old_status != self.status:
+            EnrollmentStatusHistory.objects.create(
+                enrollment=self,
+                from_status=old_status,
+                to_status=self.status,
+                reason='Auto-updated based on evidence status'
+            )
+
+    def confirm_enrollment(self, verified_by=None, reason=''):
+        """
+        Manually confirm enrollment after prerequisite verification.
+        """
+        self.status = EnrollmentStatus.CONFIRMED
+        self.prerequisites_verified = True
+        self.verified_by = verified_by
+        self.verified_at = timezone.now()
+        self.verification_notes = reason
+        self.confirmed_at = timezone.now()
+        self.save()
+
+        EnrollmentStatusHistory.objects.create(
+            enrollment=self,
+            from_status=self.status,
+            to_status=EnrollmentStatus.CONFIRMED,
+            changed_by=verified_by,
+            reason=reason or 'Prerequisites verified and approved'
+        )
+
+    def reject_enrollment(self, verified_by=None, reason=''):
+        """
+        Reject enrollment due to prerequisites not being met.
+        Triggers refund process.
+        """
+        old_status = self.status
+        self.status = EnrollmentStatus.REJECTED
+        self.prerequisites_verified = False
+        self.verified_by = verified_by
+        self.verified_at = timezone.now()
+        self.verification_notes = reason
+        self.save()
+
+        EnrollmentStatusHistory.objects.create(
+            enrollment=self,
+            from_status=old_status,
+            to_status=EnrollmentStatus.REJECTED,
+            changed_by=verified_by,
+            reason=reason or 'Prerequisites not met'
+        )
+
+        # Trigger refund if payment was made
+        if self.payment_transaction and self.payment_transaction.status == 'successful':
+            self._trigger_refund(reason)
+
+    def _trigger_refund(self, reason):
+        """Trigger refund process for rejected enrollment"""
+        try:
+            from apps.payments.services.payment_service import payment_service
+            payment_service.refund_payment(
+                transaction_id=str(self.payment_transaction.id),
+                amount=float(self.payment_transaction.amount),
+                reason=f"Learnership prerequisites not met: {reason}"
+            )
+            self.payment_status = 'refunded'
+            self.status = EnrollmentStatus.REFUNDED
+            self.save()
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to refund enrollment {self.id}: {e}")
+
+
+# -----------------------------------
+# Prerequisite Evidence Tracking
+# -----------------------------------
+
+class PrerequisiteEvidenceStatus(models.TextChoices):
+    """Status choices for prerequisite evidence"""
+    PENDING_SUBMISSION = 'pending_submission', 'Pending Submission'
+    SUBMITTED = 'submitted', 'Submitted'
+    PENDING_REVIEW = 'pending_review', 'Pending Review'
+    APPROVED = 'approved', 'Approved'
+    REJECTED = 'rejected', 'Rejected (Resubmission Required)'
+
+
+class PrerequisiteEvidence(models.Model):
+    """
+    Tracks evidence uploaded by learners to prove they meet prerequisites.
+    
+    Example: For "Bachelor's Degree in Computer Science" prerequisite,
+    learner uploads their degree certificate as evidence.
+    """
+    enrollment = models.ForeignKey(
+        LearnershipEnrollment,
+        on_delete=models.CASCADE,
+        related_name='prerequisite_evidences'
+    )
+    
+    # Which prerequisite this evidence is for
+    prerequisite_key = models.CharField(
+        max_length=100,
+        help_text="Index or key of the prerequisite in programme.prerequisites list"
+    )
+    prerequisite_name = models.CharField(
+        max_length=255,
+        help_text="Human-readable name of the prerequisite"
+    )
+    
+    # Evidence file
+    evidence_file = models.FileField(
+        upload_to='learnerships/evidence/%Y/%m/%d/',
+        help_text="Uploaded document proving prerequisite completion"
+    )
+    file_type = models.CharField(max_length=50, blank=True)
+    file_size = models.PositiveIntegerField(blank=True, null=True)
+    
+    # Description from learner
+    evidence_description = models.TextField(
+        blank=True,
+        help_text="Learner's description of the uploaded evidence"
+    )
+    
+    # Status tracking
+    status = models.CharField(
+        max_length=20,
+        choices=PrerequisiteEvidenceStatus.choices,
+        default=PrerequisiteEvidenceStatus.PENDING_SUBMISSION
+    )
+    
+    # Review tracking
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_evidences'
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_notes = models.TextField(
+        blank=True,
+        help_text="Admin notes on why evidence was approved/rejected"
+    )
+    
+    # Timestamps
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    resubmission_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Prerequisite Evidence"
+        verbose_name_plural = "Prerequisite Evidences"
+        ordering = ['enrollment', 'prerequisite_key']
+        unique_together = ('enrollment', 'prerequisite_key')
+
+    def __str__(self):
+        return f"{self.enrollment.user.display_name} - {self.prerequisite_name} ({self.get_status_display()})"
+
+    def approve(self, reviewed_by=None, notes=''):
+        """Approve this evidence"""
+        self.status = PrerequisiteEvidenceStatus.APPROVED
+        self.reviewed_by = reviewed_by
+        self.reviewed_at = timezone.now()
+        self.review_notes = notes
+        self.save()
+
+        # Update parent enrollment status
+        self.enrollment.auto_update_status()
+
+    def reject(self, reviewed_by=None, notes=''):
+        """Reject this evidence (requires resubmission)"""
+        self.status = PrerequisiteEvidenceStatus.REJECTED
+        self.reviewed_by = reviewed_by
+        self.reviewed_at = timezone.now()
+        self.review_notes = notes
+        self.resubmission_count += 1
+        self.save()
+
+        # Update parent enrollment status
+        self.enrollment.auto_update_status()
+
+    def submit(self):
+        """Mark evidence as submitted"""
+        self.status = PrerequisiteEvidenceStatus.SUBMITTED
+        self.save()
+
+        # Update parent enrollment status
+        self.enrollment.auto_update_status()
+
+
+# -----------------------------------
+# Enrollment Status History (Audit Trail)
+# -----------------------------------
+
+class EnrollmentStatusHistory(models.Model):
+    """
+    Audit trail for enrollment status changes.
+    Tracks who changed the status and why.
+    """
+    enrollment = models.ForeignKey(
+        LearnershipEnrollment,
+        on_delete=models.CASCADE,
+        related_name='status_history'
+    )
+    from_status = models.CharField(max_length=20)
+    to_status = models.CharField(max_length=20)
+    changed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+    reason = models.TextField(blank=True)
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Enrollment Status History"
+        verbose_name_plural = "Enrollment Status Histories"
+        ordering = ['-changed_at']
+
+    def __str__(self):
+        return f"{self.enrollment.user.display_name}: {self.from_status} → {self.to_status} ({self.changed_at})"
 
 
 class LearnershipSchedule(models.Model):

@@ -574,22 +574,26 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                       ),
                       const SizedBox(height: 16),
 
-                      // AI & Blockchain Training (expandable)
+                      // Corporate Training (AI & Blockchain) (expandable)
                       _buildExpandablePathway(
                         context,
-                        title: 'AI & Blockchain Training',
-                        icon: Icons.psychology_rounded,
+                        title: 'Corporate Training',
+                        icon: Icons.business_rounded,
                         color: colors.primary,
                         options: [
-                          _MenuOption('Masterclasses', () {
+                          _MenuOption('AI Masterclasses', () {
                             Navigator.pop(context);
-                            widget.onShowOverlay('corporate');
+                            widget.onNavigate('/enroll/corporate');
                           }),
                           _MenuOption('Custom Cohorts', () {
                             Navigator.pop(context);
-                            widget.onShowOverlay('corporate');
+                            widget.onNavigate('/enroll/corporate');
                           }),
-                          _MenuOption('Trainers', () {
+                          _MenuOption('Cybersecurity Training', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/corporate');
+                          }),
+                          _MenuOption('Expert Trainers', () {
                             Navigator.pop(context);
                             widget.onShowOverlay('trainers');
                           }),
@@ -598,27 +602,79 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Cybersecurity Training (expandable)
+                      // Learnerships (expandable)
                       _buildExpandablePathway(
                         context,
-                        title: 'Cybersecurity Training',
-                        icon: Icons.security_rounded,
-                        color: Colors.red.shade700,
+                        title: 'Learnerships',
+                        icon: Icons.school_rounded,
+                        color: AppTheme.successGreen,
                         options: [
-                          _MenuOption('Masterclasses', () {
+                          _MenuOption('12-Month Programme', () {
                             Navigator.pop(context);
-                            widget.onShowOverlay('cybersecurity');
+                            widget.onNavigate('/enroll/learnerships');
                           }),
-                          _MenuOption('Role-based Modules', () {
+                          _MenuOption('Download Brochure', () {
                             Navigator.pop(context);
-                            widget.onShowOverlay('cybersecurity');
-                          }),
-                          _MenuOption('Trainers', () {
-                            Navigator.pop(context);
-                            widget.onShowOverlay('trainers');
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Downloading brochure...')),
+                            );
                           }),
                         ],
                         delay: 300.ms,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Industry Training (expandable)
+                      _buildExpandablePathway(
+                        context,
+                        title: 'Industry Training',
+                        icon: Icons.engineering_rounded,
+                        color: Colors.orange.shade700,
+                        options: [
+                          _MenuOption('Browse Catalog', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/industry');
+                          }),
+                          _MenuOption('Schedule Consultation', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/industry');
+                          }),
+                        ],
+                        delay: 400.ms,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Custom Selection (expandable)
+                      _buildExpandablePathway(
+                        context,
+                        title: 'Custom Selection',
+                        icon: Icons.dashboard_customize_rounded,
+                        color: Colors.purple.shade700,
+                        options: [
+                          _MenuOption('Browse Courses', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/custom');
+                          }),
+                          _MenuOption('View Cart', () {
+                            Navigator.pop(context);
+                            widget.onNavigate('/enroll/custom');
+                          }),
+                        ],
+                        delay: 500.ms,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Expert Trainers
+                      _buildMenuTile(
+                        context,
+                        title: 'Expert Trainers',
+                        icon: Icons.people_rounded,
+                        color: Colors.blue.shade700,
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onShowOverlay('trainers');
+                        },
+                        delay: 600.ms,
                       ),
                     ],
                   ),
@@ -682,6 +738,51 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                   ))
               .toList(),
         ),
+      ),
+    ).animate(delay: delay).fadeIn().slideY(begin: 0.1, end: 0);
+  }
+
+  Widget _buildMenuTile(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    required Duration delay,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest
+            .withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+            width: 1),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        leading: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            gradient:
+                LinearGradient(colors: [color, color.withValues(alpha: 0.7)]),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: Colors.white, size: 28),
+        ),
+        title: Text(
+          title,
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        trailing: Icon(Icons.arrow_forward_ios_rounded,
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+            size: 18),
+        onTap: onTap,
       ),
     ).animate(delay: delay).fadeIn().slideY(begin: 0.1, end: 0);
   }

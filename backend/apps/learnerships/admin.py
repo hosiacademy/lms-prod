@@ -10,6 +10,8 @@ from .models import (
     CourseProvider,
     Course,
     PhaseCourse,
+    PrerequisiteEvidence,
+    EnrollmentStatusHistory,
 )
 
 # =====================================================
@@ -137,40 +139,117 @@ class LearnershipEnrollmentAdminForm(forms.ModelForm):
             self.request_programme_id = self.instance.programme_id
 
 
+class PrerequisiteEvidenceInline(admin.TabularInline):
+    model = PrerequisiteEvidence
+    extra = 0
+    fields = (
+        "prerequisite_name",
+        "status",
+        "uploaded_at",
+        "review_notes",
+    )
+    readonly_fields = (
+        "prerequisite_name",
+        "evidence_file",
+        "status",
+        "uploaded_at",
+        "reviewed_by",
+        "reviewed_at",
+        "review_notes",
+    )
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(LearnershipEnrollment)
 class LearnershipEnrollmentAdmin(admin.ModelAdmin):
     form = LearnershipEnrollmentAdminForm
     list_display = (
         "user",
         "programme",
-        "active",
+        "status",
+        "enrollment_type",
+        "payment_status",
+        "prerequisites_verified",
         "enrolled_at",
-        "display_schedules",
+        "confirmed_at",
     )
-    list_filter = ("active", "programme")
+    list_filter = (
+        "status",
+        "enrollment_type",
+        "payment_status",
+        "prerequisites_verified",
+        "programme",
+    )
     search_fields = (
         "user__username",
         "user__email",
         "programme__title",
+        "company_name",
     )
-    ordering = ("programme", "enrolled_at")
-    inlines = [LearnershipScheduleInline]
+    ordering = ("-enrolled_at",)
+    inlines = [PrerequisiteEvidenceInline, LearnershipScheduleInline]
+    
+    fieldsets = (
+        ("Basic Information", {
+            "fields": ("programme", "user", "enrollment_type", "active")
+        }),
+        ("Status & Verification", {
+            "fields": (
+                "status",
+                "prerequisites_verified",
+                "verification_notes",
+                "verified_by",
+                "verified_at",
+            )
+        }),
+        ("Corporate Enrollment", {
+            "fields": (
+                "company_name",
+                "company_registration_number",
+                "company_tax_number",
+                "company_contact_person",
+                "company_email",
+                "company_phone",
+                "company_address",
+                "company_country",
+            ),
+            "classes": ("collapse",)
+        }),
+        ("Payment Information", {
+            "fields": (
+                "payment_transaction",
+                "payment_status",
+                "amount_paid",
+                "currency",
+            ),
+            "classes": ("collapse",)
+        }),
+        ("Timeline", {
+            "fields": (
+                "enrolled_at",
+                "confirmed_at",
+                "started_at",
+                "completed_at",
+                "dropped_out_at",
+            ),
+            "classes": ("collapse",)
+        }),
+    )
 
-    def get_form(self, request, obj=None, **kwargs):
+    def get_form(self, self, request, obj=None, **kwargs):
         if obj:
             request._programme_id = obj.programme_id
         return super().get_form(request, obj, **kwargs)
 
-    def display_schedules(self, obj):
-        schedules = obj.schedules.select_related("phase").all()
-        if not schedules.exists():
-            return "-"
-        return " | ".join(
-            f"{s.phase.name}: {s.start_date} → {s.end_date} ({s.location}, {s.country})"
-            for s in schedules
-        )
-
-    display_schedules.short_description = "Schedules"
+    def save_model(self, request, obj, form, change):
+        """Track who made status changes"""
+        if change and 'status' in form.changed_data:
+            obj._changed_by = request.user
+            # Get the reason from a potential admin note field
+            obj._change_reason = form.cleaned_data.get('verification_notes', 'Updated by admin')
+        super().save_model(request, obj, form, change)
 
 
 # =====================================================
@@ -200,3 +279,119 @@ class LearnershipScheduleAdmin(admin.ModelAdmin):
         "location",
     )
     ordering = ("start_date",)
+
+
+# =====================================================
+# PREREQUISITE EVIDENCE
+# =====================================================
+
+class PrerequisiteEvidenceInline(admin.TabularInline):
+    model = PrerequisiteEvidence
+    extra = 0
+    fields = (
+        "prerequisite_name",
+        "evidence_file",
+        "status",
+        "uploaded_at",
+        "reviewed_by",
+        "review_notes",
+    )
+    readonly_fields = (
+        "prerequisite_name",
+        "evidence_file",
+        "uploaded_at",
+        "reviewed_by",
+        "reviewed_at",
+        "review_notes",
+        "resubmission_count",
+    )
+
+    def has_add_permission(self, request, obj=None):
+        return False  # Evidence can only be added via frontend upload
+
+
+@admin.register(PrerequisiteEvidence)
+class PrerequisiteEvidenceAdmin(admin.ModelAdmin):
+    list_display = (
+        "enrollment",
+        "prerequisite_name",
+        "status",
+        "uploaded_at",
+        "reviewed_by",
+        "reviewed_at",
+    )
+    list_filter = ("status", "reviewed_at")
+    search_fields = (
+        "enrollment__user__username",
+        "enrollment__user__email",
+        "enrollment__programme__title",
+        "prerequisite_name",
+    )
+    readonly_fields = (
+        "enrollment",
+        "prerequisite_key",
+        "prerequisite_name",
+        "evidence_file",
+        "file_type",
+        "file_size",
+        "evidence_description",
+        "uploaded_at",
+        "resubmission_count",
+    )
+    actions = ["approve_evidence", "reject_evidence"]
+
+    def approve_evidence(self, request, queryset):
+        """Bulk approve selected evidence"""
+        for evidence in queryset.filter(status__in=['submitted', 'pending_review']):
+            evidence.approve(
+                reviewed_by=request.user,
+                notes=f"Approved by {request.user.email}"
+            )
+        self.message_user(request, f"Approved {queryset.count()} evidence records")
+    approve_evidence.short_description = "Approve selected evidence"
+
+    def reject_evidence(self, request, queryset):
+        """Bulk reject selected evidence"""
+        for evidence in queryset.filter(status__in=['submitted', 'pending_review']):
+            evidence.reject(
+                reviewed_by=request.user,
+                notes=f"Rejected by {request.user.email} - requires resubmission"
+            )
+        self.message_user(request, f"Rejected {queryset.count()} evidence records")
+    reject_evidence.short_description = "Reject selected evidence"
+
+
+# =====================================================
+# ENROLLMENT STATUS HISTORY
+# =====================================================
+
+@admin.register(EnrollmentStatusHistory)
+class EnrollmentStatusHistoryAdmin(admin.ModelAdmin):
+    list_display = (
+        "enrollment",
+        "from_status",
+        "to_status",
+        "changed_by",
+        "changed_at",
+    )
+    list_filter = ("to_status", "from_status", "changed_at")
+    search_fields = (
+        "enrollment__user__username",
+        "enrollment__programme__title",
+        "changed_by__username",
+        "changed_by__email",
+    )
+    readonly_fields = (
+        "enrollment",
+        "from_status",
+        "to_status",
+        "changed_by",
+        "reason",
+        "changed_at",
+    )
+
+    def has_add_permission(self, request):
+        return False  # History is auto-generated
+
+    def has_change_permission(self, request, obj=None):
+        return False  # History is immutable

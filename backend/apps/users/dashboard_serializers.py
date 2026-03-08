@@ -9,6 +9,8 @@ Covers all 4 enrollment pathways:
 3. Masterclasses (masterclasses)
 4. Learnerships (learnerships)
 Plus AICERTS integration
+
+Supports role-based country/region filtering for HR Admins.
 """
 
 from rest_framework import serializers
@@ -240,55 +242,206 @@ class StudentDashboardSerializer(serializers.Serializer):
 
 
 class AdminDashboardSerializer(serializers.Serializer):
-    """Admin/Executive dashboard - System-wide metrics across ALL pathways"""
-    def to_representation(self, user):
-        return {'role': 'admin', 'system_stats': self._get_system(user), 'user_metrics': self._get_users(),
-            'pathway_metrics': self._get_pathways(), 'geographic_metrics': self._get_geographic(),
-            'revenue_metrics': self._get_revenue(), 'engagement': self._get_engagement()}
+    """
+    Admin/Executive dashboard - System-wide metrics across ALL pathways.
+    Supports multi-country filtering for all admin roles.
+    System Admin (superuser) has unrestricted access to all countries.
 
-    def _get_system(self, user):
+    Usage:
+        # For admin with country restriction
+        serializer = AdminDashboardSerializer(context={
+            'country_filter': Q(country_id__in=[1, 2, 3]),
+            'selected_country_id': 1  # Optional: filter to specific country
+        })
+
+        # For superuser/system admin (no filter)
+        serializer = AdminDashboardSerializer()
+    """
+    def to_representation(self, user):
+        country_filter = self.context.get('country_filter', Q())
+        selected_country_id = self.context.get('selected_country_id', None)
+        return {
+            'role': 'admin',
+            'system_stats': self._get_system(user, country_filter, selected_country_id),
+            'user_metrics': self._get_users(country_filter, selected_country_id),
+            'pathway_metrics': self._get_pathways(country_filter, selected_country_id),
+            'geographic_metrics': self._get_geographic(country_filter, selected_country_id),
+            'revenue_metrics': self._get_revenue(country_filter, selected_country_id),
+            'engagement': self._get_engagement(country_filter, selected_country_id),
+            'country_context': self._get_country_context(user, country_filter, selected_country_id)
+        }
+
+    def _get_system(self, user, country_filter=Q(), selected_country_id=None):
         from apps.aicerts_integration.models import AICertsEnrollment
         from apps.aicerts_courses.models import AiCertsCourse
-        return {'total_users': User.objects.count(), 'total_students': User.objects.filter(role_id=3).count(),
-            'total_instructors': User.objects.filter(role_id=2).count(), 'total_admins': User.objects.filter(Q(role_id=1) | Q(is_superuser=True)).count(),
-            'total_courses': AiCertsCourse.objects.count(), 'total_enrollments': AICertsEnrollment.objects.count()}
 
-    def _get_users(self):
+        # Apply country filter to user counts if specified
+        user_country_filter = Q()
+        if country_filter:
+            user_country_filter = country_filter
+        elif selected_country_id:
+            user_country_filter = Q(country_id=selected_country_id)
+
+        return {
+            'total_users': User.objects.filter(user_country_filter).count() if user_country_filter else User.objects.count(),
+            'total_students': User.objects.filter(user_country_filter, role_id=3).count() if user_country_filter else User.objects.filter(role_id=3).count(),
+            'total_instructors': User.objects.filter(user_country_filter, role_id=2).count() if user_country_filter else User.objects.filter(role_id=2).count(),
+            'total_admins': User.objects.filter(user_country_filter, Q(role_id=1) | Q(is_superuser=True)).count() if user_country_filter else User.objects.filter(Q(role_id=1) | Q(is_superuser=True)).count(),
+            'total_courses': AiCertsCourse.objects.count(),  # Courses are global
+            'total_enrollments': AICertsEnrollment.objects.count()  # Enrollments are global
+        }
+
+    def _get_users(self, country_filter=Q(), selected_country_id=None):
         now = timezone.now()
-        return {'new_users_week': User.objects.filter(date_joined__gte=now - timedelta(days=7)).count(),
-            'new_users_month': User.objects.filter(date_joined__gte=now - timedelta(days=30)).count(),
-            'active_users_week': User.objects.filter(last_login__gte=now - timedelta(days=7)).count()}
+        # Apply country filter if specified
+        user_filter = country_filter if country_filter else Q()
+        if selected_country_id and not user_filter:
+            user_filter = Q(country_id=selected_country_id)
 
-    def _get_pathways(self):
+        base_filter = user_filter if user_filter else Q()
+        return {
+            'new_users_week': User.objects.filter(base_filter, date_joined__gte=now - timedelta(days=7)).count(),
+            'new_users_month': User.objects.filter(base_filter, date_joined__gte=now - timedelta(days=30)).count(),
+            'active_users_week': User.objects.filter(base_filter, last_login__gte=now - timedelta(days=7)).count()
+        }
+
+    def _get_pathways(self, country_filter=Q(), selected_country_id=None):
         from apps.enrollments.models import ProvisionalEnrollment
         from apps.learnerships.models import LearnershipEnrollment
         from apps.masterclasses.models import Masterclass
-        pe = ProvisionalEnrollment.objects
-        return {'masterclass': pe.filter(enrollment_type='masterclass').count(), 'industry': pe.filter(enrollment_type='industry').count(),
-            'learnership': LearnershipEnrollment.objects.filter(active=True).count(), 'custom_selection': pe.filter(enrollment_type='custom_selection').count()}
 
-    def _get_geographic(self):
+        # For admins, filter enrollments by user country
+        user_filter = country_filter if country_filter else Q()
+        if selected_country_id and not user_filter:
+            user_filter = Q(country_id=selected_country_id)
+
+        base_filter = user_filter if user_filter else Q()
+        pe = ProvisionalEnrollment.objects
+        return {
+            'masterclass': pe.filter(base_filter, enrollment_type='masterclass').count(),
+            'industry': pe.filter(base_filter, enrollment_type='industry').count(),
+            'learnership': LearnershipEnrollment.objects.filter(base_filter, active=True).count(),
+            'custom_selection': pe.filter(base_filter, enrollment_type='custom_selection').count()
+        }
+
+    def _get_geographic(self, country_filter=Q(), selected_country_id=None):
         from django.db.models import Count
         from apps.masterclasses.models import Masterclass
-        by_country = Masterclass.objects.values('country_code').annotate(count=Count('id')).order_by('-count')[:10]
-        return {'by_country': list(by_country)}
+        from apps.localization.models import Country
 
-    def _get_revenue(self):
+        # If specific country is selected, show only that country's data
+        if selected_country_id:
+            country = Country.objects.filter(id=selected_country_id).first()
+            if country:
+                return {
+                    'by_country': [{
+                        'country_code': country.code,
+                        'country_name': country.name,
+                        'count': 1,
+                        'is_restricted': True
+                    }],
+                    'is_restricted': True,
+                    'restricted_country': country.name,
+                    'selected_country_id': selected_country_id
+                }
+
+        # If country filter has specific IDs, show only those
+        if country_filter and 'country_id__in' in str(country_filter):
+            # Extract country IDs from filter
+            country_ids = []
+            for q in country_filter.children:
+                if hasattr(q, 'lhs') and 'country_id__in' in str(q.lhs):
+                    country_ids = list(q.rhs) if hasattr(q.rhs, '__iter__') else []
+                    break
+
+            if country_ids:
+                countries = Country.objects.filter(id__in=country_ids)
+                by_country = []
+                for c in countries:
+                    by_country.append({
+                        'country_code': c.code,
+                        'country_name': c.name,
+                        'count': 1,
+                        'is_restricted': True
+                    })
+                return {
+                    'by_country': by_country,
+                    'is_restricted': True,
+                    'multi_country_view': True
+                }
+
+        # Default: show all countries
+        by_country = Masterclass.objects.values('country_code').annotate(count=Count('id')).order_by('-count')[:10]
+        return {'by_country': list(by_country), 'is_restricted': False}
+
+    def _get_revenue(self, country_filter=Q(), selected_country_id=None):
         from apps.payments.models import PaymentTransaction
         now = timezone.now()
-        mtd = PaymentTransaction.objects.filter(created_at__gte=now.replace(day=1), status='successful').aggregate(sum=Sum('amount'))['sum'] or 0
-        return {'revenue_mtd': float(mtd), 'revenue_ytd': 0}  # YTD can be calculated similarly
 
-    def _get_engagement(self):
+        # Apply country filter if specified
+        filter_kwargs = {'created_at__gte': now.replace(day=1), 'status': 'successful'}
+        # Revenue filtering by country would require joining with user/company tables
+        # This can be extended based on business requirements
+
+        mtd = PaymentTransaction.objects.filter(**filter_kwargs).aggregate(sum=Sum('amount'))['sum'] or 0
+        return {'revenue_mtd': float(mtd), 'revenue_ytd': 0}
+
+    def _get_engagement(self, country_filter=Q(), selected_country_id=None):
         from apps.aicerts_integration.models import AICertsEnrollment
         now = timezone.now()
-        active = AICertsEnrollment.objects.filter(last_accessed_at__gte=now - timedelta(days=7)).values('user_id').distinct().count()
+
+        # Apply country filter if specified
+        filter_kwargs = {'last_accessed_at__gte': now - timedelta(days=7)}
+        if country_filter and 'user__country_id' in str(country_filter):
+            # Extract country ID from filter
+            for q in country_filter.children:
+                if hasattr(q, 'lhs') and 'country_id' in str(q.lhs):
+                    filter_kwargs['user__country_id'] = q.rhs
+                    break
+        elif selected_country_id:
+            filter_kwargs['user__country_id'] = selected_country_id
+
+        active = AICertsEnrollment.objects.filter(**filter_kwargs).values('user_id').distinct().count()
         return {'active_learners_week': active, 'average_platform_progress': 0, 'engagement_rate': 0}
 
+    def _get_country_context(self, user, country_filter=Q(), selected_country_id=None):
+        """Return country context information for the frontend"""
+        from apps.users.filters import get_dashboard_country_context
 
-def build_dashboard_data(user, request=None):
-    """Returns role-appropriate dashboard data - ALL FROM DATABASE"""
-    if user.role_id == 2: return InstructorDashboardSerializer().to_representation(user)
-    elif user.role_id == 3: return StudentDashboardSerializer().to_representation(user)
-    elif user.role_id == 1 or user.is_superuser: return AdminDashboardSerializer().to_representation(user)
+        # Use the centralized filter function for consistency
+        return get_dashboard_country_context(user, selected_country_id)
+
+
+def build_dashboard_data(user, request=None, selected_country_id=None):
+    """
+    Returns role-appropriate dashboard data - ALL FROM DATABASE.
+    Applies country/region filtering for all admin roles.
+    System Admin (superuser) has unrestricted access.
+
+    Args:
+        user: The authenticated user
+        request: Optional request object to extract country filter from
+        selected_country_id: Optional specific country ID to filter by (for multi-country admins)
+
+    Returns:
+        dict: Dashboard data filtered by role and country access
+    """
+    from apps.users.filters import get_user_country_filter, get_allowed_countries
+
+    if user.role_id == 2:
+        return InstructorDashboardSerializer().to_representation(user)
+    elif user.role_id == 3:
+        return StudentDashboardSerializer().to_representation(user)
+    elif user.role_id == 1 or user.is_superuser:
+        # Admin/Executive - apply country filter based on role and country access
+        country_filter = get_user_country_filter(user, selected_country_id)
+        
+        # If no specific country selected but user has multi-country access,
+        # pass the selected_country_id for proper context
+        context = {
+            'country_filter': country_filter,
+            'selected_country_id': selected_country_id
+        }
+        
+        return AdminDashboardSerializer(context=context).to_representation(user)
     return {'role': 'unknown', 'error': 'Unknown role'}

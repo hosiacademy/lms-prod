@@ -1966,6 +1966,107 @@ class AdminRole(models.Model):
             return True
         return cls.objects.filter(user=user, role_type='executive_admin', is_active=True).exists()
 
+    @classmethod
+    def get_admin_role(cls, user, role_type):
+        """Get the admin role object for a user and role type"""
+        if not user or not user.is_authenticated:
+            return None
+        if user.is_superuser:
+            return None  # Superusers don't need admin role entries
+        return cls.objects.filter(user=user, role_type=role_type, is_active=True).first()
+
+    def get_allowed_countries(self):
+        """
+        Get all countries this admin role has access to.
+        Returns all active countries if no specific countries are assigned.
+        """
+        from apps.localization.models import Country
+        country_accesses = self.country_accesses.filter(is_active=True).select_related('country')
+        if country_accesses.exists():
+            return Country.objects.filter(
+                id__in=country_accesses.values_list('country_id', flat=True),
+                is_active=True
+            )
+        # If no specific countries assigned, return all active countries
+        return Country.objects.filter(is_active=True)
+
+    def has_country_access(self, country_id):
+        """Check if this admin role has access to a specific country"""
+        if self.country_accesses.filter(country_id=country_id, is_active=True).exists():
+            return True
+        # If no countries are assigned, assume access to all
+        return not self.country_accesses.exists()
+
+
+class AdminCountryAccess(models.Model):
+    """
+    Many-to-many relationship between AdminRole and Country.
+    Allows assigning specific countries to admin roles.
+    If no countries are assigned, admin has access to all countries.
+    """
+    admin_role = models.ForeignKey(
+        'payments.AdminRole',
+        on_delete=models.CASCADE,
+        related_name='country_accesses',
+        verbose_name=_("Admin Role")
+    )
+    country = models.ForeignKey(
+        'localization.Country',
+        on_delete=models.CASCADE,
+        related_name='admin_role_accesses',
+        verbose_name=_("Country")
+    )
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name=_("Active"),
+        help_text=_("Whether this country access is currently active")
+    )
+    granted_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Granted At"))
+    granted_by = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='granted_country_accesses',
+        verbose_name=_("Granted By")
+    )
+    revoked_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Revoked At"))
+    revoked_by = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='revoked_country_accesses',
+        verbose_name=_("Revoked By")
+    )
+    notes = models.TextField(blank=True, verbose_name=_("Notes"))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Created At"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Updated At"))
+
+    class Meta:
+        db_table = 'admin_country_access'
+        verbose_name = _("Admin Country Access")
+        verbose_name_plural = _("Admin Country Accesses")
+        unique_together = ['admin_role', 'country']
+        ordering = ['country__name', 'admin_role']
+        indexes = [
+            models.Index(fields=['admin_role', 'is_active']),
+            models.Index(fields=['country', 'is_active']),
+        ]
+
+    def __str__(self):
+        return f"{self.admin_role} - {self.country.name} ({'Active' if self.is_active else 'Inactive'})"
+
+    def save(self, *args, **kwargs):
+        if self.pk is None and not self.granted_by:
+            # Setting granted_by on creation if not set
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+            # Try to get the user who assigned the admin role
+            if self.admin_role.assigned_by:
+                self.granted_by = self.admin_role.assigned_by
+        super().save(*args, **kwargs)
+
 
 class EnrollmentType(models.TextChoices):
     MASTERCLASS = 'masterclass', 'Masterclass'
