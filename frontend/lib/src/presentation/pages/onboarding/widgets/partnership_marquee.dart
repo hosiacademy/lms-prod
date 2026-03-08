@@ -71,42 +71,51 @@ class _PartnershipMarqueeState extends State<PartnershipMarquee> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
     final sessions = _MasterclassData.all;
 
     return Container(
       width: double.infinity,
       height: 96,
-      decoration: const BoxDecoration(
-        color: AppTheme.hosiMidnight,
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.hosiMidnight : colorScheme.surfaceContainerHighest,
         border: Border(
-          bottom: BorderSide(color: Color(0xFF8C4928), width: 1),
+          bottom: BorderSide(color: isDark ? const Color(0xFF8C4928) : colorScheme.primary.withValues(alpha: 0.3), width: 1),
         ),
       ),
       child: Row(
         children: [
-          // Fixed label
+          // Fixed label - smaller bullet point
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: const BoxDecoration(
-              color: AppTheme.hosiBrown,
-              border: Border(
-                  right: BorderSide(color: AppTheme.hosiPeach, width: 1)),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.hosiBrown : colorScheme.primary,
+              borderRadius: const BorderRadius.only(
+                topRight: Radius.circular(12),
+                bottomRight: Radius.circular(12),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 8,
+                  offset: const Offset(2, 2),
+                ),
+              ],
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.calendar_month_rounded,
-                    color: Colors.white, size: 18),
-                const SizedBox(height: 4),
+                Icon(Icons.calendar_today_rounded,
+                    color: Colors.white, size: 14),
+                const SizedBox(width: 6),
                 Text(
-                  'LIVE\nSCHEDULE',
-                  textAlign: TextAlign.center,
+                  'Masterclasses Schedule',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.0,
-                    fontSize: 9,
-                    height: 1.4,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -128,6 +137,7 @@ class _PartnershipMarqueeState extends State<PartnershipMarquee> {
                     session: sessions[i % sessions.length],
                     onTap: widget.onEnrollTap,
                     theme: theme,
+                    isDark: isDark,
                   );
                 },
               ),
@@ -302,11 +312,13 @@ class _SessionChip extends StatefulWidget {
   final _MasterclassSession session;
   final VoidCallback? onTap;
   final ThemeData theme;
+  final bool isDark;
 
   const _SessionChip({
     required this.session,
     required this.onTap,
     required this.theme,
+    required this.isDark,
   });
 
   @override
@@ -319,6 +331,7 @@ class _SessionChipState extends State<_SessionChip> {
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
+    final colorScheme = widget.theme.colorScheme;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -331,13 +344,13 @@ class _SessionChipState extends State<_SessionChip> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
             color: _hovered
-                ? AppTheme.hosiBrown.withValues(alpha: 0.9)
-                : Colors.white.withValues(alpha: 0.05),
+                ? (widget.isDark ? AppTheme.hosiBrown.withValues(alpha: 0.9) : colorScheme.primary.withValues(alpha: 0.2))
+                : (widget.isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.5)),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: _hovered
-                  ? AppTheme.hosiPeach
-                  : Colors.white.withValues(alpha: 0.1),
+                  ? (widget.isDark ? AppTheme.hosiPeach : colorScheme.primary)
+                  : (widget.isDark ? Colors.white.withValues(alpha: 0.1) : colorScheme.outline.withValues(alpha: 0.2)),
               width: 1,
             ),
           ),
@@ -348,13 +361,13 @@ class _SessionChipState extends State<_SessionChip> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppTheme.hosiPeach.withValues(alpha: 0.9),
+                  color: widget.isDark ? AppTheme.hosiPeach.withValues(alpha: 0.9) : colorScheme.primary.withValues(alpha: 0.8),
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Text(
                   s.dates,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: widget.isDark ? Colors.white : colorScheme.onPrimary,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.2,
@@ -365,8 +378,8 @@ class _SessionChipState extends State<_SessionChip> {
               // Course title
               Text(
                 s.title,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: widget.isDark ? Colors.white : colorScheme.onSurface,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -377,14 +390,14 @@ class _SessionChipState extends State<_SessionChip> {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: s.isProfessional
-                      ? const Color(0xFF1B5E20).withValues(alpha: 0.7)
-                      : const Color(0xFF0D47A1).withValues(alpha: 0.7),
+                      ? (widget.isDark ? const Color(0xFF1B5E20).withValues(alpha: 0.7) : Colors.green.withValues(alpha: 0.2))
+                      : (widget.isDark ? const Color(0xFF0D47A1).withValues(alpha: 0.7) : Colors.blue.withValues(alpha: 0.2)),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   s.isProfessional ? 'PRO' : 'TECH',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: widget.isDark ? Colors.white : colorScheme.onSurface,
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
@@ -396,7 +409,7 @@ class _SessionChipState extends State<_SessionChip> {
               Text(
                 '${s.flag} ${s.city}',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.6),
+                  color: widget.isDark ? Colors.white.withValues(alpha: 0.6) : colorScheme.onSurface.withValues(alpha: 0.7),
                   fontSize: 12,
                 ),
               ),
@@ -405,7 +418,9 @@ class _SessionChipState extends State<_SessionChip> {
               Icon(
                 Icons.arrow_forward_rounded,
                 size: 13,
-                color: _hovered ? Colors.white : AppTheme.hosiPeach,
+                color: _hovered 
+                    ? (widget.isDark ? Colors.white : colorScheme.primary)
+                    : (widget.isDark ? AppTheme.hosiPeach : colorScheme.outline),
               ),
             ],
           ),
