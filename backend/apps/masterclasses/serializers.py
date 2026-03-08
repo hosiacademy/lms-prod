@@ -17,14 +17,16 @@ class MasterclassSerializer(serializers.ModelSerializer):
     is_ongoing = serializers.ReadOnlyField()
 
     # Localized Pricing
-    price = LocalizedPriceField()
-    online_price = LocalizedPriceField(read_only=True) # Assuming this is a property
+    price_physical = LocalizedPriceField(source='price_physical')
+    price_online = LocalizedPriceField(source='price_online')
     currency = CurrencyField(read_only=True)
-    formatted_price = FormattedPriceField(source='*', price_field='price', read_only=True)
+    formatted_price_physical = FormattedPriceField(source='*', price_field='price_physical', read_only=True)
+    formatted_price_online = FormattedPriceField(source='*', price_field='price_online', read_only=True)
 
     # Add country alias for backward compatibility
     country = serializers.CharField(source='country_name', read_only=True)
-    price_usd = serializers.DecimalField(source='price', max_digits=10, decimal_places=2, read_only=True)
+    price_physical_usd = serializers.DecimalField(source='price_physical', max_digits=10, decimal_places=2, read_only=True)
+    price_online_usd = serializers.DecimalField(source='price_online', max_digits=10, decimal_places=2, read_only=True)
 
     class Meta:
         model = Masterclass
@@ -45,9 +47,10 @@ class MasterclassSerializer(serializers.ModelSerializer):
             'locations',  # Legacy field
             'start_date',
             'end_date',
-            'price',
-            'online_price',
-            'price_usd',  # Alias
+            'price_physical',
+            'price_online',
+            'price_physical_usd',  # Alias
+            'price_online_usd',  # Alias
             'currency',
             'status',
             'is_featured',
@@ -62,7 +65,8 @@ class MasterclassSerializer(serializers.ModelSerializer):
             'duration_days',
             'seats_remaining',
             'is_full',
-            'formatted_price',
+            'formatted_price_physical',
+            'formatted_price_online',
             'location_display',
             'is_upcoming',
             'is_past',
@@ -79,14 +83,16 @@ class MasterclassListSerializer(serializers.ModelSerializer):
     is_full = serializers.ReadOnlyField()
 
     # Localized Pricing
-    price = LocalizedPriceField()
-    online_price = LocalizedPriceField(read_only=True)
+    price_physical = LocalizedPriceField(source='price_physical')
+    price_online = LocalizedPriceField(source='price_online')
     currency = CurrencyField(read_only=True)
-    formatted_price = FormattedPriceField(source='*', price_field='price', read_only=True)
+    formatted_price_physical = FormattedPriceField(source='*', price_field='price_physical', read_only=True)
+    formatted_price_online = FormattedPriceField(source='*', price_field='price_online', read_only=True)
 
     # Aliases for backward compatibility
     country = serializers.CharField(source='country_name', read_only=True)
-    price_usd = serializers.DecimalField(source='price', max_digits=10, decimal_places=2, read_only=True)
+    price_physical_usd = serializers.DecimalField(source='price_physical', max_digits=10, decimal_places=2, read_only=True)
+    price_online_usd = serializers.DecimalField(source='price_online', max_digits=10, decimal_places=2, read_only=True)
 
     class Meta:
         model = Masterclass
@@ -105,10 +111,12 @@ class MasterclassListSerializer(serializers.ModelSerializer):
             'country',
             'country_name',
             'venue',
-            'price',
-            'online_price',
-            'formatted_price',
-            'price_usd',
+            'price_physical',
+            'price_online',
+            'formatted_price_physical',
+            'formatted_price_online',
+            'price_physical_usd',
+            'price_online_usd',
             'currency',
             'is_featured',
             'has_online_option',

@@ -35,7 +35,6 @@ import '../learnerships/learnership_enrollment_page.dart';
 import '../industry_training/industry_training_enrollment_page.dart';
 import '../custom_selection/custom_selection_page.dart';
 import '../splash/splash_modal.dart';
-import '../splash/signin_prompt_modal.dart';
 import '../../../core/services/concierge_manager.dart';
 import '../../widgets/panels/cart_panel.dart';
 
@@ -66,7 +65,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final TextEditingController _searchController = TextEditingController();
   bool _showLoginSheet = false;
   bool _showSplashModal = false;
-  bool _showSignInPrompt = false;
   bool _isTrainingMenuVisible = false;
   bool _showCartPanel = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -137,11 +135,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
   }
 
-  void _onSignInPromptClose() {
-    if (_isDisposed || !mounted) return;
-    setState(() => _showSignInPrompt = false);
-  }
-
   void _populateAISearch(String prompt) {
     if (_isDisposed || !mounted) return;
     setState(() => _searchController.text = prompt);
@@ -202,7 +195,24 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   void _onNavigate(String route) {
     hideOverlayImmediately();
-    context.go(route);
+    
+    // Handle enrollment pathway routes
+    switch (route) {
+      case '/enroll/corporate':
+        _showEnrollmentPage(context, const CombinedMasterclassPage());
+        break;
+      case '/enroll/learnerships':
+        _showEnrollmentPage(context, const LearnershipEnrollmentPage());
+        break;
+      case '/enroll/industry':
+        _showEnrollmentPage(context, const IndustryTrainingEnrollmentPage());
+        break;
+      case '/enroll/custom':
+        _showEnrollmentPage(context, const CustomSelectionPage());
+        break;
+      default:
+        context.go(route);
+    }
   }
 
   void _navigateToEnrollment(String route) {
@@ -477,10 +487,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   onCartPressed: _toggleCartPanel,
                   onPathwaysTap: scrollToPathways,
                 ),
-                if (!_isTrainingMenuVisible)
-                  PartnershipMarquee(
-                    onEnrollTap: () => _navigateToEnrollment('/enroll/corporate'),
-                  ),
+                // Masterclass Marquee - Always visible as constant feature
+                PartnershipMarquee(
+                  onEnrollTap: () => _navigateToEnrollment('/enroll/corporate'),
+                ),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(
@@ -868,19 +878,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ],
           if (_showSplashModal)
             Positioned.fill(child: SplashModal(onComplete: _onSplashComplete)),
-          if (_showSignInPrompt && !_showSplashModal)
-            Positioned.fill(
-              child: SignInPromptModal(
-                onSignIn: () {
-                  if (!_isDisposed && mounted) {
-                    setState(() => _showSignInPrompt = false);
-                    _toggleLoginSheet();
-                  }
-                },
-                onExplore: _onSignInPromptClose,
-                onClose: _onSignInPromptClose,
-              ),
-            ),
           if (_showLoginSheet)
             Positioned.fill(
               child: GestureDetector(

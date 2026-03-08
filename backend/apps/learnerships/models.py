@@ -294,10 +294,116 @@ class LearnershipEnrollment(models.Model):
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     dropped_out_at = models.DateTimeField(null=True, blank=True)
-    
+
     # Active flag (legacy support)
     active = models.BooleanField(default=True)
-    
+
+    # ===== ACADEMIC & EMPLOYMENT INFORMATION (For SETA Compliance) =====
+    highest_qualification = models.CharField(max_length=255, blank=True)
+    qualification_institution = models.CharField(max_length=255, blank=True)
+    qualification_year = models.CharField(max_length=10, blank=True)
+    education_level = models.CharField(max_length=100, blank=True)
+    employer = models.CharField(max_length=255, blank=True)
+    job_title = models.CharField(max_length=255, blank=True)
+    employment_status = models.CharField(
+        max_length=50,
+        blank=True,
+        choices=[
+            ('employed', 'Employed'),
+            ('unemployed', 'Unemployed'),
+            ('student', 'Student'),
+            ('self_employed', 'Self Employed'),
+        ]
+    )
+    monthly_income = models.CharField(max_length=50, blank=True, help_text='For SETA reporting')
+    existing_skills = models.TextField(blank=True)
+
+    # ===== DEMOGRAPHICS (For SETA/Employment Equity Reporting) =====
+    race = models.CharField(max_length=50, blank=True)
+    disability = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=[('yes', 'Yes'), ('no', 'No')]
+    )
+    nationality = models.CharField(max_length=100, blank=True)
+
+    # ===== NEXT OF KIN =====
+    next_of_kin_name = models.CharField(max_length=255, blank=True)
+    next_of_kin_phone = models.CharField(max_length=50, blank=True)
+    next_of_kin_relationship = models.CharField(max_length=100, blank=True)
+    next_of_kin_email = models.EmailField(blank=True, max_length=254)
+    next_of_kin_address = models.TextField(blank=True)
+
+    # ===== MEDICAL & ACCESSIBILITY =====
+    medical_conditions = models.TextField(blank=True)
+    allergies = models.TextField(blank=True)
+    medications = models.TextField(blank=True)
+    accessibility_needs = models.TextField(blank=True)
+
+    # ===== LEARNING SUPPORT =====
+    requires_learning_support = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=[('yes', 'Yes'), ('no', 'No')]
+    )
+    learning_support_details = models.TextField(blank=True)
+    has_previous_learnership_experience = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=[('yes', 'Yes'), ('no', 'No')]
+    )
+    previous_learnership_details = models.TextField(blank=True)
+
+    # ===== DOCUMENTATION CHECKLIST =====
+    has_id_copy = models.BooleanField(default=False)
+    has_qualification_certificates = models.BooleanField(default=False)
+    has_proof_of_residence = models.BooleanField(default=False)
+    has_cv = models.BooleanField(default=False)
+    has_motivational_letter = models.BooleanField(default=False)
+
+    # ===== PAYMENT & FUNDING =====
+    funding_source = models.CharField(
+        max_length=50,
+        blank=True,
+        choices=[
+            ('self_funded', 'Self Funded'),
+            ('company_funded', 'Company Funded'),
+            ('seta', 'SETA'),
+            ('nsfas', 'NSFAS'),
+            ('other', 'Other'),
+        ]
+    )
+    company_vat_number = models.CharField(max_length=100, blank=True)
+    purchase_order_number = models.CharField(max_length=100, blank=True)
+
+    # ===== DEBIT ORDER DETAILS =====
+    requires_debit_order = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=[('yes', 'Yes'), ('no', 'No')]
+    )
+    bank_name = models.CharField(max_length=100, blank=True)
+    bank_account_number = models.CharField(max_length=50, blank=True)
+    bank_branch_code = models.CharField(max_length=20, blank=True)
+    bank_account_type = models.CharField(
+        max_length=20,
+        blank=True,
+        choices=[
+            ('savings', 'Savings'),
+            ('cheque', 'Cheque/Current'),
+        ]
+    )
+    bank_account_holder_name = models.CharField(max_length=255, blank=True)
+
+    # ===== DECLARATIONS =====
+    terms_accepted = models.BooleanField(default=False)
+    data_protection_accepted = models.BooleanField(default=False)
+    certification_declaration_accepted = models.BooleanField(default=False)
+    seta_declaration_accepted = models.BooleanField(default=False)
+
+    # ===== ADDITIONAL =====
+    referral_source = models.CharField(max_length=255, blank=True, help_text='How did you hear about us')
+
     # Metadata for additional data
     metadata = models.JSONField(default=dict, blank=True)
 

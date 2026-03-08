@@ -8,6 +8,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/config/payment_config.dart';
 import '../../../core/config/payment_sandbox_data.dart';
 import 'payment_result_pages.dart';
+import 'cash_payment_instructions_page.dart';
 
 class PaymentProviderSelectionPage extends StatefulWidget {
   final String reference; // from initiatePayment
@@ -205,39 +206,55 @@ class _PaymentProviderSelectionPageState
     setState(() => _isProcessing = true);
 
     try {
-      final provisional = await ApiClient.createProvisionalEnrollment(
+      // First, show the comprehensive cash payment instructions
+      final confirmed = await CashPaymentInstructionsPage.show(
+        context,
+        enrollmentType: widget.programType,
         programId: widget.programId,
-        type: widget.programType,
-        userData: widget.enrollmentPayload ?? {},
-        method: _selectedMethod ?? 'cash',
+        programTitle: widget.paymentMetadata?['program_title'] as String? ?? 'Selected Programme',
+        reference: widget.reference,
         amount: widget.amount,
+        currency: widget.currency,
       );
-
-      final reference = provisional['reference'] as String?;
-      final expiresAt = provisional['expires_at'] as String?;
 
       if (!mounted) return;
 
-      final trainingTitle =
-          provisional['training_title'] as String? ?? 'Training Program';
-      final trainingDate = provisional['training_date'] as String?;
+      // If user confirmed they'll visit the office, create provisional enrollment
+      if (confirmed == true) {
+        final provisional = await ApiClient.createProvisionalEnrollment(
+          programId: widget.programId,
+          type: widget.programType,
+          userData: widget.enrollmentPayload ?? {},
+          method: _selectedMethod ?? 'cash',
+          amount: widget.amount,
+        );
 
-      final confirmed = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
-              const SizedBox(width: 12),
-              const Expanded(child: Text('Cash Payment – IMPORTANT')),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+        final reference = provisional['reference'] as String?;
+        final expiresAt = provisional['expires_at'] as String?;
+
+        if (!mounted) return;
+
+        final trainingTitle =
+            provisional['training_title'] as String? ?? 'Training Program';
+        final trainingDate = provisional['training_date'] as String?;
+
+        // Show success dialog with reference details
+        final completed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: Row(
               children: [
+                Icon(Icons.check_circle, color: Colors.green, size: 28),
+                const SizedBox(width: 12),
+                const Expanded(child: Text('Payment Reference Generated')),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(

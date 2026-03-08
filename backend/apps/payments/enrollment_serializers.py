@@ -54,7 +54,7 @@ class EnrollmentSerializer(serializers.ModelSerializer):
             'education_level',
             'institution',
 
-            # Emergency contact
+            # Emergency contact (basic - kept for backward compatibility)
             'emergency_contact_name',
             'emergency_contact_phone',
             'emergency_contact_relationship',
@@ -64,13 +64,80 @@ class EnrollmentSerializer(serializers.ModelSerializer):
             'accessibility_needs',
             'additional_notes',
 
+            # ===== NEW: ACADEMIC & EMPLOYMENT INFORMATION (For SETA Compliance) =====
+            'highest_qualification',
+            'qualification_institution',
+            'qualification_year',
+            'employer',
+            'job_title',
+            'employment_status',
+            'monthly_income',
+            'existing_skills',
+
+            # ===== NEW: DEMOGRAPHICS (For SETA/Employment Equity Reporting) =====
+            'race',
+            'disability',
+            'nationality',
+
+            # ===== NEW: NEXT OF KIN (Comprehensive) =====
+            'next_of_kin_name',
+            'next_of_kin_phone',
+            'next_of_kin_relationship',
+            'next_of_kin_email',
+            'next_of_kin_address',
+
+            # ===== NEW: MEDICAL & ACCESSIBILITY =====
+            'medical_conditions',
+            'allergies',
+            'medications',
+
+            # ===== NEW: LEARNING SUPPORT =====
+            'requires_learning_support',
+            'learning_support_details',
+            'has_previous_learnership_experience',
+            'previous_learnership_details',
+
+            # ===== NEW: DOCUMENTATION CHECKLIST =====
+            'has_id_copy',
+            'has_qualification_certificates',
+            'has_proof_of_residence',
+            'has_cv',
+            'has_motivational_letter',
+
+            # ===== NEW: PAYMENT & FUNDING =====
+            'funding_source',
+            'company_vat_number',
+            'purchase_order_number',
+
+            # ===== NEW: DEBIT ORDER DETAILS =====
+            'requires_debit_order',
+            'bank_name',
+            'bank_account_number',
+            'bank_branch_code',
+            'bank_account_type',
+            'bank_account_holder_name',
+
+            # ===== NEW: LEGAL DECLARATIONS =====
+            'data_protection_accepted',
+            'certification_declaration_accepted',
+            'seta_declaration_accepted',
+
+            # ===== NEW: ADDITIONAL FIELDS =====
+            'referral_source',
+            'prerequisites_verified',
+            'verification_notes',
+            'verified_by',
+            'verified_at',
+            'confirmed_at',
+            'dropped_out_at',
+
             # Pricing
             'enrollment_fee',
             'currency',
             'discount_applied',
             'final_amount',
 
-            # Terms
+            # Terms (basic)
             'terms_accepted',
             'terms_accepted_at',
 
@@ -81,7 +148,7 @@ class EnrollmentSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['enrollment_code', 'status', 'created_at', 'updated_at', 'terms_accepted_at']
+        read_only_fields = ['enrollment_code', 'status', 'created_at', 'updated_at', 'terms_accepted_at', 'verified_by', 'verified_at', 'confirmed_at', 'dropped_out_at']
 
     def get_enrolled_item_name(self, obj):
         """Get the name of the enrolled training"""
@@ -148,11 +215,14 @@ class EnrollmentSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         """
-        Cross-field validation - Enforce ALL required fields for complete user profile
+        Cross-field validation - Enforce ALL required fields for complete user profile.
+        
+        For ACTUAL ENROLLMENT (production), additional SETA compliance and legal 
+        declaration fields are required.
         """
         request = self.context.get('request')
 
-        # List of REQUIRED fields for user validation
+        # List of REQUIRED fields for user validation (basic - always required)
         required_fields = {
             'learner_full_name': 'Full Name',
             'learner_email': 'Email Address',
@@ -184,6 +254,39 @@ class EnrollmentSerializer(serializers.ModelSerializer):
                 'required_fields': f"The following required fields are missing or empty: {', '.join(missing_fields)}. "
                                   f"All personal information must be provided before proceeding to payment."
             })
+
+        # ===== ACTUAL ENROLLMENT: Additional required fields for SETA compliance =====
+        # These are required for actual production enrollment (not for testing)
+        enrollment_type = data.get('enrollment_type')
+        
+        # For learnerships, additional fields are mandatory
+        if enrollment_type == 'learnership':
+            seta_required_fields = {
+                'race': 'Race/Ethnicity (for employment equity reporting)',
+                'nationality': 'Nationality',
+                'employment_status': 'Employment Status',
+                'highest_qualification': 'Highest Qualification',
+                'next_of_kin_name': 'Next of Kin Name',
+                'next_of_kin_phone': 'Next of Kin Phone',
+                'terms_accepted': 'Terms & Conditions Acceptance',
+                'data_protection_accepted': 'Data Protection Declaration',
+            }
+            
+            missing_seta_fields = []
+            for field_name, field_label in seta_required_fields.items():
+                value = data.get(field_name)
+                # For boolean fields, check if explicitly set
+                if field_name in ['terms_accepted', 'data_protection_accepted']:
+                    if value is not True:
+                        missing_seta_fields.append(field_label)
+                elif not value or (isinstance(value, str) and not value.strip()):
+                    missing_seta_fields.append(field_label)
+            
+            if missing_seta_fields:
+                raise serializers.ValidationError({
+                    'seta_compliance': f"The following SETA compliance fields are required for learnership enrollment: {', '.join(missing_seta_fields)}. "
+                                      f"These are mandatory for actual enrollment and accreditation reporting."
+                })
 
         # Validate email format
         learner_email = data.get('learner_email', '').strip()

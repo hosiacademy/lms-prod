@@ -134,7 +134,6 @@ class Command(BaseCommand):
     def create_test_student(self, country_code, config, country, force=False):
         """Create test student with realistic demographic data"""
         
-        import random
         student_num = random.randint(1000, 9999)
         username = f'test_student_{country_code.lower()}_{student_num}'
         email = f'test.{student_num}.{country_code.lower()}@test.hosi.academy'
@@ -210,10 +209,9 @@ class Command(BaseCommand):
         )
         
         self.stdout.write(f'    ✓ Payment: {payment.amount} {config["currency"]} via {provider.label}')
-        
+
         # Step 3: Create enrollment with ALL required demographic/compliance fields
         # This tests if the schema supports actual enrollment data capture
-        import random
         enrollment = LearnershipEnrollment.objects.create(
             programme=programme,
             user=student,

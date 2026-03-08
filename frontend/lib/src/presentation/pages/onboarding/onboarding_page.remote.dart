@@ -27,7 +27,6 @@ import '../learnerships/learnership_enrollment_page.dart';
 import '../industry_training/industry_training_enrollment_page.dart';
 import '../custom_selection/custom_selection_page.dart';
 import '../splash/splash_modal.dart';
-import '../splash/signin_prompt_modal.dart';
 
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
@@ -55,7 +54,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final TextEditingController _searchController = TextEditingController();
   bool _showLoginSheet = false;
   bool _showSplashModal = false;
-  bool _showSignInPrompt = false;
   bool _isTrainingMenuVisible = false;
 
   @override
@@ -103,11 +101,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
     if (!_isDisposed && mounted) {
       setState(() => _showSplashModal = false);
     }
-  }
-
-  void _onSignInPromptClose() {
-    if (_isDisposed || !mounted) return;
-    setState(() => _showSignInPrompt = false);
   }
 
   void _populateAISearch(String prompt) {
@@ -590,18 +583,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ],
           if (_showSplashModal)
             Positioned.fill(child: SplashModal(onComplete: _onSplashComplete)),
-          if (_showSignInPrompt && !_showSplashModal)
-            Positioned.fill(
-              child: SignInPromptModal(
-                onSignIn: () {
-                  if (!_isDisposed && mounted) {
-                    setState(() => _showSignInPrompt = false);
-                    _toggleLoginSheet();
-                  }
-                },
-                onClose: _onSignInPromptClose,
-              ),
-            ),
           if (_showLoginSheet)
             Positioned.fill(
               child: GestureDetector(

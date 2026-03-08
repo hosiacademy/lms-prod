@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../data/models/course.dart';
 import '../../../core/api/api_client.dart';
-import '../../widgets/panels/bulk_enrollment_panel.dart';
 import '../../widgets/headers/enrollment_page_header.dart';
 import '../../../core/services/concierge_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/currency_service.dart';
 import '../../widgets/aicerts/aicerts_image_widget.dart';
+import '../../widgets/modals/multi_step_enrollment_modal.dart';
 
 class IndustryTrainingEnrollmentPage extends StatefulWidget {
   final bool embedMode;
@@ -164,10 +164,25 @@ class _IndustryTrainingEnrollmentPageState
     return courses;
   }
 
-  void _showBulkPanel(Course course) {
+  void _showEnrollmentModal(Course course) {
+    // Show the multi-step enrollment modal for industry/role-based courses
     showDialog(
       context: context,
-      builder: (ctx) => BulkEnrollmentPanel(courses: [course]),
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return MultiStepEnrollmentModal(
+          courses: [course],
+          onEnrollmentComplete: () {
+            Navigator.of(context).pop();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Enrollment submitted successfully!'),
+                backgroundColor: Colors.green,
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -289,7 +304,7 @@ class _IndustryTrainingEnrollmentPageState
                               final course = _filteredCourses[i];
                               return _CourseCard(
                                 course: course,
-                                onEnroll: () => _showBulkPanel(course),
+                                onEnroll: () => _showEnrollmentModal(course),
                                 onAskAI: () => ConciergeService.setPrompt(
                                     'Tell me about ${course.title} industry training course.'),
                               );

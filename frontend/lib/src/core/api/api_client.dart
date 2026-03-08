@@ -199,7 +199,24 @@ class ApiClient {
       'metadata': metadata,
     };
 
-    final response = await post('/api/v1/enrollments/finalize/', data: payload);
+    final response =
+        await post('/api/v1/payments/enrollments/finalize/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getCashPaymentInstructions({
+    required String enrollmentType,
+    required String programId,
+    required String programTitle,
+  }) async {
+    final response = await get(
+      '/api/v1/payments/enrollments/cash-payment-instructions/',
+      queryParameters: {
+        'enrollment_type': enrollmentType,
+        'program_id': programId,
+        'program_title': programTitle,
+      },
+    );
     return response.data as Map<String, dynamic>;
   }
 

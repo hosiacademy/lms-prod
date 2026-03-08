@@ -421,7 +421,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
       builder: (context) => Container(
         height: MediaQuery.of(context).size.height * 0.85,
         decoration: BoxDecoration(
-          color: colors.surface,
+          color: colors.surface.withValues(alpha: 0.95),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: [
             BoxShadow(
@@ -584,7 +584,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                         icon: Icons.psychology_rounded,
                         color: colors.primary,
                         options: [
-                          _MenuOption('Corporate Training', () {
+                          _MenuOption('Masterclasses', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/corporate');
                           }),
@@ -592,7 +592,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/learnerships');
                           }),
-                          _MenuOption('Industry & Role Based Training', () {
+                          _MenuOption('Industry Training', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/industry');
                           }),
@@ -612,7 +612,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                         icon: Icons.security_rounded,
                         color: Colors.red.shade700,
                         options: [
-                          _MenuOption('Corporate Training', () {
+                          _MenuOption('Masterclasses', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/corporate');
                           }),
@@ -620,7 +620,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/learnerships');
                           }),
-                          _MenuOption('Industry & Role Based Training', () {
+                          _MenuOption('Industry Training', () {
                             Navigator.pop(context);
                             widget.onNavigate('/enroll/industry');
                           }),

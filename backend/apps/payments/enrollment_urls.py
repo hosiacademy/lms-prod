@@ -12,6 +12,8 @@ from .enrollment_views import (
     quick_enroll,
     FinalizeEnrollmentView
 )
+from .cash_payment_views import CashPaymentInstructionsView
+
 # Create routers
 router = DefaultRouter()
 router.register(r'enrollments', EnrollmentViewSet, basename='enrollment')
@@ -40,6 +42,13 @@ urlpatterns = [
         'finalize/',
         FinalizeEnrollmentView.as_view(),
         name='finalize-enrollment'
+    ),
+
+    # Cash Payment Instructions
+    path(
+        'cash-payment-instructions/',
+        CashPaymentInstructionsView.as_view(),
+        name='cash-payment-instructions'
     ),
 
     # Provisional Enrollment (Legacy/Cash/Manual)
