@@ -150,6 +150,17 @@ class Message(models.Model):
         help_text=_("Additional message metadata")
     )
 
+    # BBB Session Integration
+    bbb_session = models.ForeignKey(
+        'bbb_integration.LiveSession',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='chat_messages',
+        verbose_name=_("BBB Session"),
+        help_text=_("Linked BBB live session for session announcements and reminders")
+    )
+
     type = models.BooleanField(
         default=True,
         verbose_name=_("Message Type"),
@@ -440,7 +451,24 @@ class ChatRoom(models.Model):
         related_name='last_in_room',
         verbose_name=_("Last Message")
     )
-    
+
+    # BBB Session Integration - Store upcoming session info
+    upcoming_bbb_session = models.ForeignKey(
+        'bbb_integration.LiveSession',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='chat_rooms',
+        verbose_name=_("Upcoming BBB Session"),
+        help_text=_("Next scheduled BBB session for this course")
+    )
+    bbb_session_info = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("BBB Session Info"),
+        help_text=_("Cached BBB session data for quick display")
+    )
+
     class Meta:
         db_table = 'communication_chatroom'
         verbose_name = _("Chat Room")

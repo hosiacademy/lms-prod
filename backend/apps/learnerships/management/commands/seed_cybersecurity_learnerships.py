@@ -138,6 +138,7 @@ PROGRAMMES = [
         "certifications": ["CompTIA PenTest+", "eWPT", "OSWE", "OSEP"],
         "career_outcomes": "Bug Bounty Hunter, Application Security Tester",
         "target_audience": "Learners with web development skills looking to move into security.",
+        "active": False,  # Not yet offered
     },
 ]
 

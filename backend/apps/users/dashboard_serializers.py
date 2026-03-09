@@ -33,22 +33,73 @@ class ChatRoomSerializer(serializers.Serializer):
             op = room.participants.exclude(user=current_user).select_related('user').first()
             if op:
                 other = {'id': op.user.id, 'name': op.user.name or op.user.email, 'email': op.user.email, 'role': 'student' if op.user.role_id == 3 else 'instructor'}
+        
+        # Get BBB session info for this chat room
+        bbb_session_data = None
+        if room.upcoming_bbb_session:
+            session = room.upcoming_bbb_session
+            bbb_session_data = {
+                'id': session.id,
+                'session_id': session.session_id,
+                'meeting_id': session.meeting_id,
+                'title': session.title,
+                'scheduled_start': session.scheduled_start.isoformat(),
+                'scheduled_end': session.scheduled_end.isoformat(),
+                'duration_minutes': session.duration_minutes,
+                'status': session.status,
+                'is_live': session.status == 'live',
+                'is_upcoming': session.status == 'scheduled',
+                'join_url': f'/api/v1/bbb/sessions/{session.id}/join/',
+            }
+        elif room.bbb_session_info:
+            bbb_session_data = room.bbb_session_info
+        
+        # Check for BBB session messages in this room
+        from apps.bbb_integration.models import LiveSession
+        bbb_messages = Message.objects.filter(
+            chat_room=room, 
+            bbb_session__isnull=False
+        ).select_related('bbb_session').order_by('-created_at')[:3]
+        
+        recent_bbb_sessions = []
+        for msg in bbb_messages:
+            if msg.bbb_session and msg.bbb_session.id not in [s['id'] for s in recent_bbb_sessions]:
+                session = msg.bbb_session
+                recent_bbb_sessions.append({
+                    'id': session.id,
+                    'session_id': session.session_id,
+                    'meeting_id': session.meeting_id,
+                    'title': session.title,
+                    'scheduled_start': session.scheduled_start.isoformat(),
+                    'scheduled_end': session.scheduled_end.isoformat(),
+                    'duration_minutes': session.duration_minutes,
+                    'status': session.status,
+                    'is_live': session.status == 'live',
+                    'is_upcoming': session.status == 'scheduled',
+                    'instructor_name': session.instructor.name if session.instructor else 'TBD',
+                    'join_url': f'/api/v1/bbb/sessions/{session.id}/join/',
+                    'message_preview': msg.message[:100] if msg else None,
+                })
+        
         return {
             'id': room.id, 'name': room.name, 'description': room.description, 'chat_type': room.chat_type,
             'course_app': room.course_app, 'course_model': room.course_model, 'course_id': room.course_id, 'course_title': room.course_title,
             'unread_count': unread, 'other_participant': other,
-            'last_message': {'id': last_msg.id, 'message': last_msg.message[:100] if last_msg else None, 'sender_name': last_msg.sender.name if last_msg and last_msg.sender else None, 'created_at': last_msg.created_at.isoformat() if last_msg else None} if last_msg else None,
+            'last_message': {'id': last_msg.id, 'message': last_msg.message[:100] if last_msg else None, 'sender_name': last_msg.sender.name if last_msg and last_msg.sender else None, 'created_at': last_msg.created_at.isoformat() if last_msg else None, 'bbb_session_id': last_msg.bbb_session.id if last_msg and last_msg.bbb_session else None} if last_msg else None,
+            'upcoming_bbb_session': bbb_session_data,
+            'recent_bbb_sessions': recent_bbb_sessions,
             'updated_at': room.updated_at.isoformat(),
         }
 
 
 class InstructorDashboardSerializer(serializers.Serializer):
-    """Instructor dashboard - ALL 4 PATHWAYS + AICERTS"""
+    """Instructor dashboard - ALL 4 PATHWAYS + AICERTS + BBB SESSIONS"""
     def to_representation(self, user):
         return {
             'role': 'instructor',
             'profile': self._get_profile(user),
             'assigned_learnerships': self._get_learnerships(user),
+            'bbb_sessions': self._get_bbb_sessions(user),
             'students': self._get_students(user),
             'chatrooms': self._get_chatrooms(user),
             'stats': self._get_stats(user),
@@ -75,6 +126,61 @@ class InstructorDashboardSerializer(serializers.Serializer):
                  'start_date': lp.start_date.isoformat() if lp.start_date else None,
                  'end_date': lp.end_date.isoformat() if lp.end_date else None,
                  'student_count': lp.current_participants, 'active': lp.active} for lp in lps]
+
+    def _get_bbb_sessions(self, user):
+        """Get BBB sessions for instructor - upcoming and live sessions"""
+        from apps.bbb_integration.models import LiveSession, SessionInvitation
+        from django.utils import timezone
+        from datetime import timedelta
+        
+        now = timezone.now()
+        sessions = []
+        
+        # Get upcoming/live sessions for courses this instructor teaches
+        # Using FacilitatorProfile -> LearnershipProgramme link
+        try:
+            facilitator_profile = user.facilitator_profile
+            # Sessions from learnerships where user is instructor
+            learner_sessions = LiveSession.objects.filter(
+                course_type='learnership',
+                course_id__in=LearnershipProgramme.objects.filter(instructor=user, active=True).values_list('id', flat=True),
+                scheduled_start__gte=now - timedelta(hours=2),  # Include recently started sessions
+                status__in=['scheduled', 'live']
+            ).select_related('bbb_server').order_by('scheduled_start')
+            
+            for session in learner_sessions:
+                # Get invited/enrolled students for this session
+                invited_students = SessionInvitation.objects.filter(
+                    session=session, 
+                    status__in=['sent', 'opened', 'joined']
+                ).count()
+                
+                sessions.append({
+                    'id': session.id,
+                    'session_id': session.session_id,
+                    'meeting_id': session.meeting_id,
+                    'title': session.title,
+                    'description': session.description,
+                    'course_id': session.course_id,
+                    'course_type': session.course_type,
+                    'instructor_name': user.name or user.email,
+                    'scheduled_start': session.scheduled_start.isoformat(),
+                    'scheduled_end': session.scheduled_end.isoformat(),
+                    'duration_minutes': session.duration_minutes,
+                    'status': session.status,
+                    'is_live': session.status == 'live',
+                    'is_upcoming': session.status == 'scheduled',
+                    'invited_students_count': invited_students,
+                    'max_participants': session.max_participants,
+                    'moderator_password': session.moderator_password,
+                    'attendee_password': session.attendee_password,
+                    'join_url': f'/api/v1/bbb/sessions/{session.id}/join/',
+                    'start_url': f'/api/v1/bbb/sessions/{session.id}/start/',
+                })
+        except Exception:
+            pass  # No facilitator profile or no sessions
+        
+        return sessions
 
     def _get_students(self, user):
         """Get ALL students from instructor's learnerships + existing chat rooms"""
@@ -140,10 +246,12 @@ class InstructorDashboardSerializer(serializers.Serializer):
 
 
 class StudentDashboardSerializer(serializers.Serializer):
-    """Student dashboard - ALL 4 PATHWAYS"""
+    """Student dashboard - ALL 4 PATHWAYS + BBB SESSIONS"""
     def to_representation(self, user):
         return {'role': 'student', 'profile': self._get_profile(user),
-            'enrollments': self._get_enrollments(user), 'chatrooms': self._get_chatrooms(user),
+            'enrollments': self._get_enrollments(user),
+            'bbb_sessions': self._get_bbb_sessions(user),
+            'chatrooms': self._get_chatrooms(user),
             'learning_progress': self._get_progress(user), 'stats': self._get_stats(user)}
 
     def _get_profile(self, user):
@@ -201,6 +309,104 @@ class StudentDashboardSerializer(serializers.Serializer):
             enrollments.append({'id': e.programme.id if e.programme else None, 'title': e.programme.title if e.programme else 'Custom Course',
                 'type': 'custom_selection', 'status': e.status, 'instructor': 'Hosi Academy'})
         return enrollments
+
+    def _get_bbb_sessions(self, user):
+        """Get BBB sessions for student - sessions they're invited to or enrolled in courses"""
+        from apps.bbb_integration.models import LiveSession, SessionInvitation
+        from apps.learnerships.models import LearnershipEnrollment, LearnershipProgramme
+        from django.utils import timezone
+        from datetime import timedelta
+        
+        now = timezone.now()
+        sessions = []
+        seen_session_ids = set()
+        
+        # 1. Get sessions from SessionInvitations (direct invites)
+        invitations = SessionInvitation.objects.filter(
+            email=user.email,
+            status__in=['sent', 'opened', 'joined']
+        ).select_related('session__bbb_server')
+        
+        for invitation in invitations:
+            session = invitation.session
+            if session.id in seen_session_ids:
+                continue
+            seen_session_ids.add(session.id)
+            
+            sessions.append({
+                'id': session.id,
+                'session_id': session.session_id,
+                'meeting_id': session.meeting_id,
+                'title': session.title,
+                'description': session.description,
+                'course_id': session.course_id,
+                'course_type': session.course_type,
+                'instructor_name': session.instructor.name if session.instructor else 'TBD',
+                'scheduled_start': session.scheduled_start.isoformat(),
+                'scheduled_end': session.scheduled_end.isoformat(),
+                'duration_minutes': session.duration_minutes,
+                'status': session.status,
+                'is_live': session.status == 'live',
+                'is_upcoming': session.status == 'scheduled',
+                'invitation_status': invitation.status,
+                'invitation_token': invitation.invitation_token,
+                'max_participants': session.max_participants,
+                'attendee_password': session.attendee_password,
+                'join_url': f'/api/v1/bbb/sessions/{session.id}/join/',
+                'accept_invitation_url': f'/api/v1/bbb/student/accept_invitation/',
+            })
+        
+        # 2. Get sessions from enrolled learnerships (even without direct invitation)
+        enrolled_programme_ids = list(LearnershipEnrollment.objects.filter(
+            user=user, active=True
+        ).values_list('programme_id', flat=True))
+        
+        if enrolled_programme_ids:
+            learner_sessions = LiveSession.objects.filter(
+                course_type='learnership',
+                course_id__in=enrolled_programme_ids,
+                scheduled_start__gte=now - timedelta(hours=2),
+                scheduled_start__lte=now + timedelta(days=30),  # Next 30 days
+                status__in=['scheduled', 'live']
+            ).select_related('instructor', 'bbb_server').order_by('scheduled_start')
+            
+            for session in learner_sessions:
+                if session.id in seen_session_ids:
+                    continue
+                seen_session_ids.add(session.id)
+                
+                # Check if student has accepted invitation
+                invitation = SessionInvitation.objects.filter(
+                    session=session, email=user.email
+                ).first()
+                
+                sessions.append({
+                    'id': session.id,
+                    'session_id': session.session_id,
+                    'meeting_id': session.meeting_id,
+                    'title': session.title,
+                    'description': session.description,
+                    'course_id': session.course_id,
+                    'course_type': session.course_type,
+                    'instructor_name': session.instructor.name if session.instructor else 'TBD',
+                    'scheduled_start': session.scheduled_start.isoformat(),
+                    'scheduled_end': session.scheduled_end.isoformat(),
+                    'duration_minutes': session.duration_minutes,
+                    'status': session.status,
+                    'is_live': session.status == 'live',
+                    'is_upcoming': session.status == 'scheduled',
+                    'invitation_status': invitation.status if invitation else 'auto_enrolled',
+                    'invitation_token': invitation.invitation_token if invitation else None,
+                    'max_participants': session.max_participants,
+                    'attendee_password': session.attendee_password,
+                    'join_url': f'/api/v1/bbb/sessions/{session.id}/join/',
+                    'accept_invitation_url': f'/api/v1/bbb/student/accept_invitation/' if invitation else None,
+                })
+        
+        # Sort by scheduled start time
+        sessions.sort(key=lambda x: x['scheduled_start'])
+        
+        return sessions
 
     def _get_chatrooms(self, user):
         from apps.communication.models import ChatRoom, ChatParticipant

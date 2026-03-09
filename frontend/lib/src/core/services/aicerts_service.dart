@@ -3,6 +3,7 @@ import '../../data/models/course.dart';
 import 'currency_service.dart';
 import 'aicerts_image_service.dart';
 import '../config/environment.dart';
+import '../constants/pricing_constants.dart';
 
 class AICertsService {
   static final Dio _dio = Dio(BaseOptions(
@@ -24,7 +25,7 @@ class AICertsService {
       try {
         attempts++;
         // Use backend API to avoid CORS issues
-        final response = await _dio.get('/api/v1/courses/courses/', 
+        final response = await _dio.get('/api/v1/courses/courses/',
           queryParameters: {
             'format': 'json',
             'cb': DateTime.now().millisecondsSinceEpoch.toString(),
@@ -50,9 +51,19 @@ class AICertsService {
     return _cachedToCourseList(_cachedCourses ?? []);
   }
 
+  /// HARDENED: Convert AICERTS courses to Course list with proper pricing
+  /// Prices are calculated from PricingConstants, never from backend
   static List<Course> _cachedToCourseList(List<AICertsCourse> aicertsCourses) {
     return aicertsCourses.map((ac) {
-      final basePrice = ac.price ?? 199.0;
+      // HARDENED: Calculate price from stream type, not from backend
+      // Zero out existing prices and use our pricing model
+      final basePriceUsd = PricingConstants.getAICertsPrice(
+        streamType: ac.streamType ?? 'professional',
+      );
+      
+      // HARDENED: Always convert to local currency, never show USD
+      final localPrice = CurrencyService.instance.formatUSDAmount(basePriceUsd);
+      
       return Course(
         id: 'aicerts_${ac.id}',
         title: ac.title,
@@ -60,10 +71,14 @@ class AICertsService {
         description: ac.description,
         featureImageUrl: AICERTSImageService.getFeatureImageUrl(ac.imageUrl),
         certificateBadgeUrl: AICERTSImageService.getCertificateBadgeUrl(ac.certificateImageUrl),
-        price: basePrice,
-        localPrice: CurrencyService.instance.formatPrice(CurrencyService.instance.convertFromUSD(basePrice)),
+        // Store USD price for calculations, but display uses localPrice
+        price: basePriceUsd,
+        // HARDENED: Local price is always formatted, never raw USD
+        localPrice: localPrice,
         localCurrency: CurrencyService.instance.userCurrency,
-        courseType: 'masterclass',
+        courseType: 'aicerts',
+        // Store stream type for reference
+        industry: ac.streamType,
       );
     }).toList();
   }
@@ -119,9 +134,19 @@ class AICertsCourse {
   final String description;
   final String? imageUrl;
   final String? certificateImageUrl;
+  final String? streamType; // 'technical' or 'professional'
+  // HARDENED: Price is now deprecated - calculated from PricingConstants
   final double? price;
 
-  AICertsCourse({required this.id, required this.title, required this.description, this.imageUrl, this.certificateImageUrl, this.price});
+  AICertsCourse({
+    required this.id,
+    required this.title,
+    required this.description,
+    this.imageUrl,
+    this.certificateImageUrl,
+    this.streamType,
+    this.price,
+  });
 
   /// Parse from external AICERTS API (www.aicerts.ai/wp-json/aicerts-api/v1/courses)
   factory AICertsCourse.fromJson(Map<String, dynamic> json) {
@@ -139,25 +164,63 @@ class AICertsCourse {
     }
 
     final htmlTagRegExp = RegExp(r'<[^>]*>', multiLine: true, caseSensitive: false);
+    
+    // Extract stream type from course data
+    String? streamType = json['stream_type'] as String?;
+    if (streamType == null) {
+      // Try to infer from course title/tags
+      final titleLower = json['title']?.toString().toLowerCase() ?? '';
+      if (titleLower.contains('technical') || 
+          titleLower.contains('developer') ||
+          titleLower.contains('engineering')) {
+        streamType = 'technical';
+      } else if (titleLower.contains('professional') ||
+                 titleLower.contains('business') ||
+                 titleLower.contains('management')) {
+        streamType = 'professional';
+      } else {
+        streamType = 'professional'; // Default
+      }
+    }
+    
     return AICertsCourse(
       id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()),
       title: (json['title']['rendered'] as String).replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&#039;', "'"),
       description: (json['content']['rendered'] as String).replaceAll(htmlTagRegExp, '').trim(),
       imageUrl: extractImageUrl(json),
       certificateImageUrl: extractBadgeUrl(json),
-      price: json['price'] != null ? double.tryParse(json['price'].toString()) : null,
+      streamType: streamType,
+      price: null, // HARDENED: Ignore backend price, use PricingConstants
     );
   }
 
   /// Parse from backend Django API (/api/v1/courses/courses/)
   factory AICertsCourse.fromBackendJson(Map<String, dynamic> json) {
+    // Extract stream type - check various field names
+    String? streamType = json['stream_type'] as String? ?? 
+                         json['type'] as String? ??
+                         json['category'] as String?;
+    
+    if (streamType == null) {
+      // Try to infer from title
+      final titleLower = (json['title'] as String? ?? '').toLowerCase();
+      if (titleLower.contains('technical') || 
+          titleLower.contains('developer') ||
+          titleLower.contains('engineering')) {
+        streamType = 'technical';
+      } else {
+        streamType = 'professional'; // Default
+      }
+    }
+    
     return AICertsCourse(
       id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()),
       title: json['title'] as String? ?? json['shortname'] as String? ?? 'Unknown Course',
       description: (json['description'] as String? ?? json['summary'] as String? ?? '').replaceAll(RegExp(r'<[^>]*>'), ''),
       imageUrl: json['feature_image_url'] as String? ?? json['certificate_badge_url'] as String?,
       certificateImageUrl: json['certificate_badge_url'] as String?,
-      price: json['price_individual'] != null ? double.tryParse(json['price_individual'].toString()) : 199.0,
+      streamType: streamType,
+      price: null, // HARDENED: Ignore backend price, use PricingConstants
     );
   }
 }

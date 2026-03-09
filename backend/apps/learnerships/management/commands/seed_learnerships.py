@@ -85,7 +85,7 @@ certifications and hands-on transformer model projects.
 - Mathematical foundation (linear algebra, calculus)
                 '''.strip(),
                 'career_outcomes': '''
-AI Engineer, Deep Learning Specialist, NLP Engineer, LLM Engineer. Work on cutting-edge
+AI Engineer, Deep Learning Specialist, LLM Engineer. Work on cutting-edge
 AI systems, transformer models, and generative AI applications. High-growth career path.
                 '''.strip(),
                 'target_audience': 'Developers and engineers with ML foundation seeking DL specialization',
@@ -156,7 +156,7 @@ ML systems, automate deployment pipelines, ensure AI reliability in production e
                 'currency': 'ZAR',
                 'is_funded': True,
                 'is_featured': True,
-                'active': True,
+                'active': False,  # Not yet offered
                 'skills': ['AWS', 'Azure', 'GCP', 'Docker', 'Kubernetes', 'MLOps', 'CI/CD'],
                 'modules': [
                     'Level 1: AICERTs AI+ Cloud™ Foundation (40 hours)',
@@ -254,7 +254,7 @@ conduct penetration testing, build secure AI applications. High-demand field.
                 'currency': 'ZAR',
                 'is_funded': True,
                 'is_featured': True,
-                'active': True,
+                'active': False,  # Not yet offered
                 'skills': ['Penetration Testing', 'AI Security', 'Adversarial ML', 'Metasploit', 'Nessus', 'Python'],
                 'modules': [
                     'Level 1: AICERTs AI+ Ethical Hacker™ Foundation (40 hours)',
@@ -303,7 +303,7 @@ autonomous vehicles, and industrial automation systems. Emerging high-growth fie
                 'currency': 'ZAR',
                 'is_funded': True,
                 'is_featured': False,
-                'active': True,
+                'active': False,  # Not yet offered
                 'skills': ['ROS', 'Reinforcement Learning', 'Gazebo', 'TurtleBot', 'Python', 'C++', 'Autonomous Systems'],
                 'modules': [
                     'Level 1: AICERTs AI+ Robotics™ Foundation (40 hours)',
@@ -401,7 +401,7 @@ translation systems, content generation tools, and text analytics platforms.
                 'currency': 'ZAR',
                 'is_funded': True,
                 'is_featured': True,
-                'active': True,
+                'active': False,  # Not yet offered
                 'skills': ['Transformers', 'BERT', 'GPT', 'spaCy', 'NLTK', 'LangChain', 'Hugging Face', 'LLMs'],
                 'modules': [
                     'Level 1: AICERTs AI+ Developer™ + Engineer™ NLP Modules (80 hours)',

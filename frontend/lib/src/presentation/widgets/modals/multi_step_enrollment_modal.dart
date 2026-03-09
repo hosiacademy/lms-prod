@@ -9,6 +9,7 @@ import '../../../data/models/masterclass.dart';
 import '../../../data/models/course.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/services/currency_service.dart';
+import '../../../core/constants/pricing_constants.dart';
 import '../../../core/utils/african_phone_validator.dart';
 import '../../pages/payment/payment_provider_selection_page.dart';
 import '../student_portal/cascading_location_dropdowns.dart';
@@ -390,15 +391,32 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     }
   }
 
+  /// HARDENED: Get base amount using PricingConstants
+  /// Never use backend prices - calculate from stream type
   double get _baseAmount {
     if (widget.masterclass != null) {
-      return widget.masterclass!.priceUsd ?? 0.0;
+      // Use calculated price based on stream type and attendance mode
+      final isOnline = _isOnline;
+      final streamType = widget.masterclass!.streamType;
+      return PricingConstants.getMasterclassPrice(
+        streamType: streamType,
+        isOnline: isOnline,
+      );
     }
+    // For custom course selection, use AICERTS pricing
     return widget.courses
-            ?.fold<double>(0.0, (sum, c) => sum + (c.price ?? 100.0)) ??
+            ?.fold<double>(0.0, (sum, c) {
+              final streamType = c.industry ?? 'professional';
+              return sum + PricingConstants.getAICertsPrice(
+                streamType: streamType,
+              );
+            }) ??
         0.0;
   }
 
+  /// HARDENED: Calculate total with online discount
+  /// Technical online: $1100 -> $700 (discount $400)
+  /// Professional online: $700 -> $500 (discount $200)
   double get _totalAmount {
     final discount = (widget.masterclass != null && _isOnline) ? 200.0 : 0.0;
     return (_baseAmount - discount) * _quantity;

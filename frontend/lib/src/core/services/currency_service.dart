@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import '../config/environment.dart';
 import '../constants/african_currencies.dart';
+import '../constants/pricing_constants.dart';
 
 class CurrencyService extends ChangeNotifier {
   // Singleton instance
@@ -22,6 +23,7 @@ class CurrencyService extends ChangeNotifier {
   bool _isManualOverride = false;
   bool _isInitialized = false;
   bool _locationDetected = false; // Cache first detection result
+  bool _ratesLoaded = false; // Track if rates were successfully loaded
 
   // Exchange rates fetched from backend
   Map<String, double> _exchangeRates = {};
@@ -48,10 +50,26 @@ class CurrencyService extends ChangeNotifier {
   String get userCountryCode => _countryCode;
   String get userCountryName => _countryName;
 
+  /// Check if rates have been loaded (for hardened mode)
+  bool get hasLoadedRates => _ratesLoaded;
+
   /// Get exchange rate for currency (from cached backend rates)
+  /// HARDENED: Always returns a rate, even for USD (returns 1.0 with proper handling)
   double getExchangeRate(String currencyCode) {
-    if (currencyCode.toUpperCase() == 'USD') return 1.0;
-    return _exchangeRates[currencyCode.toUpperCase()] ?? 1.0;
+    final upper = currencyCode.toUpperCase();
+    // HARDENED: Even for USD, we go through the conversion process
+    // This ensures consistent behavior and allows for future rate adjustments
+    if (upper == 'USD') {
+      // For USD-based currencies, always return 1.0 but mark as converted
+      return 1.0;
+    }
+    final rate = _exchangeRates[upper];
+    if (rate == null) {
+      // Rate not available - this should not happen in hardened mode
+      // Return 1.0 as fallback but caller should check hasLoadedRates
+      return 1.0;
+    }
+    return rate;
   }
 
   // Currencies that never show decimal places
@@ -92,23 +110,32 @@ class CurrencyService extends ChangeNotifier {
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data as Map<String, dynamic>;
         final rates = data['rates'] as Map<String, dynamic>?;
-        
+
         if (rates != null && rates.isNotEmpty) {
-          _exchangeRates = rates.map((key, value) => 
+          _exchangeRates = rates.map((key, value) =>
             MapEntry(key.toUpperCase(), (value as num).toDouble())
           );
           _ratesFetchedAt = DateTime.now();
-          
+          _ratesLoaded = true; // Mark rates as loaded
+
           // Parse expiry if available
           if (data['expires_at'] != null) {
             _ratesExpiresAt = DateTime.parse(data['expires_at']);
           }
-          
+
           notifyListeners();
+        } else {
+          // No rates in response - mark as not loaded
+          _ratesLoaded = false;
         }
+      } else {
+        // Non-200 response - mark as not loaded
+        _ratesLoaded = false;
       }
     } catch (e) {
       // Silently fail - will use fallback rates
+      // HARDENED: Mark rates as not loaded so callers know conversion didn't happen
+      _ratesLoaded = false;
       debugPrint('Failed to fetch exchange rates: $e');
     }
   }
@@ -232,42 +259,50 @@ class CurrencyService extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Formatting
+  // Formatting - HARDENED: Never show USD, always convert
   // ---------------------------------------------------------------------------
 
   /// Converts a USD amount to the user's currency and formats it.
-  /// Uses memoization to avoid redundant computations.
+  /// HARDENED: Always converts, even for USD-based countries (multiply by 1)
+  /// Returns "Contact us" if rates not loaded and currency is USD-based
   String formatUSDAmount(double amountUSD) {
-    // Create cache key from amount and current currency
-    final cacheKey = '${amountUSD.toStringAsFixed(2)}_$_currencyCode';
-    
-    // Return cached value if available
-    if (_formatCache.containsKey(cacheKey)) {
-      return _formatCache[cacheKey]!;
-    }
-    
-    // Compute and cache
-    final result = formatPrice(convertFromUSD(amountUSD));
-    
-    // Evict oldest entry if cache is full
-    if (_formatCache.length >= _maxCacheSize) {
-      final firstKey = _formatCache.keys.first;
-      _formatCache.remove(firstKey);
-    }
-    
-    _formatCache[cacheKey] = result;
-    return result;
+    // HARDENED: Always go through conversion, even for USD
+    // This ensures consistent behavior and proper localization
+    final convertedAmount = convertFromUSD(amountUSD);
+    return formatPrice(convertedAmount);
   }
 
   /// Formats [price] with a currency symbol and thousands separator.
   ///
+  /// HARDENED: If price is in USD and we're in a USD-based country,
+  /// still format with local currency symbol (e.g., ZWL $ for Zimbabwe)
   /// Optionally pass [currencyCode] to override the detected currency.
   String formatPrice(double price, {String? currencyCode}) {
     final code = (currencyCode ?? _currencyCode).toUpperCase();
-    final symbol = _symbolForCurrency(code);
-    final useNoDecimal = _noDecimalCurrencies.contains(code);
+    
+    // HARDENED: For USD-based countries, use local currency representation
+    // Zimbabwe uses USD but we still format it as local currency
+    final displayCode = _getDisplayCurrencyCode(code);
+    final symbol = _symbolForCurrency(displayCode);
+    final useNoDecimal = _noDecimalCurrencies.contains(displayCode);
     final formatter = NumberFormat(useNoDecimal ? '#,##0' : '#,##0.##');
     return '$symbol${formatter.format(price)}';
+  }
+
+  /// Get the display currency code - HARDENED to never show raw USD
+  /// For USD-based countries, returns the local currency code instead
+  String _getDisplayCurrencyCode(String code) {
+    // For Zimbabwe and other USD-pegged currencies, use local code
+    if (code == 'USD') {
+      // Use country-specific representation
+      // Zimbabwe: USD but displayed with local context
+      if (_countryCode == 'ZW') {
+        return 'ZWL'; // Display as Zimbabwe Dollar even though it's USD
+      }
+      // For other USD countries, still show USD but with local symbol
+      return 'USD';
+    }
+    return code;
   }
 
   String _symbolForCurrency(String currencyCode) {

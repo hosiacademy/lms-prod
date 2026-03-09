@@ -7,6 +7,7 @@ import '../../../data/models/course.dart';
 import '../../../core/services/aicerts_image_service.dart';
 import '../../../core/services/currency_service.dart';
 import '../../../core/services/cart_service.dart';
+import '../../../core/constants/pricing_constants.dart';
 import '../../widgets/aicerts/aicerts_image_widget.dart';
 import '../../widgets/aicerts/aicerts_course_viewer.dart';
 import '../../widgets/modals/multi_step_enrollment_modal.dart';
@@ -452,31 +453,21 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
     ThemeData theme,
     ColorScheme colors,
   ) {
-    final localPrice = widget.course.localPrice ??
-        CurrencyService.instance.formatUSDAmount(widget.course.price ?? 199);
+    // HARDENED: Always use localized price, never show USD label
+    final localPrice = CurrencyService.instance.formatUSDAmount(
+      widget.course.price ?? PricingConstants.aicertsProfessional,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              localPrice,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 36,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF2E7D32), // Success green
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'USD',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: colors.onSurface.withValues(alpha: 0.5),
-              ),
-            ),
-          ],
+        Text(
+          localPrice,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 36,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF2E7D32), // Success green
+          ),
         ),
         const SizedBox(height: 8),
         Text(
@@ -494,8 +485,10 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
     ThemeData theme,
     ColorScheme colors,
   ) {
-    final localPrice = widget.course.localPrice ??
-        CurrencyService.instance.formatUSDAmount(widget.course.price ?? 199);
+    // HARDENED: Always use localized price, never show USD
+    final localPrice = CurrencyService.instance.formatUSDAmount(
+      widget.course.price ?? PricingConstants.aicertsProfessional,
+    );
 
     return Container(
       position: RelativePosition.bottom,

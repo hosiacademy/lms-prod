@@ -1403,7 +1403,7 @@ class _MasterclassDetails {
     'ethical hacker': _MasterclassDetails(
       summary:
           'AI+ Ethical Hacker™ combines traditional penetration testing with AI-powered offensive tools — equipping security professionals to find vulnerabilities faster and deliver more comprehensive findings.',
-      audience: ['Ethical Hackers', 'Penetration Testers', 'Bug Bounty Hunters', 'Security Consultants'],
+      audience: ['Ethical Hackers', 'Penetration Testers', 'Security Consultants'],
       modules: [
         _Module('AI-Augmented Reconnaissance', 'OSINT automation, target profiling, and AI-assisted scanning.'),
         _Module('Intelligent Vulnerability Discovery', 'ML-driven fuzzing and automated exploit generation.'),

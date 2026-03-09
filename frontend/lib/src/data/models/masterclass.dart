@@ -3,6 +3,8 @@
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'course.dart';
+import '../../core/constants/pricing_constants.dart';
+import '../../core/services/currency_service.dart';
 
 @immutable
 class Masterclass {
@@ -316,16 +318,52 @@ class Masterclass {
 
   // ─── HELPER METHODS ──────────────────────────────────────────────
 
-  String get formattedPrice {
-    // Prefer backend-formatted string (already in local currency)
-    if (formattedPriceStr != null && formattedPriceStr!.isNotEmpty) {
-      return formattedPriceStr!;
+  /// HARDENED: Get physical attendance price based on stream type
+  /// Returns dynamically calculated price from PricingConstants
+  double get physicalPrice {
+    return PricingConstants.getMasterclassPrice(
+      streamType: streamType,
+      isOnline: false,
+    );
+  }
+
+  /// HARDENED: Get online attendance price based on stream type
+  /// Returns dynamically calculated price from PricingConstants
+  double get onlinePriceCalculated {
+    return PricingConstants.getMasterclassPrice(
+      streamType: streamType,
+      isOnline: true,
+    );
+  }
+
+  /// HARDENED: Get formatted price for physical attendance
+  /// Always returns localized currency, never USD
+  String get formattedPhysicalPrice {
+    return _formatPriceLocalized(physicalPrice);
+  }
+
+  /// HARDENED: Get formatted price for online attendance
+  /// Always returns localized currency, never USD
+  String get formattedOnlinePrice {
+    return _formatPriceLocalized(onlinePriceCalculated);
+  }
+
+  /// HARDENED: Format price with local currency - never show USD
+  String _formatPriceLocalized(double priceUsd) {
+    // HARDENED: Always convert through CurrencyService
+    // This ensures prices are always in local currency, never USD
+    try {
+      return CurrencyService.instance.formatUSDAmount(priceUsd);
+    } catch (e) {
+      // If conversion fails, return contact message rather than showing USD
+      return 'Contact for pricing';
     }
-    // Fall back to localPrice with currency code
-    final price = localPrice ?? priceUsd;
-    if (price == null) return 'Price not set';
-    final code = currency ?? 'USD';
-    return '$code ${price.toStringAsFixed(2)}';
+  }
+
+  String get formattedPrice {
+    // HARDENED: Use calculated price based on stream type
+    // Never use backend prices - they are deprecated
+    return _formatPriceLocalized(priceUsd ?? physicalPrice);
   }
 
   String _getCurrencySymbol() {

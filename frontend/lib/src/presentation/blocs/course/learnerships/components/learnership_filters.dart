@@ -76,18 +76,6 @@ class LearnershipFilters extends StatelessWidget {
                     role: 'data_scientist_data_analyst',
                     context: context,
                   ),
-                  const SizedBox(width: 6),
-                  _buildRoleButton(
-                    label: 'Cloud/MLOps',
-                    role: 'cloud_ai_ml_ops_engineer',
-                    context: context,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildRoleButton(
-                    label: 'AI Security',
-                    role: 'ai_security_specialist',
-                    context: context,
-                  ),
                 ],
               ),
             ),
