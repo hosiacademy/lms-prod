@@ -7,17 +7,21 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.generics import ListAPIView
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from datetime import datetime
 
-from .models import LiveSession, SessionRecording, SessionAttendance, BBBServer
+from .models import LiveSession, SessionRecording, SessionAttendance, BBBServer, SessionInvitation
 from .services import BBBService, InstructorSessionManager
 from .serializers import (
     LiveSessionSerializer,
     LiveSessionCreateSerializer,
     SessionRecordingSerializer,
-    SessionAttendanceSerializer
+    SessionAttendanceSerializer,
+    SessionInvitationSerializer,
+    StudentInviteSerializer,
+    BulkStudentInviteSerializer,
 )
 
 
@@ -249,19 +253,132 @@ class LiveSessionViewSet(viewsets.ModelViewSet):
         serializer = LiveSessionSerializer(upcoming_sessions, many=True)
         return Response(serializer.data)
 
+    @action(detail=True, methods=['post'])
+    def invite_students(self, request, pk=None):
+        """
+        Invite students to a session via email
+        Instructor-only action
+        """
+        session = self.get_object()
+
+        # Verify user is instructor or admin
+        if session.instructor != request.user and request.user.role_id != 1:
+            return Response(
+                {'error': 'Only the session instructor can invite students'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        serializer = BulkStudentInviteSerializer(data=request.data)
+        if serializer.is_valid():
+            students = serializer.validated_data['students']
+            send_chat_invite = serializer.validated_data.get('send_chat_invite', True)
+
+            try:
+                sent_count = InstructorSessionManager.invite_students_to_session(
+                    session=session,
+                    students=students,
+                    send_chat_invite=send_chat_invite,
+                )
+
+                return Response({
+                    'message': f'Invitations sent successfully',
+                    'invitations_sent': sent_count,
+                    'session_id': session.session_id,
+                })
+            except Exception as e:
+                return Response(
+                    {'error': f'Failed to send invitations: {str(e)}'},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+        
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def auto_invite(self, request, pk=None):
+        """
+        Automatically invite all enrolled students to a session
+        Instructor-only action
+        """
+        session = self.get_object()
+
+        # Verify user is instructor or admin
+        if session.instructor != request.user and request.user.role_id != 1:
+            return Response(
+                {'error': 'Only the session instructor can invite students'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        try:
+            sent_count = InstructorSessionManager.auto_invite_enrolled_students(session)
+
+            return Response({
+                'message': 'Auto-invitations sent successfully',
+                'invitations_sent': sent_count,
+                'session_id': session.session_id,
+            })
+        except Exception as e:
+            return Response(
+                {'error': f'Failed to send auto-invitations: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    @action(detail=True, methods=['get'])
+    def invitations(self, request, pk=None):
+        """
+        Get list of session invitations
+        Instructor-only action
+        """
+        session = self.get_object()
+
+        # Verify user is instructor or admin
+        if session.instructor != request.user and request.user.role_id != 1:
+            return Response(
+                {'error': 'Only the session instructor can view invitations'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        invitations = session.invitations.all()
+        serializer = SessionInvitationSerializer(invitations, many=True)
+
+        return Response({
+            'session_id': session.session_id,
+            'total_invitations': invitations.count(),
+            'invitations': serializer.data,
+        })
+
     @action(detail=False, methods=['get'])
     def course_options(self, request):
         """
         Return all available course options for session creation:
         learnerships (with phases), masterclasses, and AICERTS courses.
+        Includes enrolled students for each course.
         Instructors use this to populate the session creation form.
         """
-        from apps.learnerships.models import LearnershipProgramme, LearnershipPhase
+        from apps.learnerships.models import LearnershipProgramme, LearnershipPhase, LearnershipEnrollment
         from apps.masterclasses.models import Masterclass
         from apps.aicerts_courses.models import AiCertsCourse
+        from apps.payments.models import Enrollment
+        from django.contrib.contenttypes.models import ContentType
 
-        # Learnerships with their phases
+        # Helper to get enrolled students for a course
+        def get_enrolled_students(content_type_id, object_id):
+            enrollments = Enrollment.objects.filter(
+                content_type_id=content_type_id,
+                object_id=object_id,
+                status='enrolled'
+            ).select_related('user')
+            return [
+                {
+                    'id': e.user.id,
+                    'email': e.user.email,
+                    'name': e.user.get_full_name() or e.user.email,
+                }
+                for e in enrollments
+            ]
+
+        # Learnerships with their phases and enrolled students
         learnerships = []
+        learnership_ctype = ContentType.objects.get_for_model(LearnershipProgramme).id
         for prog in LearnershipProgramme.objects.filter(active=True).prefetch_related('phases').order_by('title'):
             phases = [
                 {
@@ -275,6 +392,7 @@ class LiveSessionViewSet(viewsets.ModelViewSet):
                 }
                 for ph in prog.phases.all().order_by('order')
             ]
+            enrolled_students = get_enrolled_students(learnership_ctype, prog.id)
             learnerships.append({
                 'id': prog.id,
                 'title': prog.title,
@@ -292,13 +410,17 @@ class LiveSessionViewSet(viewsets.ModelViewSet):
                 'stipend_amount': str(prog.stipend_amount) if prog.stipend_amount else '0',
                 'status': prog.status,
                 'phases': phases,
+                'enrolled_students': enrolled_students,
+                'student_count': len(enrolled_students),
             })
 
         # Masterclasses (scheduled or ongoing)
         masterclasses = []
+        masterclass_ctype = ContentType.objects.get_for_model(Masterclass).id
         for mc in Masterclass.objects.filter(
             status__in=['scheduled', 'ongoing']
         ).order_by('start_date'):
+            enrolled_students = get_enrolled_students(masterclass_ctype, mc.id)
             masterclasses.append({
                 'id': mc.id,
                 'title': mc.title,
@@ -311,15 +433,21 @@ class LiveSessionViewSet(viewsets.ModelViewSet):
                 'country_name': mc.country_name or '',
                 'max_participants': mc.max_participants,
                 'status': mc.status,
+                'enrolled_students': enrolled_students,
+                'student_count': len(enrolled_students),
             })
 
         # AICERTS Courses
         courses = []
+        aicerts_ctype = ContentType.objects.get_for_model(AiCertsCourse).id
         for course in AiCertsCourse.objects.order_by('title')[:100]:
+            enrolled_students = get_enrolled_students(aicerts_ctype, course.id)
             courses.append({
                 'id': course.id,
                 'title': course.title,
                 'category_name': course.category_name or '',
+                'enrolled_students': enrolled_students,
+                'student_count': len(enrolled_students),
             })
 
         return Response({
@@ -462,5 +590,203 @@ class SessionRecordingViewSet(viewsets.ReadOnlyModelViewSet):
         except Exception as e:
             return Response(
                 {'error': f'Failed to unpublish recording: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class StudentBBBViewSet(viewsets.ViewSet):
+    """
+    Student-facing BBB endpoints
+    Provides access to session invitations, recordings, and join URLs
+    """
+    permission_classes = [IsAuthenticated]
+
+    @action(detail=False, methods=['get'])
+    def dashboard(self, request):
+        """
+        Complete student dashboard with sessions, invitations, and recordings
+        """
+        user_email = request.user.email
+        
+        # Get sessions student was invited to
+        invited_session_ids = SessionInvitation.objects.filter(
+            email=user_email,
+            status__in=['sent', 'opened', 'joined']
+        ).values_list('session_id', flat=True)
+        
+        # Get sessions student attended
+        attended_session_ids = SessionAttendance.objects.filter(
+            user=request.user
+        ).values_list('session_id', flat=True)
+        
+        session_ids = set(invited_session_ids) | set(attended_session_ids)
+        
+        # Get upcoming sessions
+        upcoming = LiveSession.objects.filter(
+            id__in=session_ids,
+            status='scheduled',
+            scheduled_start__gte=timezone.now()
+        ).select_related('instructor').order_by('scheduled_start')
+        
+        # Get past sessions
+        past = LiveSession.objects.filter(
+            id__in=session_ids,
+            status__in=['live', 'ended']
+        ).select_related('instructor').order_by('-scheduled_start')[:20]
+        
+        # Get published recordings
+        recordings = SessionRecording.objects.filter(
+            session_id__in=session_ids,
+            published=True
+        ).select_related('session__instructor').order_by('-start_time')[:50]
+        
+        # Get invitations
+        invitations = SessionInvitation.objects.filter(
+            email=user_email
+        ).select_related('session__instructor').order_by('-created_at')[:20]
+        
+        return Response({
+            'stats': {
+                'upcoming_sessions': upcoming.count(),
+                'past_sessions': past.count(),
+                'available_recordings': recordings.count(),
+                'pending_invitations': invitations.filter(status='pending').count(),
+            },
+            'upcoming_sessions': LiveSessionSerializer(upcoming, many=True).data,
+            'past_sessions': LiveSessionSerializer(past, many=True).data,
+            'recordings': SessionRecordingSerializer(recordings, many=True).data,
+            'recent_invitations': SessionInvitationSerializer(invitations, many=True).data,
+        })
+
+    @action(detail=False, methods=['get'])
+    def my_invitations(self, request):
+        """
+        Get all session invitations for the current student
+        """
+        user_email = request.user.email
+        
+        invitations = SessionInvitation.objects.filter(
+            email=user_email
+        ).select_related('session__instructor').order_by('-created_at')
+        
+        serializer = SessionInvitationSerializer(invitations, many=True)
+        
+        return Response({
+            'total': invitations.count(),
+            'invitations': serializer.data,
+        })
+
+    @action(detail=False, methods=['get'])
+    def my_recordings(self, request):
+        """
+        Get all available session recordings for the current student
+        Shows recordings from sessions the student was invited to or attended
+        """
+        user_email = request.user.email
+        
+        # Get sessions student was invited to or attended
+        invited_sessions = SessionInvitation.objects.filter(
+            email=user_email,
+            status__in=['sent', 'opened', 'joined']
+        ).values_list('session_id', flat=True)
+        
+        attended_sessions = SessionAttendance.objects.filter(
+            user=request.user
+        ).values_list('session_id', flat=True)
+        
+        session_ids = set(invited_sessions) | set(attended_sessions)
+        
+        # Get published recordings from those sessions
+        recordings = SessionRecording.objects.filter(
+            session_id__in=session_ids,
+            published=True
+        ).select_related('session__instructor').order_by('-start_time')
+        
+        serializer = SessionRecordingSerializer(recordings, many=True)
+        
+        return Response({
+            'total': recordings.count(),
+            'recordings': serializer.data,
+        })
+
+    @action(detail=False, methods=['get'])
+    def my_sessions(self, request):
+        """
+        Get all upcoming and past sessions for the current student
+        """
+        user_email = request.user.email
+        
+        # Get sessions student was invited to
+        invited_session_ids = SessionInvitation.objects.filter(
+            email=user_email,
+            status__in=['sent', 'opened', 'joined']
+        ).values_list('session_id', flat=True)
+        
+        # Get sessions student attended
+        attended_session_ids = SessionAttendance.objects.filter(
+            user=request.user
+        ).values_list('session_id', flat=True)
+        
+        session_ids = set(invited_session_ids) | set(attended_session_ids)
+        
+        # Get sessions
+        upcoming = LiveSession.objects.filter(
+            id__in=session_ids,
+            status='scheduled',
+            scheduled_start__gte=timezone.now()
+        ).select_related('instructor').order_by('scheduled_start')
+        
+        past = LiveSession.objects.filter(
+            id__in=session_ids,
+            status__in=['live', 'ended']
+        ).select_related('instructor').order_by('-scheduled_start')[:20]
+        
+        return Response({
+            'upcoming': LiveSessionSerializer(upcoming, many=True).data,
+            'past': LiveSessionSerializer(past, many=True).data,
+        })
+
+    @action(detail=False, methods=['post'])
+    def accept_invitation(self, request):
+        """
+        Accept a session invitation using invitation token
+        """
+        token = request.data.get('token')
+        
+        if not token:
+            return Response(
+                {'error': 'Invitation token is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            invitation = SessionInvitation.objects.get(invitation_token=token)
+            
+            # Mark as opened/joined
+            if invitation.status == 'pending':
+                invitation.mark_as_opened()
+            
+            # Get join URL
+            session = invitation.session
+            service = BBBService(session.bbb_server)
+            join_url = service.get_join_url(
+                session,
+                invitation.student_name,
+                is_moderator=False
+            )
+            
+            return Response({
+                'message': 'Invitation accepted',
+                'session_id': session.session_id,
+                'join_url': join_url,
+            })
+        except SessionInvitation.DoesNotExist:
+            return Response(
+                {'error': 'Invalid invitation token'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': f'Failed to accept invitation: {str(e)}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )

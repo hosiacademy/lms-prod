@@ -154,7 +154,12 @@ class LearnershipEnrollmentCreateSerializer(serializers.ModelSerializer):
     """
     Serializer for creating a new learnership enrollment.
     Handles both individual and corporate enrollments.
+    
+    Accepts two formats:
+    1. Flat format (matching Enrollment model) - for direct API calls
+    2. Nested format with user_data dict - for backward compatibility
     """
+    # For backward compatibility with nested user_data format
     user_data = serializers.DictField(write_only=True, required=False)
     corporate_learners = serializers.ListField(
         child=serializers.DictField(),
@@ -168,11 +173,11 @@ class LearnershipEnrollmentCreateSerializer(serializers.ModelSerializer):
     )
     company = serializers.DictField(write_only=True, required=False)
     payment_option = serializers.ChoiceField(
-        choices=['upfront', 'installments'],
+        choices=['upfront', 'installments', 'cash'],
         default='installments'
     )
     payment_status = serializers.ChoiceField(
-        choices=[('pending', 'Pending'), ('paid', 'Paid')],
+        choices=[('pending', 'Pending'), ('paid', 'Paid'), ('partial_paid', 'Partially Paid'), ('cash_promise', 'Cash Promise')],
         default='pending'
     )
     amount_paid = serializers.DecimalField(
@@ -180,10 +185,98 @@ class LearnershipEnrollmentCreateSerializer(serializers.ModelSerializer):
         decimal_places=2,
         required=False
     )
+    
+    # Flat fields matching Enrollment model (for direct API format)
+    # Personal Information
+    learner_full_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    learner_email = serializers.EmailField(write_only=True, required=False, allow_blank=True)
+    learner_phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    learner_id_number = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    learner_dob = serializers.DateField(write_only=True, required=False, allow_null=True)
+    learner_gender = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    learner_address = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    learner_city = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    learner_country = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    learner_postal_code = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    
+    # Professional/Educational
+    current_occupation = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    education_level = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    institution = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    
+    # Emergency Contact
+    emergency_contact_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    emergency_contact_phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    emergency_contact_relationship = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    
+    # SETA Compliance
+    race = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    disability = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    nationality = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    highest_qualification = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    qualification_institution = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    qualification_year = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    employer = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    job_title = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    employment_status = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    monthly_income = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    existing_skills = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    
+    # Next of Kin
+    next_of_kin_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    next_of_kin_phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    next_of_kin_relationship = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    next_of_kin_email = serializers.EmailField(write_only=True, required=False, allow_blank=True)
+    next_of_kin_address = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    
+    # Medical & Accessibility
+    medical_conditions = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
+    allergies = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
+    medications = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
+    accessibility_needs = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
+    dietary_requirements = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
+    
+    # Learning Support
+    requires_learning_support = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    learning_support_details = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
+    has_previous_learnership_experience = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    previous_learnership_details = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
+    
+    # Documentation Checklist
+    has_id_copy = serializers.BooleanField(write_only=True, required=False, default=False)
+    has_qualification_certificates = serializers.BooleanField(write_only=True, required=False, default=False)
+    has_proof_of_residence = serializers.BooleanField(write_only=True, required=False, default=False)
+    has_cv = serializers.BooleanField(write_only=True, required=False, default=False)
+    has_motivational_letter = serializers.BooleanField(write_only=True, required=False, default=False)
+    
+    # Payment & Funding
+    funding_source = serializers.CharField(write_only=True, required=False)
+    company_vat_number = serializers.CharField(write_only=True, required=False)
+    purchase_order_number = serializers.CharField(write_only=True, required=False)
+    
+    # Debit Order Banking
+    requires_debit_order = serializers.CharField(write_only=True, required=False)
+    bank_name = serializers.CharField(write_only=True, required=False)
+    bank_account_number = serializers.CharField(write_only=True, required=False)
+    bank_branch_code = serializers.CharField(write_only=True, required=False)
+    bank_account_type = serializers.CharField(write_only=True, required=False)
+    bank_account_holder_name = serializers.CharField(write_only=True, required=False)
+    
+    # Legal Declarations
+    terms_accepted = serializers.BooleanField(write_only=True, required=False, default=False)
+    data_protection_accepted = serializers.BooleanField(write_only=True, required=False, default=False)
+    certification_declaration_accepted = serializers.BooleanField(write_only=True, required=False, default=False)
+    seta_declaration_accepted = serializers.BooleanField(write_only=True, required=False, default=False)
+    
+    # Additional
+    referral_source = serializers.CharField(write_only=True, required=False)
+    additional_notes = serializers.CharField(write_only=True, required=False)
+    
+    # Metadata
     programme_title = serializers.CharField(source='programme.title', read_only=True)
     user_email = serializers.EmailField(source='user.email', read_only=True)
     user_name = serializers.CharField(source='user.get_full_name', read_only=True)
-    
+
     class Meta:
         model = LearnershipEnrollment
         fields = (
@@ -191,41 +284,108 @@ class LearnershipEnrollmentCreateSerializer(serializers.ModelSerializer):
             'enrollment_type', 'status', 'payment_option', 'payment_status',
             'amount_paid', 'currency', 'user_data', 'corporate_learners',
             'evidence', 'company', 'enrolled_at', 'metadata',
+            # Flat fields
+            'learner_full_name', 'learner_email', 'learner_phone', 'learner_id_number',
+            'learner_dob', 'learner_gender', 'learner_address', 'learner_city',
+            'learner_country', 'learner_postal_code',
+            'current_occupation', 'education_level', 'institution',
+            'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relationship',
+            'race', 'disability', 'nationality',
+            'highest_qualification', 'qualification_institution', 'qualification_year',
+            'employer', 'job_title', 'employment_status', 'monthly_income', 'existing_skills',
+            'next_of_kin_name', 'next_of_kin_phone', 'next_of_kin_relationship',
+            'next_of_kin_email', 'next_of_kin_address',
+            'medical_conditions', 'allergies', 'medications',
+            'accessibility_needs', 'dietary_requirements',
+            'requires_learning_support', 'learning_support_details',
+            'has_previous_learnership_experience', 'previous_learnership_details',
+            'has_id_copy', 'has_qualification_certificates', 'has_proof_of_residence',
+            'has_cv', 'has_motivational_letter',
+            'funding_source', 'company_vat_number', 'purchase_order_number',
+            'requires_debit_order', 'bank_name', 'bank_account_number',
+            'bank_branch_code', 'bank_account_type', 'bank_account_holder_name',
+            'terms_accepted', 'data_protection_accepted',
+            'certification_declaration_accepted', 'seta_declaration_accepted',
+            'referral_source', 'additional_notes',
         )
         read_only_fields = ('id', 'user', 'status', 'enrolled_at')
-    
+
     def create(self, validated_data):
         user_data = validated_data.pop('user_data', {})
         corporate_learners = validated_data.pop('corporate_learners', [])
         evidence_data = validated_data.pop('evidence', [])
         company_data = validated_data.pop('company', {})
         payment_option = validated_data.pop('payment_option', 'installments')
-        
+
+        # Extract flat fields for metadata storage
+        flat_fields = {}
+        flat_field_names = [
+            'learner_full_name', 'learner_email', 'learner_phone', 'learner_id_number',
+            'learner_dob', 'learner_gender', 'learner_address', 'learner_city',
+            'learner_country', 'learner_postal_code',
+            'current_occupation', 'education_level', 'institution',
+            'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relationship',
+            'race', 'disability', 'nationality',
+            'highest_qualification', 'qualification_institution', 'qualification_year',
+            'employer', 'job_title', 'employment_status', 'monthly_income', 'existing_skills',
+            'next_of_kin_name', 'next_of_kin_phone', 'next_of_kin_relationship',
+            'next_of_kin_email', 'next_of_kin_address',
+            'medical_conditions', 'allergies', 'medications',
+            'accessibility_needs', 'dietary_requirements',
+            'requires_learning_support', 'learning_support_details',
+            'has_previous_learnership_experience', 'previous_learnership_details',
+            'has_id_copy', 'has_qualification_certificates', 'has_proof_of_residence',
+            'has_cv', 'has_motivational_letter',
+            'funding_source', 'company_vat_number', 'purchase_order_number',
+            'requires_debit_order', 'bank_name', 'bank_account_number',
+            'bank_branch_code', 'bank_account_type', 'bank_account_holder_name',
+            'terms_accepted', 'data_protection_accepted',
+            'certification_declaration_accepted', 'seta_declaration_accepted',
+            'referral_source', 'additional_notes',
+        ]
+        for field in flat_field_names:
+            if field in validated_data:
+                flat_fields[field] = validated_data.pop(field)
+
         is_corporate = bool(corporate_learners) or bool(company_data)
         validated_data['enrollment_type'] = 'corporate' if is_corporate else 'individual'
-        
+
         request = self.context.get('request')
         user = None
-        
+
         if is_corporate:
             user = request.user if request and request.user.is_authenticated else None
         else:
+            # Handle both nested user_data and flat fields format
             if user_data:
                 email = user_data.get('email')
-                if email:
-                    user, created = User.objects.get_or_create(
-                        email=email,
-                        defaults={
-                            'username': email,
-                            'first_name': user_data.get('full_name', '').split()[0] if user_data.get('full_name') else '',
-                            'last_name': ' '.join(user_data.get('full_name', '').split()[1:]) if user_data.get('full_name') and len(user_data.get('full_name', '').split()) > 1 else '',
-                        }
-                    )
-                    user.save()
-        
+                full_name = user_data.get('full_name', '')
+            else:
+                # Use flat fields
+                email = flat_fields.get('learner_email', '')
+                full_name = flat_fields.get('learner_full_name', '')
+            
+            if email:
+                user, created = User.objects.get_or_create(
+                    email=email,
+                    defaults={
+                        'username': email,
+                        'first_name': full_name.split()[0] if full_name else '',
+                        'last_name': ' '.join(full_name.split()[1:]) if full_name and len(full_name.split()) > 1 else '',
+                        'phone': flat_fields.get('learner_phone', ''),
+                        'idnumber': flat_fields.get('learner_id_number', ''),
+                    }
+                )
+                
+                # Update user profile with all available data
+                user.phone = flat_fields.get('learner_phone', user.phone)
+                user.idnumber = flat_fields.get('learner_id_number', user.idnumber)
+                user.dob = flat_fields.get('learner_dob') or user.dob
+                user.save()
+
         if user:
             validated_data['user'] = user
-        
+
         if is_corporate and company_data:
             validated_data['company_name'] = company_data.get('name', '')
             validated_data['company_registration_number'] = company_data.get('registration_number', '')
@@ -234,13 +394,19 @@ class LearnershipEnrollmentCreateSerializer(serializers.ModelSerializer):
             validated_data['company_email'] = company_data.get('email', '')
             validated_data['company_phone'] = company_data.get('phone', '')
             validated_data['company_address'] = company_data.get('address', '')
-        
+
         validated_data['payment_option'] = payment_option
         if validated_data.get('amount_paid') is not None:
             validated_data['payment_status'] = 'pending'
-        
+
         enrollment = super().create(validated_data)
-        
+
+        # Store flat fields in metadata for later retrieval
+        if flat_fields and not is_corporate:
+            enrollment.metadata = enrollment.metadata or {}
+            enrollment.metadata.update(flat_fields)
+            enrollment.save()
+
         if not is_corporate and evidence_data:
             for evidence_item in evidence_data:
                 PrerequisiteEvidence.objects.create(
@@ -250,12 +416,12 @@ class LearnershipEnrollmentCreateSerializer(serializers.ModelSerializer):
                     evidence_description=evidence_item.get('description', ''),
                     status='pending_submission' if not evidence_item.get('file_path') else 'submitted',
                 )
-        
+
         if is_corporate and corporate_learners:
             self._send_corporate_invitations(enrollment, corporate_learners)
-        
+
         return enrollment
-    
+
     def _send_corporate_invitations(self, enrollment, corporate_learners):
         """Send enrollment invitation emails to corporate learners"""
         try:

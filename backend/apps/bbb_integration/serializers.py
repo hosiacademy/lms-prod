@@ -4,7 +4,7 @@ Serializers for REST API endpoints
 """
 
 from rest_framework import serializers
-from .models import LiveSession, SessionRecording, SessionAttendance, BBBServer
+from .models import LiveSession, SessionRecording, SessionAttendance, BBBServer, SessionInvitation
 
 
 class InstructorSerializer(serializers.Serializer):
@@ -106,6 +106,9 @@ class LiveSessionCreateSerializer(serializers.ModelSerializer):
     Serializer for creating live sessions.
     Supports learnership phase context and cohort metadata.
     """
+    course_title = serializers.SerializerMethodField(read_only=True)
+    enrolled_students = serializers.SerializerMethodField(read_only=True)
+    student_count = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = LiveSession
@@ -124,7 +127,24 @@ class LiveSessionCreateSerializer(serializers.ModelSerializer):
             'max_participants',
             'welcome_message',
             'logout_url',
+            # Read-only fields for display
+            'course_title',
+            'enrolled_students',
+            'student_count',
         ]
+
+    def get_course_title(self, obj):
+        """Get course title based on course type"""
+        # Will be used in response, not during creation
+        return None
+
+    def get_enrolled_students(self, obj):
+        """Get list of enrolled students"""
+        return []
+
+    def get_student_count(self, obj):
+        """Get count of enrolled students"""
+        return 0
 
     def validate(self, data):
         """Validate session creation data"""
@@ -135,7 +155,7 @@ class LiveSessionCreateSerializer(serializers.ModelSerializer):
             })
 
         # Validate course type
-        valid_course_types = ['course', 'masterclass', 'learnership']
+        valid_course_types = ['course', 'masterclass', 'learnership', 'industry_training']
         if data.get('course_type') not in valid_course_types:
             raise serializers.ValidationError({
                 'course_type': f'Course type must be one of: {", ".join(valid_course_types)}'
@@ -289,3 +309,75 @@ class SessionJoinSerializer(serializers.Serializer):
     join_url = serializers.URLField()
     session_id = serializers.CharField()
     role = serializers.CharField()
+
+
+class SessionInvitationSerializer(serializers.ModelSerializer):
+    """Serializer for session invitations"""
+    session_title = serializers.CharField(source='session.title', read_only=True)
+    session_start = serializers.DateTimeField(source='session.scheduled_start', read_only=True)
+    instructor_name = serializers.SerializerMethodField()
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+
+    class Meta:
+        model = SessionInvitation
+        fields = [
+            'id',
+            'session',
+            'session_title',
+            'session_start',
+            'instructor_name',
+            'email',
+            'student_name',
+            'status',
+            'status_display',
+            'invitation_token',
+            'sent_at',
+            'opened_at',
+            'joined_at',
+            'chat_invitation_sent',
+            'chat_invitation_accepted',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id',
+            'invitation_token',
+            'sent_at',
+            'opened_at',
+            'joined_at',
+        ]
+
+    def get_instructor_name(self, obj):
+        """Get instructor full name"""
+        instructor = obj.session.instructor
+        return instructor.get_full_name() if hasattr(instructor, 'get_full_name') else instructor.email
+
+
+class StudentInviteSerializer(serializers.Serializer):
+    """Serializer for inviting a student to a session"""
+    email = serializers.EmailField()
+    name = serializers.CharField(max_length=255)
+    send_chat_invite = serializers.BooleanField(default=True, required=False)
+
+
+class BulkStudentInviteSerializer(serializers.Serializer):
+    """Serializer for bulk inviting students"""
+    students = serializers.ListField(
+        child=serializers.DictField(),
+        allow_empty=False,
+    )
+    send_chat_invite = serializers.BooleanField(default=True, required=False)
+
+    def validate(self, data):
+        """Validate student data"""
+        students = data.get('students', [])
+        for i, student in enumerate(students):
+            if 'email' not in student:
+                raise serializers.ValidationError({
+                    'students': f'Student {i + 1} is missing email address'
+                })
+            if 'name' not in student:
+                raise serializers.ValidationError({
+                    'students': f'Student {i + 1} is missing name'
+                })
+        return data

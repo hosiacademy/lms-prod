@@ -2,6 +2,7 @@
 
 import 'package:dio/dio.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/environment.dart';
 import '../services/auth_service.dart';
@@ -23,12 +24,13 @@ class ApiClient {
   );
 
   static void initialize() {
-    // Add Authentication Interceptor
+    // Add Authentication Interceptor with Token Refresh
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          // Skip auth header for login endpoint to prevent potential issues
-          if (!options.path.contains('/auth/login')) {
+          // Skip auth header for login and token refresh endpoints
+          if (!options.path.contains('/auth/login') && 
+              !options.path.contains('/auth/token/refresh')) {
             final token = await AuthService.getAccessToken();
             if (token != null && token.isNotEmpty) {
               options.headers['Authorization'] = 'Bearer $token';
@@ -36,9 +38,56 @@ class ApiClient {
           }
           return handler.next(options);
         },
+        onError: (error, handler) async {
+          // Handle 401/403 errors by attempting token refresh
+          if (error.response?.statusCode == 401 || error.response?.statusCode == 403) {
+            final errorCode = error.response?.data?['code'];
+            final isTokenNotValid = errorCode == 'token_not_valid' || 
+                                    errorCode == 'token_expired' ||
+                                    (error.response?.data?['detail']?.contains('expired') ?? false);
+            
+            if (isTokenNotValid) {
+              try {
+                print('🔄 Token expired, attempting refresh...');
+                final refreshToken = await AuthService.getRefreshToken();
+                
+                if (refreshToken != null && refreshToken.isNotEmpty) {
+                  // Call token refresh endpoint
+                  final refreshResponse = await _dio.post(
+                    '/api/v1/auth/token/refresh/',
+                    data: {'refresh': refreshToken},
+                  );
+                  
+                  if (refreshResponse.statusCode == 200) {
+                    final newAccessToken = refreshResponse.data['access'];
+                    if (newAccessToken != null) {
+                      // Save new access token
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('access_token', newAccessToken);
+                      
+                      // Retry original request with new token
+                      error.requestOptions.headers['Authorization'] = 'Bearer $newAccessToken';
+                      print('✅ Token refreshed successfully, retrying request...');
+                      
+                      final response = await _dio.fetch(error.requestOptions);
+                      return handler.resolve(response);
+                    }
+                  }
+                }
+              } catch (refreshError) {
+                print('❌ Token refresh failed: $refreshError');
+                // Clear auth state and redirect to login
+                await AuthService.logout();
+                // Note: Navigation should be handled by auth provider
+              }
+            }
+          }
+          return handler.next(error);
+        },
       ),
     );
 
+    // Add logging interceptor (production-safe)
     _dio.interceptors.add(
       PrettyDioLogger(
         requestHeader: true,
@@ -48,6 +97,15 @@ class ApiClient {
         error: true,
         compact: true,
         maxWidth: 90,
+        // Mask sensitive data in logs
+        logPrint: (obj) {
+          // Redact Bearer tokens from logs
+          final sanitized = obj.toString().replaceAll(
+            RegExp(r'Bearer\s+[A-Za-z0-9\-_\.]+'),
+            'Bearer [REDACTED]'
+          );
+          print(sanitized);
+        },
       ),
     );
   }
@@ -669,7 +727,15 @@ class ApiClient {
     final response =
         await get('/api/v1/courses/masterclasses/', queryParameters: query);
     final items = _extractList(response.data);
-    return items.map((e) => Masterclass.fromJson(e)).toList();
+    final masterclasses = items.map((e) => Masterclass.fromJson(e)).toList();
+    
+    // Deduplicate by ID (in case of backend data issues)
+    final seenIds = <dynamic>{};
+    return masterclasses.where((m) {
+      if (seenIds.contains(m.id)) return false;
+      seenIds.add(m.id);
+      return true;
+    }).toList();
   }
 
   static Future<List<Course>> getIndustryTraining({
@@ -693,7 +759,16 @@ class ApiClient {
     final response = await get('/api/v1/industry-training/active-courses/',
         queryParameters: query);
     final items = _extractList(response.data);
-    return items.map((e) => Course.fromJson(e)).toList();
+    final courses = items.map((e) => Course.fromJson(e)).toList();
+    
+    // Deduplicate by course_id or id (in case of backend data issues)
+    final seenIds = <String>{};
+    return courses.where((c) {
+      final uniqueId = c.externalId ?? c.id;
+      if (seenIds.contains(uniqueId)) return false;
+      seenIds.add(uniqueId);
+      return true;
+    }).toList();
   }
 
   static Future<List<Learnership>> getLearnerships({
@@ -718,7 +793,15 @@ class ApiClient {
     final response =
         await get('/api/v1/learnerships/programmes/', queryParameters: query);
     final items = _extractList(response.data);
-    return items.map((e) => Learnership.fromJson(e)).toList();
+    final learnerships = items.map((e) => Learnership.fromJson(e)).toList();
+    
+    // Deduplicate by ID
+    final seenIds = <dynamic>{};
+    return learnerships.where((l) {
+      if (seenIds.contains(l.id)) return false;
+      seenIds.add(l.id);
+      return true;
+    }).toList();
   }
 
   // ==============================
@@ -812,6 +895,84 @@ class ApiClient {
     );
     final items = _extractList(response.data);
     return List<Map<String, dynamic>>.from(items);
+  }
+
+  // ==============================
+  // BBB SESSION METHODS
+  // ==============================
+
+  /// Get course options for BBB session creation (with enrolled students)
+  static Future<List<CourseOption>> getBBBCourseOptions() async {
+    final response = await get('/api/bbb/sessions/course_options/');
+    final data = response.data as Map<String, dynamic>;
+    
+    final options = <CourseOption>[];
+    
+    // Parse learnerships
+    final learnerships = data['learnerships'] as List<dynamic>? ?? [];
+    for (final l in learnerships) {
+      options.add(LearnershipOption.fromJson(l as Map<String, dynamic>));
+    }
+    
+    // Parse masterclasses
+    final masterclasses = data['masterclasses'] as List<dynamic>? ?? [];
+    for (final m in masterclasses) {
+      options.add(MasterclassOption.fromJson(m as Map<String, dynamic>));
+    }
+    
+    // Parse AICERTS courses
+    final courses = data['courses'] as List<dynamic>? ?? [];
+    for (final c in courses) {
+      options.add(AICertsOption.fromJson(c as Map<String, dynamic>));
+    }
+    
+    return options;
+  }
+
+  /// Create a new BBB session
+  static Future<Map<String, dynamic>> createBBBSession({
+    required int courseId,
+    required String courseType,
+    required String title,
+    String? description,
+    required String scheduledStart,
+    required String scheduledEnd,
+    bool record = true,
+    bool autoStartRecording = true,
+    int maxParticipants = 100,
+  }) async {
+    final response = await post(
+      '/api/bbb/sessions/',
+      data: {
+        'course_id': courseId,
+        'course_type': courseType,
+        'title': title,
+        'description': description,
+        'scheduled_start': scheduledStart,
+        'scheduled_end': scheduledEnd,
+        'record': record,
+        'auto_start_recording': autoStartRecording,
+        'max_participants': maxParticipants,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Auto-invite enrolled students to a session
+  static Future<void> autoInviteStudentsToSession(int sessionId) async {
+    await post('/api/bbb/sessions/$sessionId/auto_invite/');
+  }
+
+  /// Get instructor's sessions from dashboard
+  static Future<Map<String, dynamic>> getInstructorBBBDashboard() async {
+    final response = await get('/api/v1/facilitators/profiles/dashboard/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Get student's BBB dashboard
+  static Future<Map<String, dynamic>> getStudentBBBDashboard() async {
+    final response = await get('/api/bbb/student/dashboard/');
+    return response.data as Map<String, dynamic>;
   }
 
   // ==============================

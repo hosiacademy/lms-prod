@@ -1828,12 +1828,12 @@ class _MultiStepLearnershipEnrollmentModalState
       // Determine payment plan type and status
       String paymentPlanType;
       String paymentStatus;
-      decimal? amountPaid;
-      
+      double? amountPaid;
+
       switch (_paymentOption) {
         case 'upfront':
           paymentPlanType = 'full';
-          paymentStatus = 'pending'; // Will be updated after payment
+          paymentStatus = 'pending';
           amountPaid = totalAmount;
           break;
         case 'installments':
@@ -1844,7 +1844,7 @@ class _MultiStepLearnershipEnrollmentModalState
         case 'cash':
           paymentPlanType = 'cash_office';
           paymentStatus = 'cash_promise';
-          amountPaid = 0; // Nothing paid yet, just promising to pay
+          amountPaid = 0;
           break;
         default:
           paymentPlanType = 'full';
@@ -1852,10 +1852,10 @@ class _MultiStepLearnershipEnrollmentModalState
           amountPaid = totalAmount;
       }
 
-      // Create individual enrollment payload matching backend model
+      // Create individual enrollment payload matching backend Enrollment model
       final enrollmentData = {
-        'enrollment_type': 'learnership',
-        'training_id': widget.learnership.id,
+        'enrollment_type': 'individual',  // Fixed: 'individual' not 'learnership'
+        'programme': widget.learnership.id,  // Fixed: use 'programme' not 'training_id' for learnerships
         'is_corporate': false,
         'payment_plan_type': paymentPlanType,
         'payment_option': _paymentOption,
@@ -1864,37 +1864,98 @@ class _MultiStepLearnershipEnrollmentModalState
         'total_amount': totalAmount,
         'deposit_paid': _paymentOption == 'installments' ? depositAmount : null,
         'currency': widget.learnership.currency ?? 'USD',
-        
+
         // Debit order details (if installments)
         if (_paymentOption == 'installments') ...{
           'debit_order_amount': monthlyInstallment,
           'installments_remaining': widget.learnership.durationMonths,
         },
-        
-        // Learner personal information
-        'user': {
-          'full_name': _individualLearnerData.fullNameController.text,
-          'email': _individualLearnerData.emailController.text,
-          'phone': _individualLearnerData.phoneController.text,
-          'id_number': _individualLearnerData.idNumberController.text,
-          'dob': _individualLearnerData.dobController.text,
-          'gender': _individualLearnerData.selectedGender,
-          'address': _individualLearnerData.addressController.text,
-          'city': _individualLearnerData.selectedCity?.name,
-          'state': _individualLearnerData.selectedState?.name,
-          'country': _individualLearnerData.selectedCountry?.name,
-          'postal_code': _individualLearnerData.postalCodeController.text,
-          'occupation': _individualLearnerData.occupationController.text,
-          'education_level': _individualLearnerData.selectedEducationLevel,
-          'institution': _individualLearnerData.institutionController.text,
-          'emergency_contact_name': _individualLearnerData.emergencyNameController.text,
-          'emergency_contact_phone': _individualLearnerData.emergencyPhoneController.text,
-          'emergency_contact_relationship': _individualLearnerData.selectedEmergencyRelationship,
-          'dietary_requirements': _individualLearnerData.dietaryController.text,
-          'accessibility_needs': _individualLearnerData.accessibilityController.text,
-          'additional_notes': _individualLearnerData.notesController.text,
-        },
-        
+
+        // ===== LEARNER PERSONAL INFORMATION =====
+        'learner_full_name': _individualLearnerData.fullNameController.text.trim(),
+        'learner_email': _individualLearnerData.emailController.text.trim(),
+        'learner_phone': _individualLearnerData.phoneController.text.trim(),
+        'learner_id_number': _individualLearnerData.idNumberController.text.trim(),
+        'learner_dob': _individualLearnerData.dobController.text.trim(),
+        'learner_gender': _individualLearnerData.selectedGender ?? '',
+        'learner_address': _individualLearnerData.addressController.text.trim(),
+        'learner_city': _individualLearnerData.selectedCity?.name ?? '',
+        'learner_country': _individualLearnerData.selectedCountry?.code ?? 'ZA',
+        'learner_postal_code': _individualLearnerData.postalCodeController.text.trim(),
+
+        // ===== PROFESSIONAL/EDUCATIONAL INFORMATION =====
+        'current_occupation': _individualLearnerData.occupationController.text.trim(),
+        'education_level': _individualLearnerData.selectedEducationLevel ?? '',
+        'institution': _individualLearnerData.institutionController.text.trim(),
+
+        // ===== EMERGENCY CONTACT =====
+        'emergency_contact_name': _individualLearnerData.emergencyNameController.text.trim(),
+        'emergency_contact_phone': _individualLearnerData.emergencyPhoneController.text.trim(),
+        'emergency_contact_relationship': _individualLearnerData.selectedEmergencyRelationship ?? '',
+
+        // ===== SETA COMPLIANCE FIELDS (Required for Learnerships) =====
+        'race': _individualLearnerData.selectedRace ?? '',
+        'disability': _individualLearnerData.selectedDisability ?? '',
+        'nationality': _individualLearnerData.selectedNationality ?? 'ZA',
+        'highest_qualification': _individualLearnerData.highestQualificationController.text.trim(),
+        'qualification_institution': _individualLearnerData.qualificationInstitutionController.text.trim(),
+        'qualification_year': _individualLearnerData.qualificationYearController.text.trim(),
+        'employer': _individualLearnerData.employerController.text.trim(),
+        'job_title': _individualLearnerData.jobTitleController.text.trim(),
+        'employment_status': _individualLearnerData.employmentStatusController.text.trim(),
+        'monthly_income': _individualLearnerData.monthlyIncomeController.text.trim(),
+        'existing_skills': _individualLearnerData.skillsController.text.trim(),
+
+        // ===== NEXT OF KIN (Separate from Emergency Contact) =====
+        'next_of_kin_name': _individualLearnerData.nextOfKinNameController.text.trim(),
+        'next_of_kin_phone': _individualLearnerData.nextOfKinPhoneController.text.trim(),
+        'next_of_kin_relationship': _individualLearnerData.selectedNextOfKinRelationship ?? '',
+        'next_of_kin_email': _individualLearnerData.nextOfKinEmailController.text.trim(),
+        'next_of_kin_address': _individualLearnerData.nextOfKinAddressController.text.trim(),
+
+        // ===== MEDICAL & ACCESSIBILITY =====
+        'medical_conditions': _individualLearnerData.medicalConditionsController.text.trim(),
+        'allergies': _individualLearnerData.allergiesController.text.trim(),
+        'medications': _individualLearnerData.medicationsController.text.trim(),
+        'accessibility_needs': _individualLearnerData.accessibilityNeedsController.text.trim(),
+        'dietary_requirements': _individualLearnerData.dietaryRequirementsController.text.trim(),
+
+        // ===== LEARNING SUPPORT =====
+        'requires_learning_support': _individualLearnerData.requiresLearningSupport ?? '',
+        'learning_support_details': _individualLearnerData.learningSupportDetailsController.text.trim(),
+        'has_previous_learnership_experience': _individualLearnerData.hasPreviousLearnershipExperience ?? '',
+        'previous_learnership_details': _individualLearnerData.previousLearnershipDetailsController.text.trim(),
+
+        // ===== DOCUMENTATION CHECKLIST =====
+        'has_id_copy': _individualLearnerData.hasIDCopy == 'Yes',
+        'has_qualification_certificates': _individualLearnerData.hasQualificationCertificates == 'Yes',
+        'has_proof_of_residence': _individualLearnerData.hasProofOfResidence == 'Yes',
+        'has_cv': _individualLearnerData.hasCV == 'Yes',
+        'has_motivational_letter': _individualLearnerData.hasMotivationalLetter == 'Yes',
+
+        // ===== PAYMENT & FUNDING =====
+        'funding_source': _individualLearnerData.fundingSource ?? 'self_funded',
+        'company_vat_number': _individualLearnerData.companyVATController.text.trim(),
+        'purchase_order_number': _individualLearnerData.purchaseOrderNumberController.text.trim(),
+
+        // ===== DEBIT ORDER BANKING DETAILS =====
+        'requires_debit_order': _individualLearnerData.requiresDebitOrder ?? '',
+        'bank_name': _individualLearnerData.bankNameController.text.trim(),
+        'bank_account_number': _individualLearnerData.bankAccountNumberController.text.trim(),
+        'bank_branch_code': _individualLearnerData.bankBranchCodeController.text.trim(),
+        'bank_account_type': _individualLearnerData.bankAccountTypeController.text.trim(),
+        'bank_account_holder_name': _individualLearnerData.bankAccountHolderNameController.text.trim(),
+
+        // ===== LEGAL DECLARATIONS =====
+        'terms_accepted': _individualLearnerData.termsAccepted,
+        'data_protection_accepted': _individualLearnerData.dataProtectionAccepted,
+        'certification_declaration_accepted': _individualLearnerData.certificationDeclarationAccepted,
+        'seta_declaration_accepted': _individualLearnerData.setaDeclarationAccepted,
+
+        // ===== ADDITIONAL INFORMATION =====
+        'referral_source': _individualLearnerData.referralSourceController.text.trim(),
+        'additional_notes': _individualLearnerData.additionalNotesController.text.trim(),
+
         // Prerequisites evidence
         'evidence': evidenceData,
       };
@@ -2046,49 +2107,66 @@ class LearnerFormData {
         selectedGender == null) {
       return false;
     }
-    
+
     // Address
     if (addressController.text.isEmpty ||
         selectedCountry == null ||
         postalCodeController.text.isEmpty) {
       return false;
     }
-    
+
     // Academic
     if (highestQualificationController.text.isEmpty ||
         selectedEducationLevel == null ||
         occupationController.text.isEmpty) {
       return false;
     }
-    
+
     // Emergency Contact
     if (emergencyNameController.text.isEmpty ||
         emergencyPhoneController.text.isEmpty ||
         selectedEmergencyRelationship == null) {
       return false;
     }
-    
+
+    // SETA Compliance (required for learnerships)
+    if (selectedRace == null ||
+        selectedNationality == null ||
+        employmentStatusController.text.isEmpty) {
+      return false;
+    }
+
+    // Next of Kin
+    if (nextOfKinNameController.text.isEmpty ||
+        nextOfKinPhoneController.text.isEmpty ||
+        selectedNextOfKinRelationship == null) {
+      return false;
+    }
+
     // Payment
     if (fundingSource == null) {
       return false;
     }
-    
+
     // Bank details if debit order required
     if (requiresDebitOrder == 'Yes') {
       if (bankNameController.text.isEmpty ||
           bankAccountNumberController.text.isEmpty ||
-          bankBranchCodeController.text.isEmpty) {
+          bankBranchCodeController.text.isEmpty ||
+          bankAccountTypeController.text.isEmpty ||
+          bankAccountHolderNameController.text.isEmpty) {
         return false;
       }
     }
-    
-    // Declarations
+
+    // Legal Declarations (all required for learnerships)
     if (!termsAccepted ||
         !dataProtectionAccepted ||
-        !certificationDeclarationAccepted) {
+        !certificationDeclarationAccepted ||
+        !setaDeclarationAccepted) {
       return false;
     }
-    
+
     return true;
   }
 

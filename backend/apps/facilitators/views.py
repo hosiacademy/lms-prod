@@ -5,6 +5,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from django.db.models import Count, Avg, Q
+from django.utils import timezone
+from django.contrib.auth import get_user_model
 import logging
 
 from .models import FacilitatorProfile, CourseAssignment, FacilitatorRating
@@ -18,6 +20,7 @@ from .serializers import (
 from .services import suggest_facilitator_for_course, update_facilitator_performance
 
 logger = logging.getLogger(__name__)
+User = get_user_model()
 
 
 class FacilitatorProfileViewSet(viewsets.ModelViewSet):
@@ -119,9 +122,11 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
         Instructor dashboard data: courses, students, messages, sessions.
         GET /api/v1/facilitators/profiles/dashboard/
         """
-        from apps.learnerships.models import LearnershipEnrollment
+        from apps.payments.models import Enrollment
+        from apps.learnerships.models import LearnershipEnrollment, LearnershipProgramme
         from apps.communication.models import Message as CommMessage, ChatRoom, ChatParticipant
         from apps.bbb_integration.models import LiveSession
+        from django.contrib.contenttypes.models import ContentType
 
         try:
             profile = FacilitatorProfile.objects.get(user=request.user)
@@ -134,19 +139,30 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
         ).select_related('course')
 
         courses_data = []
-        total_students = set()
+        enrolled_student_ids = set()
+        
         for assign in assignments:
             course = assign.course
-            # Find students enrolled in the corresponding learnership by matching title
-            from apps.learnerships.models import LearnershipProgramme
-            learnership = LearnershipProgramme.objects.filter(title=course.title).first()
             enrolled_count = 0
-            if learnership:
-                enrolled_ids = LearnershipEnrollment.objects.filter(
-                    programme=learnership, active=True
-                ).values_list('user_id', flat=True)
-                enrolled_count = len(enrolled_ids)
-                total_students.update(enrolled_ids)
+            
+            # Get students enrolled in this course via Enrollment model
+            try:
+                # Try to find via ContentType
+                ctype = ContentType.objects.get_for_model(course.__class__)
+                enrollments = Enrollment.objects.filter(
+                    content_type=ctype,
+                    object_id=course.id,
+                    status='enrolled'
+                ).select_related('user')
+                enrolled_count = enrollments.count()
+                
+                # Collect student IDs for chat rooms
+                for enrollment in enrollments:
+                    enrolled_student_ids.add(enrollment.user_id)
+                    
+            except Exception as e:
+                logger.warning(f"Failed to get enrollments for course {course.id}: {e}")
+            
             courses_data.append({
                 'id': course.id,
                 'title': course.title,
@@ -155,48 +171,95 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
                 'enrolled_count': enrolled_count,
             })
 
-        # All students who have a chat room with this instructor
-        my_chat_rooms = ChatRoom.objects.filter(
-            participants__user=request.user,
-            chat_type='one_on_one'
-        ).prefetch_related('participants__user', 'last_message')
-
+        # Get REAL students - enrolled in instructor's courses
         students_data = []
         unread_total = 0
-        for room in my_chat_rooms:
-            other_participant = room.participants.exclude(user=request.user).select_related('user').first()
-            if not other_participant:
-                continue
-            student = other_participant.user
-            unread_count = CommMessage.objects.filter(
-                chat_room=room,
-                receiver=request.user,
-                seen=False
-            ).count()
+        
+        # Get all students enrolled in instructor's courses
+        students = User.objects.filter(
+            id__in=enrolled_student_ids
+        ).prefetch_related('chat_participants__chat_rooms')
+        
+        # Ensure chat rooms exist for all students
+        from apps.communication.services import ChatRoomService
+        for student in students:
+            # Ensure chat room exists
+            ChatRoomService.get_or_create_instructor_student_chat(
+                instructor=request.user,
+                student=student
+            )
+        
+        # Now get the chat rooms with updated data
+        for student in students:
+            # Find chat room between instructor and student
+            student_chat_room = ChatRoom.objects.filter(
+                participants__user=student,
+                chat_type='one_on_one'
+            ).filter(
+                participants__user=request.user
+            ).first()
+            
+            # Get unread messages
+            unread_count = 0
+            last_msg = None
+            if student_chat_room:
+                unread_count = CommMessage.objects.filter(
+                    chat_room=student_chat_room,
+                    receiver=request.user,
+                    seen=False
+                ).count()
+                last_msg = student_chat_room.last_message
+            
             unread_total += unread_count
-            last_msg = room.last_message
+            
             students_data.append({
                 'id': student.id,
                 'name': student.name or (student.first_name + ' ' + student.last_name).strip() or student.email,
                 'email': student.email,
-                'chat_room_id': room.id,
+                'chat_room_id': student_chat_room.id if student_chat_room else None,
                 'unread_count': unread_count,
                 'last_message': last_msg.message[:80] if last_msg else None,
                 'last_message_at': last_msg.created_at.isoformat() if last_msg else None,
                 'last_message_from_me': last_msg.sender_id == request.user.id if last_msg else False,
+                'is_enrolled_student': True,
             })
 
-        # BBB Sessions
+        # BBB Sessions - Include all sessions for instructor's courses
         sessions = LiveSession.objects.filter(
             instructor=request.user
-        ).order_by('-created_at')[:10]
-        sessions_data = [{
-            'id': s.id,
-            'title': s.title,
-            'status': s.status,
-            'scheduled_at': s.scheduled_start.isoformat() if getattr(s, 'scheduled_start', None) else None,
-            'join_url': getattr(s, 'join_url', None),
-        } for s in sessions]
+        ).order_by('-scheduled_start')
+        
+        # Get session statistics
+        sessions_data = []
+        for s in sessions:
+            # Get invitation stats
+            invitation_count = s.invitations.count()
+            joined_count = s.invitations.filter(status='joined').count()
+            recording_count = s.recordings.filter(published=True).count()
+            
+            sessions_data.append({
+                'id': s.id,
+                'session_id': s.session_id,
+                'meeting_id': s.meeting_id,
+                'title': s.title,
+                'description': s.description,
+                'course_id': s.course_id,
+                'course_type': s.course_type,
+                'status': s.status,
+                'scheduled_start': s.scheduled_start.isoformat() if s.scheduled_start else None,
+                'scheduled_end': s.scheduled_end.isoformat() if s.scheduled_end else None,
+                'actual_start': s.actual_start.isoformat() if s.actual_start else None,
+                'actual_end': s.actual_end.isoformat() if s.actual_end else None,
+                'duration_minutes': s.duration_minutes,
+                'record': s.record,
+                'has_recording': s.has_recording,
+                'max_participants': s.max_participants,
+                'invitation_count': invitation_count,
+                'joined_count': joined_count,
+                'recording_count': recording_count,
+                'is_upcoming': s.is_upcoming,
+                'is_live_now': s.is_live_now,
+            })
 
         return Response({
             'profile': {
@@ -214,6 +277,9 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
                 'students_count': len(students_data),
                 'unread_messages': unread_total,
                 'sessions_count': sessions.count(),
+                'upcoming_sessions': sessions.filter(status='scheduled', scheduled_start__gte=timezone.now()).count(),
+                'live_sessions': sessions.filter(status='live').count(),
+                'total_recordings': sum(s.recordings.filter(published=True).count() for s in sessions),
             },
             'courses': courses_data,
             'students': students_data,

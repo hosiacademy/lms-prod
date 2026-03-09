@@ -2,7 +2,8 @@ from django.contrib import admin
 from django.utils.html import format_html
 from django.urls import reverse
 from django.utils import timezone
-from .models import BBBServer, LiveSession, SessionRecording, SessionAttendance
+from .models import BBBServer, LiveSession, SessionRecording, SessionAttendance, SessionInvitation
+from .services import InstructorSessionManager
 
 
 @admin.register(BBBServer)
@@ -89,7 +90,7 @@ class LiveSessionAdmin(admin.ModelAdmin):
         }),
     ]
 
-    actions = ['mark_as_live', 'mark_as_ended', 'cancel_sessions']
+    actions = ['mark_as_live', 'mark_as_ended', 'cancel_sessions', 'auto_invite_students']
 
     def status_badge(self, obj):
         """Display status with color coding"""
@@ -150,6 +151,19 @@ class LiveSessionAdmin(admin.ModelAdmin):
         queryset.update(status='cancelled')
         self.message_user(request, f"{queryset.count()} session(s) cancelled")
     cancel_sessions.short_description = "Cancel selected sessions"
+
+    def auto_invite_students(self, request, queryset):
+        """Auto-invite enrolled students to sessions"""
+        count = 0
+        for session in queryset:
+            try:
+                sent = InstructorSessionManager.auto_invite_enrolled_students(session)
+                count += sent
+            except Exception as e:
+                self.message_user(request, f"Failed to invite for {session.title}: {e}", level='error')
+        
+        self.message_user(request, f"{count} invitation(s) sent across {queryset.count()} session(s)")
+    auto_invite_students.short_description = "Auto-invite enrolled students"
 
 
 @admin.register(SessionRecording)
@@ -264,3 +278,115 @@ class SessionAttendanceAdmin(admin.ModelAdmin):
             return format_html('<span style="color: gray;">Left</span>')
         return format_html('<span style="color: green;">Active</span>')
     status.short_description = 'Status'
+
+
+@admin.register(SessionInvitation)
+class SessionInvitationAdmin(admin.ModelAdmin):
+    """Admin interface for session invitations"""
+    list_display = [
+        'student_name', 'email', 'session', 'status_badge',
+        'chat_status', 'sent_at', 'joined_at_display'
+    ]
+    list_filter = ['status', 'chat_invitation_sent', 'chat_invitation_accepted', 'sent_at']
+    search_fields = ['email', 'student_name', 'session__title']
+    date_hierarchy = 'created_at'
+    readonly_fields = [
+        'invitation_token', 'sent_at', 'opened_at', 'joined_at',
+        'created_at', 'updated_at'
+    ]
+    autocomplete_fields = ['session']
+
+    fieldsets = [
+        ('Invitation Information', {
+            'fields': ['session', 'email', 'student_name', 'status']
+        }),
+        ('Invitation Tracking', {
+            'fields': ['invitation_token', 'sent_at', 'opened_at', 'joined_at']
+        }),
+        ('Chat Invitation', {
+            'fields': ['chat_invitation_sent', 'chat_invitation_accepted']
+        }),
+        ('Metadata', {
+            'fields': ['metadata'],
+            'classes': ['collapse']
+        }),
+        ('Timestamps', {
+            'fields': ['created_at', 'updated_at'],
+            'classes': ['collapse']
+        }),
+    ]
+
+    actions = [
+        'resend_invitations',
+        'send_chat_invitations',
+        'mark_as_sent',
+    ]
+
+    def status_badge(self, obj):
+        """Display invitation status with color coding"""
+        colors = {
+            'pending': 'gray',
+            'sent': 'blue',
+            'opened': 'orange',
+            'joined': 'green',
+            'expired': 'red'
+        }
+        return format_html(
+            '<span style="background-color: {}; color: white; padding: 3px 8px; border-radius: 3px;">{}</span>',
+            colors.get(obj.status, 'gray'),
+            obj.get_status_display()
+        )
+    status_badge.short_description = 'Status'
+
+    def chat_status(self, obj):
+        """Display chat invitation status"""
+        if obj.chat_invitation_accepted:
+            return format_html('<span style="color: green;">✓ Accepted</span>')
+        elif obj.chat_invitation_sent:
+            return format_html('<span style="color: orange;">⊗ Sent</span>')
+        return format_html('<span style="color: gray;">Not sent</span>')
+    chat_status.short_description = 'Chat Invite'
+
+    def joined_at_display(self, obj):
+        """Display joined at time"""
+        if obj.joined_at:
+            return obj.joined_at.strftime('%Y-%m-%d %H:%M')
+        return '-'
+    joined_at_display.short_description = 'Joined At'
+
+    def resend_invitations(self, request, queryset):
+        """Resend invitations to selected students"""
+        from .email_service import BBBSessionEmailService
+        
+        count = 0
+        for invitation in queryset:
+            try:
+                BBBSessionEmailService.send_session_invitation(invitation, invitation.session)
+                count += 1
+            except Exception as e:
+                self.message_user(request, f"Failed to send to {invitation.email}: {e}", level='error')
+        
+        self.message_user(request, f"{count} invitation(s) resent successfully")
+    resend_invitations.short_description = "Resend selected invitations"
+
+    def send_chat_invitations(self, request, queryset):
+        """Send chat invitations to selected students"""
+        from .email_service import BBBSessionEmailService
+        
+        count = 0
+        for invitation in queryset:
+            if not invitation.chat_invitation_sent:
+                try:
+                    BBBSessionEmailService.send_chat_invitation(invitation, invitation.session)
+                    count += 1
+                except Exception as e:
+                    self.message_user(request, f"Failed to send chat invite to {invitation.email}: {e}", level='error')
+        
+        self.message_user(request, f"{count} chat invitation(s) sent successfully")
+    send_chat_invitations.short_description = "Send chat invitations"
+
+    def mark_as_sent(self, request, queryset):
+        """Mark pending invitations as sent"""
+        count = queryset.filter(status='pending').update(status='sent', sent_at=timezone.now())
+        self.message_user(request, f"{count} invitation(s) marked as sent")
+    mark_as_sent.short_description = "Mark selected as sent"

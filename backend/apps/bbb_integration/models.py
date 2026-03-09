@@ -229,3 +229,81 @@ class SessionAttendance(models.Model):
             delta = self.left_at - self.joined_at
             self.duration_minutes = int(delta.total_seconds() / 60)
             self.save()
+
+
+class SessionInvitation(models.Model):
+    """Email invitation for students to join a BBB session"""
+
+    STATUS_CHOICES = [
+        ('pending', _('Pending')),
+        ('sent', _('Sent')),
+        ('opened', _('Opened')),
+        ('joined', _('Joined')),
+        ('expired', _('Expired')),
+    ]
+
+    session = models.ForeignKey(
+        LiveSession,
+        on_delete=models.CASCADE,
+        related_name='invitations'
+    )
+    email = models.EmailField(help_text=_("Student email address"))
+    student_name = models.CharField(max_length=255, help_text=_("Student name"))
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+
+    # Invitation tracking
+    invitation_token = models.CharField(max_length=255, unique=True, editable=False)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    opened_at = models.DateTimeField(null=True, blank=True)
+    joined_at = models.DateTimeField(null=True, blank=True)
+
+    # Chat invitation
+    chat_invitation_sent = models.BooleanField(default=False, help_text=_("Whether 1-on-1 chat invite was sent"))
+    chat_invitation_accepted = models.BooleanField(default=False, help_text=_("Whether student accepted chat invite"))
+
+    # Metadata
+    metadata = models.JSONField(default=dict, blank=True, help_text=_("Additional invitation metadata"))
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'session_invitations'
+        verbose_name = _('Session Invitation')
+        verbose_name_plural = _('Session Invitations')
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['session', 'status']),
+            models.Index(fields=['email', 'status']),
+            models.Index(fields=['invitation_token']),
+        ]
+
+    def __str__(self):
+        return f"{self.student_name} ({self.email}) - {self.session.title}"
+
+    def save(self, *args, **kwargs):
+        # Generate invitation token if not set
+        if not self.invitation_token:
+            self.invitation_token = secrets.token_urlsafe(32)
+        super().save(*args, **kwargs)
+
+    @property
+    def is_expired(self):
+        """Check if invitation has expired (24 hours after session end)"""
+        from django.utils import timezone
+        if self.session.scheduled_end:
+            expiry = self.session.scheduled_end + timezone.timedelta(hours=24)
+            return timezone.now() > expiry
+        return False
+
+    def mark_as_joined(self):
+        """Mark invitation as joined"""
+        self.status = 'joined'
+        self.joined_at = timezone.now()
+        self.save()
+
+    def mark_as_opened(self):
+        """Mark invitation as opened"""
+        if self.status == 'sent':
+            self.status = 'opened'
+            self.opened_at = timezone.now()
+            self.save()

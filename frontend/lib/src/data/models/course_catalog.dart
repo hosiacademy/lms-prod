@@ -49,8 +49,8 @@ class CourseCatalogItem {
       trainingType: json['training_type'] as String,
       providerId: json['provider'] as int,
       providerName: json['provider_name'] as String?,
-      title: json['title'] as String,
-      description: json['description'] as String?,
+      title: _decodeHtml(json['title'] as String?) ?? '',
+      description: _decodeHtml(json['description'] as String?) ?? '',
       price: json['price'].toString(),
       currency: json['currency'] as String? ?? 'USD',
       isActive: json['is_active'] as bool? ?? true,
@@ -62,6 +62,50 @@ class CourseCatalogItem {
       inWishlist: json['in_wishlist'] as bool? ?? false,
       inCart: json['in_cart'] as bool? ?? false,
     );
+  }
+
+  /// Decode HTML entities and fix common text issues in course descriptions
+  static String? _decodeHtml(String? html) {
+    if (html == null || html.isEmpty) return html;
+
+    // Fix common encoding/OCR issues in course descriptions
+    String cleaned = html
+        // Fix split words (e.g., "Durati on" → "Duration")
+        .replaceAll(RegExp(r'(\w+)\s+([a-z])(?=\s|$)'), r'$1$2')
+        // Fix common OCR/copy-paste errors
+        .replaceAll(RegExp(r'\s+([,.!?;:])'), r'$1') // Remove space before punctuation
+        .replaceAll(RegExp(r'([a-z])([A-Z])'), r'$1 $2') // Add space before capital letters in run-on text
+        // Replace common block tags with newlines to preserve some structure
+        .replaceAll(RegExp(r'<li>', caseSensitive: false), '• ')
+        .replaceAll(RegExp(r'</li>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'</p>|<br\s*/?>', caseSensitive: false), '\n\n')
+        .replaceAll(RegExp(r'</div>', caseSensitive: false), '\n');
+
+    final htmlTagRegExp =
+        RegExp(r'<[^>]*>', multiLine: true, caseSensitive: false);
+
+    cleaned = cleaned
+        .replaceAll(htmlTagRegExp, '') // Remove remaining tags
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&#039;', "'")
+        .replaceAll('&#8211;', '-') // En-dash
+        .replaceAll('&#8212;', '--') // Em-dash
+        .replaceAll('&#8216;', "'") // Left single quote
+        .replaceAll('&#8217;', "'") // Right single quote
+        .replaceAll('&#8220;', '"') // Left double quote
+        .replaceAll('&#8221;', '"') // Right double quote
+        .replaceAll('&trade;', '™')
+        .replaceAll('&reg;', '®')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n') // Collapse excessive newlines
+        .replaceAll(RegExp(r'\s+'), ' ') // Normalize whitespace
+        .trim();
+
+    return cleaned;
   }
 
   String get trainingTypeDisplay {

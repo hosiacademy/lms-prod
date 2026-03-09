@@ -774,12 +774,16 @@ def get_marketing_analytics(request):
 @permission_classes([IsAuthenticated])
 def student_dashboard(request):
     """
-    Student dashboard data: enrolled courses, messages, progress.
+    Student dashboard data: enrolled courses, messages, instructors.
     GET /api/v1/student-portal/dashboard/
     """
     from apps.learnerships.models import LearnershipEnrollment, LearnershipProgramme
     from apps.communication.models import Message as CommMessage, ChatRoom
     from apps.aicerts_integration.models import AICertsEnrollment
+    from apps.payments.models import Enrollment
+    from django.contrib.contenttypes.models import ContentType
+    from apps.facilitators.models import CourseAssignment, FacilitatorProfile
+    from apps.communication.services import ChatRoomService
 
     user = request.user
 
@@ -789,6 +793,8 @@ def student_dashboard(request):
     ).select_related('programme')
 
     learnership_courses = []
+    instructor_ids = set()
+    
     for enr in enrollments:
         lp = enr.programme
         learnership_courses.append({
@@ -799,6 +805,20 @@ def student_dashboard(request):
             'enrolled_at': enr.enrolled_at.isoformat() if enr.enrolled_at else None,
             'type': 'learnership',
         })
+        
+        # Find instructor for this course
+        try:
+            ctype = ContentType.objects.get_for_model(lp)
+            assignment = CourseAssignment.objects.filter(
+                content_type=ctype,
+                object_id=lp.id,
+                status__in=['assigned', 'ongoing']
+            ).select_related('facilitator__user').first()
+            
+            if assignment:
+                instructor_ids.add(assignment.facilitator.user_id)
+        except Exception:
+            pass
 
     # AICerts enrollments
     from apps.aicerts_integration.services import SSOService
@@ -828,7 +848,51 @@ def student_dashboard(request):
             'certificate_issued': enr.certificate_issued_at is not None,
         })
 
-    # Messages
+    # Get REAL instructors - instructors of enrolled courses
+    instructors_data = []
+    instructors = User.objects.filter(
+        id__in=instructor_ids
+    ).select_related('facilitator_profile')
+    
+    for instructor in instructors:
+        # Ensure chat room exists
+        ChatRoomService.get_or_create_instructor_student_chat(
+            instructor=instructor,
+            student=user
+        )
+        
+        # Get chat room
+        chat_room = ChatRoom.objects.filter(
+            participants__user=instructor,
+            chat_type='one_on_one'
+        ).filter(
+            participants__user=user
+        ).first()
+        
+        # Get unread messages
+        unread_count = 0
+        last_msg = None
+        if chat_room:
+            unread_count = CommMessage.objects.filter(
+                chat_room=chat_room,
+                receiver=user,
+                seen=False
+            ).count()
+            last_msg = chat_room.last_message
+        
+        instructors_data.append({
+            'id': instructor.id,
+            'name': instructor.name or (instructor.first_name + ' ' + instructor.last_name).strip() or instructor.email,
+            'email': instructor.email,
+            'role': 'instructor',
+            'chat_room_id': chat_room.id if chat_room else None,
+            'unread_count': unread_count,
+            'last_message': last_msg.message[:80] if last_msg else None,
+            'last_message_at': last_msg.created_at.isoformat() if last_msg else None,
+            'last_message_from_me': last_msg.sender_id == user.id if last_msg else False,
+        })
+
+    # Messages (all chat rooms)
     my_rooms = ChatRoom.objects.filter(
         participants__user=user, chat_type='one_on_one'
     ).prefetch_related('participants__user', 'last_message')
@@ -868,9 +932,11 @@ def student_dashboard(request):
             'courses_enrolled': len(learnership_courses) + len(aicerts_courses),
             'learnerships': len(learnership_courses),
             'aicerts_courses': len(aicerts_courses),
+            'instructors_count': len(instructors_data),
             'unread_messages': unread_total,
         },
         'learnership_courses': learnership_courses,
         'aicerts_courses': aicerts_courses,
+        'instructors': instructors_data,
         'messages': messages_data,
     })

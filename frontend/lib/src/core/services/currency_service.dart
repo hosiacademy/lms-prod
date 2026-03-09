@@ -21,11 +21,16 @@ class CurrencyService extends ChangeNotifier {
   String _userRegion = '';
   bool _isManualOverride = false;
   bool _isInitialized = false;
+  bool _locationDetected = false; // Cache first detection result
 
   // Exchange rates fetched from backend
   Map<String, double> _exchangeRates = {};
   DateTime? _ratesFetchedAt;
   DateTime? _ratesExpiresAt;
+
+  // Memoization cache for formatted prices
+  final Map<String, String> _formatCache = {};
+  static const int _maxCacheSize = 50;
 
   // Public getters
   bool get isManualOverride => _isManualOverride;
@@ -118,12 +123,17 @@ class CurrencyService extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> _detectLocation() async {
+    // Skip if already detected (cache first result for session stability)
+    if (_locationDetected && !_isManualOverride) {
+      debugPrint('CurrencyService: Using cached location detection');
+      return;
+    }
+
     // Step 1 — backend endpoint (honours user profile country, explicit param,
     //           and IP geo in that priority order).
     try {
       final url = '${Environment.apiBaseUrl}/api/v1/payments/detect-location/';
-      debugPrint('CurrencyService: Calling detect-location at $url');
-      
+
       final response = await _dio.get(
         url,
         options: Options(
@@ -132,24 +142,22 @@ class CurrencyService extends ChangeNotifier {
           followRedirects: true,
         ),
       );
-      
-      debugPrint('CurrencyService: Response status: ${response.statusCode}');
-      debugPrint('CurrencyService: Response data: ${response.data}');
-      
+
       if (response.statusCode == 200 && response.data != null) {
         final data = response.data as Map<String, dynamic>;
         final country = (data['country_code'] as String?)?.toUpperCase();
         final currency = (data['currency'] as String?)?.toUpperCase();
         _userCity = (data['city'] as String?) ?? '';
         _userRegion = (data['region'] as String?) ?? '';
-        debugPrint('CurrencyService: Detected country=$country, currency=$currency');
         if (country != null && currency != null) {
           _applyCountryCode(country, currency);
+          _locationDetected = true;
+          debugPrint('CurrencyService: Detected country=$country, currency=$currency');
           return;
         }
       }
     } catch (e) {
-      debugPrint('CurrencyService: Step 1 failed: $e');
+      debugPrint('CurrencyService: Step 1 (backend) failed: $e');
     }
 
     // Step 2 — ipapi.co direct IP lookup
@@ -199,6 +207,8 @@ class CurrencyService extends ChangeNotifier {
   /// Reset to automatic detection and re-run the detection flow.
   Future<void> resetToAutoDetect() async {
     _isManualOverride = false;
+    _locationDetected = false; // Clear cache to allow re-detection
+    _formatCache.clear(); // Clear format cache
     await _detectLocation();
   }
 
@@ -226,9 +236,27 @@ class CurrencyService extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Converts a USD amount to the user's currency and formats it.
+  /// Uses memoization to avoid redundant computations.
   String formatUSDAmount(double amountUSD) {
-    debugPrint('CurrencyService.formatUSDAmount: amount=$amountUSD, currency=$_currencyCode, country=$_countryCode');
-    return formatPrice(convertFromUSD(amountUSD));
+    // Create cache key from amount and current currency
+    final cacheKey = '${amountUSD.toStringAsFixed(2)}_$_currencyCode';
+    
+    // Return cached value if available
+    if (_formatCache.containsKey(cacheKey)) {
+      return _formatCache[cacheKey]!;
+    }
+    
+    // Compute and cache
+    final result = formatPrice(convertFromUSD(amountUSD));
+    
+    // Evict oldest entry if cache is full
+    if (_formatCache.length >= _maxCacheSize) {
+      final firstKey = _formatCache.keys.first;
+      _formatCache.remove(firstKey);
+    }
+    
+    _formatCache[cacheKey] = result;
+    return result;
   }
 
   /// Formats [price] with a currency symbol and thousands separator.

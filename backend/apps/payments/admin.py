@@ -8,7 +8,8 @@ try:
     from .models import (
         PaymentProviderModel, Order, PaymentTransaction,
         PaymentWebhookLog, PaymentReconciliation, PaymentRefund,
-        DepositRecord, Cart, AdminRole, AdminCountryAccess
+        DepositRecord, Cart, AdminRole, AdminCountryAccess,
+        Enrollment, BulkEnrollment
     )
     
     # PaymentProviderModel
@@ -155,6 +156,98 @@ try:
             if db_field.name == "admin_role":
                 kwargs["queryset"] = AdminRole.objects.filter(is_active=True).select_related('user')
             return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    # Enrollment - Comprehensive enrollment management
+    @admin.register(Enrollment)
+    class EnrollmentAdmin(admin.ModelAdmin):
+        list_display = ('enrollment_code', 'learner_full_name', 'learner_email', 'enrollment_type', 'status', 'final_amount', 'created_at')
+        list_filter = ('status', 'enrollment_type')
+        search_fields = ('enrollment_code', 'learner_full_name', 'learner_email', 'user__username')
+        readonly_fields = ('created_at', 'updated_at')
+
+        fieldsets = (
+            ('Basic Information', {
+                'fields': ('enrollment_code', 'enrollment_type', 'content_type', 'object_id', 'user', 'status')
+            }),
+            ('Learner Details', {
+                'fields': (
+                    'learner_full_name', 'learner_email', 'learner_phone', 'learner_id_number',
+                    'learner_dob', 'learner_gender', 'learner_address', 'learner_city',
+                    'learner_country', 'learner_postal_code'
+                )
+            }),
+            ('Professional Details', {
+                'fields': (
+                    'current_occupation', 'education_level', 'institution', 'company',
+                    'highest_qualification', 'qualification_institution', 'qualification_year',
+                    'employer', 'job_title', 'employment_status', 'monthly_income', 'existing_skills'
+                )
+            }),
+            ('Demographics', {
+                'fields': ('race', 'disability', 'nationality'),
+                'classes': ('collapse',)
+            }),
+            ('Emergency Contact', {
+                'fields': (
+                    'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relationship',
+                    'next_of_kin_name', 'next_of_kin_phone', 'next_of_kin_relationship',
+                    'next_of_kin_email', 'next_of_kin_address'
+                ),
+                'classes': ('collapse',)
+            }),
+            ('Medical & Accessibility', {
+                'fields': ('dietary_requirements', 'medical_conditions', 'allergies', 'medications', 'accessibility_needs'),
+                'classes': ('collapse',)
+            }),
+            ('Learning Support', {
+                'fields': (
+                    'requires_learning_support', 'learning_support_details',
+                    'has_previous_learnership_experience', 'previous_learnership_details'
+                ),
+                'classes': ('collapse',)
+            }),
+            ('Documentation Checklist', {
+                'fields': (
+                    'has_id_copy', 'has_qualification_certificates', 'has_proof_of_residence',
+                    'has_cv', 'has_motivational_letter'
+                ),
+                'classes': ('collapse',)
+            }),
+            ('Financials', {
+                'fields': (
+                    'enrollment_fee', 'currency', 'discount_applied', 'final_amount', 'order',
+                    'funding_source', 'company_vat_number', 'purchase_order_number',
+                    'requires_debit_order', 'bank_name', 'bank_account_number', 'bank_branch_code',
+                    'bank_account_type', 'bank_account_holder_name'
+                )
+            }),
+            ('Legal Declarations', {
+                'fields': (
+                    'terms_accepted', 'terms_accepted_at', 'data_protection_accepted',
+                    'certification_declaration_accepted', 'seta_declaration_accepted'
+                ),
+                'classes': ('collapse',)
+            }),
+            ('Verification', {
+                'fields': ('prerequisites_verified', 'verification_notes', 'verified_by', 'verified_at'),
+                'classes': ('collapse',)
+            }),
+            ('Additional Information', {
+                'fields': ('referral_source', 'additional_notes', 'enrollment_data', 'ip_address', 'user_agent'),
+                'classes': ('collapse',)
+            }),
+            ('Timestamps', {
+                'fields': ('created_at', 'updated_at', 'enrolled_at', 'completed_at', 'confirmed_at', 'dropped_out_at'),
+                'classes': ('collapse',)
+            }),
+        )
+
+    # BulkEnrollment
+    @admin.register(BulkEnrollment)
+    class BulkEnrollmentAdmin(admin.ModelAdmin):
+        list_display = ('bulk_code', 'company', 'enrollment_type', 'total_learners', 'total_amount', 'status', 'created_at')
+        list_filter = ('status', 'enrollment_type')
+        search_fields = ('bulk_code', 'company__name', 'contact_name')
 
     print("✓ All models registered with correct fields")
     

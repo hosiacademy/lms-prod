@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../../core/config/environment.dart';
@@ -61,7 +62,24 @@ class _InstructorsProfilesOverlayState
                 InstructorProfile.fromJson(json as Map<String, dynamic>))
             .toList();
       }
-      throw Exception('Failed to load instructors');
+      
+      // Handle 403/401 - return empty list (public endpoint shouldn't require auth)
+      if (response.statusCode == 403 || response.statusCode == 401) {
+        print('⚠️ Instructors endpoint returned ${response.statusCode}, showing empty state');
+        return [];
+      }
+      
+      throw Exception('Failed to load instructors: ${response.statusCode}');
+    } on DioException catch (e) {
+      // Handle network errors gracefully
+      final errorCode = e.response?.data?['code'];
+      if (errorCode == 'token_not_valid' || e.response?.statusCode == 403) {
+        // Token expired but this is a public endpoint - return empty list
+        print('⚠️ Auth error on public endpoint, returning empty list');
+        return [];
+      }
+      print('Error fetching instructors: ${e.message}');
+      rethrow;
     } catch (e) {
       print('Error fetching instructors: $e');
       rethrow;

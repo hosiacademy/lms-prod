@@ -1220,7 +1220,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       key: ValueKey('company_size_$_selectedCompanySize'),
-                      initialValue: _selectedCompanySize,
+                      value: (_selectedCompanySize ?? '').isEmpty ? null : _selectedCompanySize,
                       decoration: const InputDecoration(
                         labelText: 'Company Size',
                         border: OutlineInputBorder(),
@@ -1244,7 +1244,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       key: ValueKey('payment_terms_$_selectedPaymentTerms'),
-                      initialValue: _selectedPaymentTerms,
+                      value: (_selectedPaymentTerms ?? '').isEmpty ? null : _selectedPaymentTerms,
                       decoration: const InputDecoration(
                         labelText: 'Preferred Payment Terms',
                         border: OutlineInputBorder(),
@@ -1455,7 +1455,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 DropdownButtonFormField<String>(
                   key: ValueKey(
                       'learner_gender_${_currentLearnerIndex}_${learner.selectedGender}'),
-                  initialValue: learner.selectedGender,
+                  value: (learner.selectedGender ?? '').isEmpty ? null : learner.selectedGender,
                   decoration: const InputDecoration(
                     labelText: 'Gender *',
                     border: OutlineInputBorder(),
@@ -1528,7 +1528,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 DropdownButtonFormField<String>(
                   key: ValueKey(
                       'learner_edu_${_currentLearnerIndex}_${learner.selectedEducationLevel}'),
-                  initialValue: learner.selectedEducationLevel,
+                  value: (learner.selectedEducationLevel ?? '').isEmpty ? null : learner.selectedEducationLevel,
                   decoration: const InputDecoration(
                     labelText: 'Highest Education Level',
                     border: OutlineInputBorder(),
@@ -1595,7 +1595,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 DropdownButtonFormField<String>(
                   key: ValueKey(
                       'learner_rel_${_currentLearnerIndex}_${learner.selectedEmergencyRelationship}'),
-                  initialValue: learner.selectedEmergencyRelationship,
+                  value: (learner.selectedEmergencyRelationship ?? '').isEmpty ? null : learner.selectedEmergencyRelationship,
                   decoration: const InputDecoration(
                     labelText: 'Relationship to Emergency Contact',
                     border: OutlineInputBorder(),

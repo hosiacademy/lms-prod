@@ -565,7 +565,7 @@ class _CompanyEnrollmentFormState extends State<CompanyEnrollmentForm> {
   Widget _buildPaymentTermsDropdown() {
     return DropdownButtonFormField<String>(
       key: ValueKey(_selectedPaymentTerms),
-      initialValue: _selectedPaymentTerms,
+      value: (_selectedPaymentTerms ?? '').isEmpty ? null : _selectedPaymentTerms,
       decoration: _buildInputDecoration(
         context: context,
         labelText: 'Payment Terms',

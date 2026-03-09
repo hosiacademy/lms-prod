@@ -83,8 +83,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'apps.payments.middleware.currency_middleware.CurrencyDetectionMiddleware',
-    'apps.payments.middleware_module.CountryDetectionMiddleware',
+    # Currency Localization Middleware (MUST be after SessionMiddleware)
+    'apps.payments.currency_localization.CurrencyLocalizationMiddleware',
 ]
 
 # ==================== TEMPLATES & URLS ====================

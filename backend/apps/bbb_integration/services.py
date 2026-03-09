@@ -10,7 +10,8 @@ from typing import Dict, Optional, List
 import requests
 from django.conf import settings
 from django.utils import timezone
-from .models import BBBServer, LiveSession, SessionRecording, SessionAttendance
+from .models import BBBServer, LiveSession, SessionRecording, SessionAttendance, SessionInvitation
+from .email_service import BBBSessionEmailService
 
 
 class BBBService:
@@ -444,7 +445,11 @@ class InstructorSessionManager:
 
         # Sync recordings
         service.sync_recordings(session)
-        
+
+        # Notify students that recording is available (if any new recordings)
+        if session.has_recording:
+            InstructorSessionManager.notify_recording_available(session)
+
         # Auto-accrue for Instructor
         from apps.facilitators.models import FacilitatorProfile, FacilitatorAttendance, CourseAssignment
         from django.contrib.contenttypes.models import ContentType
@@ -535,3 +540,136 @@ class InstructorSessionManager:
             queryset = queryset.filter(status=status)
 
         return queryset.order_by('-scheduled_start')
+
+    @staticmethod
+    def invite_students_to_session(
+        session: LiveSession,
+        students: List[Dict],
+        send_chat_invite: bool = True
+    ) -> int:
+        """
+        Invite students to a session via email
+
+        Args:
+            session: LiveSession instance
+            students: List of dicts with 'email' and 'name' keys
+            send_chat_invite: Whether to send 1-on-1 chat invitations
+
+        Returns:
+            Number of invitations sent
+        """
+        return BBBSessionEmailService.invite_all_enrolled_students(
+            session=session,
+            enrolled_students=students,
+            send_chat_invite=send_chat_invite,
+        )
+
+    @staticmethod
+    def auto_invite_enrolled_students(session: LiveSession) -> int:
+        """
+        Automatically invite all enrolled students to a session
+
+        Args:
+            session: LiveSession instance
+
+        Returns:
+            Number of invitations sent
+        """
+        from apps.payments.models import Enrollment
+        from django.contrib.contenttypes.models import ContentType
+        from apps.masterclasses.models import Masterclass
+        from apps.learnerships.models import LearnershipProgramme
+        from apps.aicerts_courses.models import AiCertsCourse
+
+        students = []
+        seen_emails = set()
+
+        # Get content type for the session's course
+        try:
+            if session.course_type == 'masterclass':
+                ctype = ContentType.objects.get(app_label='masterclasses', model='masterclass')
+                course_model = Masterclass
+            elif session.course_type == 'learnership':
+                ctype = ContentType.objects.get(app_label='learnerships', model='learnershipprogramme')
+                course_model = LearnershipProgramme
+            elif session.course_type == 'industry_training':
+                ctype = ContentType.objects.get(app_label='aicerts_courses', model='aicertscourse')
+                course_model = AiCertsCourse
+            else:
+                # Generic course type - try all
+                enrollments = Enrollment.objects.filter(
+                    content_type__model__in=['masterclass', 'learnershipprogramme', 'aicertscourse']
+                ).select_related('user')
+                for enrollment in enrollments:
+                    if enrollment.user.email not in seen_emails:
+                        students.append({
+                            'email': enrollment.user.email,
+                            'name': enrollment.user.get_full_name() or enrollment.user.email,
+                        })
+                        seen_emails.add(enrollment.user.email)
+                return BBBSessionEmailService.invite_all_enrolled_students(
+                    session=session,
+                    enrolled_students=students,
+                    send_chat_invite=True,
+                )
+
+            # Get enrollments for this specific course
+            enrollments = Enrollment.objects.filter(
+                content_type=ctype,
+                object_id=session.course_id,
+                status='enrolled'
+            ).select_related('user')
+
+            for enrollment in enrollments:
+                if enrollment.user.email not in seen_emails:
+                    students.append({
+                        'email': enrollment.user.email,
+                        'name': enrollment.user.get_full_name() or enrollment.user.email,
+                    })
+                    seen_emails.add(enrollment.user.email)
+
+        except Exception as e:
+            print(f"DEBUG: Failed to get enrolled students for session {session.id}: {e}")
+
+        # Send invitations
+        if students:
+            return BBBSessionEmailService.invite_all_enrolled_students(
+                session=session,
+                enrolled_students=students,
+                send_chat_invite=True,
+            )
+        
+        return 0
+
+    @staticmethod
+    def notify_recording_available(session: LiveSession):
+        """
+        Notify all invited students that recording is available
+
+        Args:
+            session: LiveSession instance
+        """
+        try:
+            # Get session recording
+            recording = session.recordings.filter(published=True).order_by('-start_time').first()
+            if not recording:
+                return
+
+            # Get all invitations
+            invitations = session.invitations.filter(status__in=['sent', 'opened', 'joined'])
+            
+            site_domain = settings.FRONTEND_URL if hasattr(settings, 'FRONTEND_URL') else 'http://localhost:3000'
+            recording_url = f"{site_domain}/student/recordings/{recording.id}/"
+
+            for invitation in invitations:
+                try:
+                    BBBSessionEmailService.send_recording_available(
+                        invitation=invitation,
+                        session=session,
+                        recording_url=recording_url,
+                    )
+                except Exception as e:
+                    print(f"Failed to notify {invitation.email}: {e}")
+
+        except Exception as e:
+            print(f"DEBUG: Failed to notify recording available for session {session.id}: {e}")

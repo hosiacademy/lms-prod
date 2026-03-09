@@ -424,7 +424,7 @@ class _EnrollmentFormWidgetState extends State<EnrollmentFormWidget> {
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           key: ValueKey(_selectedGender),
-          initialValue: _selectedGender,
+          value: (_selectedGender ?? '').isEmpty ? null : _selectedGender,
           decoration: _buildInputDecoration(
             context: context,
             labelText: 'Gender *',
@@ -630,7 +630,7 @@ class _EnrollmentFormWidgetState extends State<EnrollmentFormWidget> {
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           key: ValueKey(_selectedEducationLevel),
-          initialValue: _selectedEducationLevel,
+          value: (_selectedEducationLevel ?? '').isEmpty ? null : _selectedEducationLevel,
           decoration: _buildInputDecoration(
             context: context,
             labelText: 'Education Level *',
@@ -708,7 +708,7 @@ class _EnrollmentFormWidgetState extends State<EnrollmentFormWidget> {
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           key: ValueKey(_selectedEmergencyRelationship),
-          initialValue: _selectedEmergencyRelationship,
+          value: (_selectedEmergencyRelationship ?? '').isEmpty ? null : _selectedEmergencyRelationship,
           decoration: _buildInputDecoration(
             context: context,
             labelText: 'Relationship *',

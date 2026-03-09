@@ -55,7 +55,7 @@ class _LearnerDashboardState extends State<StudentDashboard> {
 
   Future<void> _fetchUpcomingSessions() async {
     try {
-      final response = await ApiClient.get('/api/bbb/sessions/upcoming/');
+      final response = await ApiClient.get('/api/v1/bbb/sessions/upcoming/');
       if (response.statusCode == 200) {
         final List<dynamic> data = response.data;
         setState(() {

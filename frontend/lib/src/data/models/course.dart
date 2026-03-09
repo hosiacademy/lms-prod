@@ -171,8 +171,14 @@ class Course {
   static String _decodeHtml(String? html) {
     if (html == null || html.isEmpty) return html ?? '';
 
-    // Replace common block tags with newlines to preserve some structure
+    // First: Fix common encoding/OCR issues in course descriptions
     String cleaned = html
+        // Fix split words (e.g., "Durati on" → "Duration")
+        .replaceAll(RegExp(r'(\w+)\s+([a-z])(?=\s|$)'), r'$1$2')
+        // Fix common OCR/copy-paste errors
+        .replaceAll(RegExp(r'\s+([,.!?;:])'), r'$1') // Remove space before punctuation
+        .replaceAll(RegExp(r'([a-z])([A-Z])'), r'$1 $2') // Add space before capital letters in run-on text
+        // Replace common block tags with newlines to preserve some structure
         .replaceAll(RegExp(r'<li>', caseSensitive: false), '• ')
         .replaceAll(RegExp(r'</li>', caseSensitive: false), '\n')
         .replaceAll(RegExp(r'</p>|<br\s*/?>', caseSensitive: false), '\n\n')
@@ -181,7 +187,7 @@ class Course {
     final htmlTagRegExp =
         RegExp(r'<[^>]*>', multiLine: true, caseSensitive: false);
 
-    return cleaned
+    cleaned = cleaned
         .replaceAll(htmlTagRegExp, '') // Remove remaining tags
         .replaceAll('&nbsp;', ' ')
         .replaceAll('&amp;', '&')
@@ -199,7 +205,10 @@ class Course {
         .replaceAll('&trade;', '™')
         .replaceAll('&reg;', '®')
         .replaceAll(RegExp(r'\n{3,}'), '\n\n') // Collapse excessive newlines
+        .replaceAll(RegExp(r'\s+'), ' ') // Normalize whitespace
         .trim();
+
+    return cleaned;
   }
 
   bool get isUpcoming {
