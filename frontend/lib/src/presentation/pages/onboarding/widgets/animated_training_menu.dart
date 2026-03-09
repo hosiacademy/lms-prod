@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'training_options_modal.dart';
 
-/// Training menu button - scrolls to Learning Pathways section when tapped
+/// Training menu button - shows training options modal when tapped
 class AnimatedTrainingMenu extends StatefulWidget {
   final String title;
   final bool isHovered;
@@ -26,13 +27,30 @@ class AnimatedTrainingMenu extends StatefulWidget {
 }
 
 class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
+  void _showTrainingOptionsModal() {
+    final context = this.context;
+    if (!context.mounted) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (BuildContext dialogContext) {
+        return TrainingOptionsModal(
+          onOptionSelected: (route) {
+            widget.onOptionClick(route);
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
     return GestureDetector(
-      onTap: widget.onPathwaysTap,  // Scroll to pathways section
+      onTap: _showTrainingOptionsModal,  // Show training options modal
       child: MouseRegion(
         onEnter: (_) => widget.onHover(widget.title, true),
         onExit: (_) => widget.onHover(widget.title, false),

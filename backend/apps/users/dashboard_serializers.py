@@ -130,56 +130,60 @@ class InstructorDashboardSerializer(serializers.Serializer):
     def _get_bbb_sessions(self, user):
         """Get BBB sessions for instructor - upcoming and live sessions"""
         from apps.bbb_integration.models import LiveSession, SessionInvitation
+        from apps.learnerships.models import LearnershipProgramme
         from django.utils import timezone
         from datetime import timedelta
-        
+
         now = timezone.now()
         sessions = []
-        
+
         # Get upcoming/live sessions for courses this instructor teaches
-        # Using FacilitatorProfile -> LearnershipProgramme link
-        try:
-            facilitator_profile = user.facilitator_profile
-            # Sessions from learnerships where user is instructor
-            learner_sessions = LiveSession.objects.filter(
-                course_type='learnership',
-                course_id__in=LearnershipProgramme.objects.filter(instructor=user, active=True).values_list('id', flat=True),
-                scheduled_start__gte=now - timedelta(hours=2),  # Include recently started sessions
-                status__in=['scheduled', 'live']
-            ).select_related('bbb_server').order_by('scheduled_start')
-            
-            for session in learner_sessions:
-                # Get invited/enrolled students for this session
-                invited_students = SessionInvitation.objects.filter(
-                    session=session, 
-                    status__in=['sent', 'opened', 'joined']
-                ).count()
-                
-                sessions.append({
-                    'id': session.id,
-                    'session_id': session.session_id,
-                    'meeting_id': session.meeting_id,
-                    'title': session.title,
-                    'description': session.description,
-                    'course_id': session.course_id,
-                    'course_type': session.course_type,
-                    'instructor_name': user.name or user.email,
-                    'scheduled_start': session.scheduled_start.isoformat(),
-                    'scheduled_end': session.scheduled_end.isoformat(),
-                    'duration_minutes': session.duration_minutes,
-                    'status': session.status,
-                    'is_live': session.status == 'live',
-                    'is_upcoming': session.status == 'scheduled',
-                    'invited_students_count': invited_students,
-                    'max_participants': session.max_participants,
-                    'moderator_password': session.moderator_password,
-                    'attendee_password': session.attendee_password,
-                    'join_url': f'/api/v1/bbb/sessions/{session.id}/join/',
-                    'start_url': f'/api/v1/bbb/sessions/{session.id}/start/',
-                })
-        except Exception:
-            pass  # No facilitator profile or no sessions
-        
+        # Get learnerships where user is instructor
+        instructor_learnership_ids = list(LearnershipProgramme.objects.filter(
+            instructor=user, active=True
+        ).values_list('id', flat=True))
+
+        if not instructor_learnership_ids:
+            return sessions
+
+        # Sessions from learnerships where user is instructor
+        learner_sessions = LiveSession.objects.filter(
+            course_type='learnership',
+            course_id__in=instructor_learnership_ids,
+            scheduled_start__gte=now - timedelta(hours=2),  # Include recently started sessions
+            status__in=['scheduled', 'live']
+        ).select_related('bbb_server').order_by('scheduled_start')
+
+        for session in learner_sessions:
+            # Get invited/enrolled students for this session
+            invited_students = SessionInvitation.objects.filter(
+                session=session,
+                status__in=['sent', 'opened', 'joined']
+            ).count()
+
+            sessions.append({
+                'id': session.id,
+                'session_id': session.session_id,
+                'meeting_id': session.meeting_id,
+                'title': session.title,
+                'description': session.description,
+                'course_id': session.course_id,
+                'course_type': session.course_type,
+                'instructor_name': user.name or user.email,
+                'scheduled_start': session.scheduled_start.isoformat(),
+                'scheduled_end': session.scheduled_end.isoformat(),
+                'duration_minutes': session.duration_minutes,
+                'status': session.status,
+                'is_live': session.status == 'live',
+                'is_upcoming': session.status == 'scheduled',
+                'invited_students_count': invited_students,
+                'max_participants': session.max_participants,
+                'moderator_password': session.moderator_password,
+                'attendee_password': session.attendee_password,
+                'join_url': f'/api/v1/bbb/sessions/{session.id}/join/',
+                'start_url': f'/api/v1/bbb/sessions/{session.id}/start/',
+            })
+
         return sessions
 
     def _get_students(self, user):

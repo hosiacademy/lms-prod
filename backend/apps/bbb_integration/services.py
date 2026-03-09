@@ -394,6 +394,9 @@ class InstructorSessionManager:
             **kwargs
         )
 
+        # Send announcement to course chat and 1-on-1 chats
+        InstructorSessionManager.send_session_announcement_to_chat(session)
+
         return session
 
     @staticmethod
@@ -640,6 +643,137 @@ class InstructorSessionManager:
             )
         
         return 0
+
+    @staticmethod
+    def send_session_announcement_to_chat(session: LiveSession) -> int:
+        """
+        Send BBB session announcement to course chat room and 1-on-1 chats
+        
+        Args:
+            session: LiveSession instance
+            
+        Returns:
+            Number of messages sent
+        """
+        from apps.communication.models import ChatRoom, ChatParticipant, Message
+        from apps.learnerships.models import LearnershipEnrollment, LearnershipProgramme
+        from django.contrib.contenttypes.models import ContentType
+        
+        messages_sent = 0
+        
+        try:
+            # 1. Find or create course chat room
+            course_app = 'learnerships' if session.course_type == 'learnership' else 'aicerts_courses'
+            course_model = 'LearnershipProgramme' if session.course_type == 'learnership' else 'AiCertsCourse'
+            
+            chat_room, created = ChatRoom.objects.get_or_create(
+                chat_type='course',
+                course_app=course_app,
+                course_model=course_model,
+                course_id=session.course_id,
+                defaults={
+                    'name': f'{session.title} - Discussion',
+                    'course_title': session.title,
+                    'upcoming_bbb_session': session,
+                    'bbb_session_info': {
+                        'id': session.id,
+                        'title': session.title,
+                        'scheduled_start': session.scheduled_start.isoformat(),
+                        'scheduled_end': session.scheduled_end.isoformat(),
+                        'instructor_name': session.instructor.name if session.instructor else 'TBD',
+                    }
+                }
+            )
+            
+            # Update upcoming session if room exists
+            if not created:
+                chat_room.upcoming_bbb_session = session
+                chat_room.bbb_session_info = {
+                    'id': session.id,
+                    'title': session.title,
+                    'scheduled_start': session.scheduled_start.isoformat(),
+                    'scheduled_end': session.scheduled_end.isoformat(),
+                    'instructor_name': session.instructor.name if session.instructor else 'TBD',
+                }
+                chat_room.save()
+            
+            # 2. Send announcement message to course chat
+            announcement_text = f"""📺 **LIVE SESSION ANNOUNCEMENT**
+
+**{session.title}**
+📅 Date: {session.scheduled_start.strftime('%A, %d %B %Y')}
+🕐 Time: {session.scheduled_start.strftime('%H:%M')} - {session.scheduled_end.strftime('%H:%M')}
+👨‍🏫 Instructor: {session.instructor.name if session.instructor else 'TBD'}
+
+Join the live session to interact with your instructor and ask questions in real-time!"""
+            
+            # Get all enrolled students for this course
+            student_ids = []
+            if session.course_type == 'learnership':
+                student_ids = list(LearnershipEnrollment.objects.filter(
+                    programme_id=session.course_id, active=True
+                ).values_list('user_id', flat=True))
+            
+            # Send to course chat (broadcast)
+            Message.objects.create(
+                sender=session.instructor,
+                receiver_id=student_ids[0] if student_ids else None,  # First student as placeholder
+                chat_room=chat_room,
+                message=announcement_text,
+                message_type='announcement',
+                bbb_session=session,
+                type=False,  # System announcement
+                metadata={'session_announcement': True}
+            )
+            messages_sent += 1
+            
+            # 3. Send to 1-on-1 chats with each student
+            for student_id in student_ids:
+                from apps.users.models import User
+                student = User.objects.get(id=student_id)
+                
+                # Find or create 1-on-1 chat room
+                one_on_one_room, _ = ChatRoom.objects.get_or_create(
+                    chat_type='one_on_one',
+                    defaults={'name': f'{session.instructor.email} <-> {student.email}'}
+                )
+                
+                # Add participants
+                instructor_participant, _ = ChatParticipant.objects.get_or_create(
+                    chat_room=one_on_one_room,
+                    user=session.instructor
+                )
+                student_participant, _ = ChatParticipant.objects.get_or_create(
+                    chat_room=one_on_one_room,
+                    user=student
+                )
+                
+                # Send personalized message
+                personal_message = f"""Hi {student.name or student.first_name},
+
+You're invited to join the upcoming live session:
+
+**{session.title}**
+📅 {session.scheduled_start.strftime('%A, %d %B %Y')} at {session.scheduled_start.strftime('%H:%M')}
+👨‍🏫 With {session.instructor.name if session.instructor else 'your instructor'}
+
+See you there!"""
+                
+                Message.objects.create(
+                    sender=session.instructor,
+                    receiver=student,
+                    chat_room=one_on_one_room,
+                    message=personal_message,
+                    message_type='text',
+                    bbb_session=session,
+                    metadata={'session_invite': True, 'session_id': session.id}
+                )
+                messages_sent += 1
+            
+        except Exception as e:
+            print(f"Error sending session announcement: {e}")
+        
+        return messages_sent
 
     @staticmethod
     def notify_recording_available(session: LiveSession):
