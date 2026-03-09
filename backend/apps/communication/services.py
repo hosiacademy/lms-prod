@@ -26,12 +26,14 @@ class ChatRoomService:
         Returns:
             ChatRoom instance
         """
-        # Check if chat room already exists
-        existing_room = ChatRoom.objects.filter(
+        # Check if chat room already exists - both users must be participants
+        existing_rooms = ChatRoom.objects.filter(
             participants__user=instructor,
-            participants__user=student,
             chat_type='one_on_one'
-        ).first()
+        ).filter(
+            participants__user=student
+        )
+        existing_room = existing_rooms.first()
 
         if existing_room:
             return existing_room
@@ -173,8 +175,9 @@ class ChatRoomService:
         """
         room = ChatRoom.objects.filter(
             participants__user=user,
-            participants__user=other_user,
             chat_type='one_on_one'
+        ).filter(
+            participants__user=other_user
         ).first()
 
         if not room:

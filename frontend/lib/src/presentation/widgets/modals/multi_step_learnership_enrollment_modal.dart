@@ -24,6 +24,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../data/models/learnership.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/services/currency_service.dart';
+import '../../../core/constants/pricing_constants.dart';
 import '../../blocs/student_portal/location_bloc.dart';
 import '../../widgets/student_portal/cascading_location_dropdowns.dart';
 import '../../widgets/enrollment/company_enrollment_form.dart';
@@ -1026,8 +1027,16 @@ class _MultiStepLearnershipEnrollmentModalState
     }
   }
 
+  /// HARDENED: Get learnership price from PricingConstants based on role
+  double get _learnershipPrice {
+    return PricingConstants.getLearnershipPrice(
+      role: widget.learnership.role ?? widget.learnership.specialization,
+    );
+  }
+
   Widget _buildPaymentOptionSelection(ThemeData theme, ColorScheme colors) {
-    final totalAmount = widget.learnership.costUsd ?? 0.0;
+    // HARDENED: Use calculated price from role, not deprecated costUsd
+    final totalAmount = _learnershipPrice;
     final depositAmount = _calculateDeposit();
     final monthlyInstallment = _calculateMonthlyInstallment();
     final adminFee = _calculateAdminFee();
@@ -1279,8 +1288,8 @@ class _MultiStepLearnershipEnrollmentModalState
   }
 
   double _calculateAdminFee() {
-    // Admin fee is typically 5% of total or fixed amount
-    final totalAmount = widget.learnership.costUsd ?? 0.0;
+    // HARDENED: Admin fee is 5% of calculated learnership price
+    final totalAmount = _learnershipPrice;
     return totalAmount * 0.05; // 5% admin fee
   }
 
@@ -1369,7 +1378,8 @@ class _MultiStepLearnershipEnrollmentModalState
   }
 
   Widget _buildReviewAndSubmit(ThemeData theme, ColorScheme colors) {
-    final totalAmount = widget.learnership.costUsd ?? 0.0;
+    // HARDENED: Use calculated price from role
+    final totalAmount = _learnershipPrice;
     final depositAmount = _calculateDeposit();
 
     return Column(
@@ -1732,11 +1742,13 @@ class _MultiStepLearnershipEnrollmentModalState
 
   double _calculateDeposit() {
     // Default 30% deposit for installment plan
-    return (_calculateTotalAmount()) * 0.30;
+    return _calculateTotalAmount() * 0.30;
   }
 
+  /// HARDENED: Calculate total amount from learnership price
   double _calculateTotalAmount() {
-    final basePrice = widget.learnership.costUsd ?? 0.0;
+    // Use calculated price from role, not deprecated costUsd
+    final basePrice = _learnershipPrice;
     return basePrice * _corporateLearners.length;
   }
 
@@ -1820,7 +1832,8 @@ class _MultiStepLearnershipEnrollmentModalState
         };
       }).toList();
 
-      final totalAmount = widget.learnership.costUsd ?? 0.0;
+      // HARDENED: Use calculated price from role
+      final totalAmount = _learnershipPrice;
       final depositAmount = _calculateDeposit();
       final adminFee = _calculateAdminFee();
       final monthlyInstallment = _calculateMonthlyInstallment();

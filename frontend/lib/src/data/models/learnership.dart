@@ -3,6 +3,8 @@
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'course.dart';
+import '../../core/constants/pricing_constants.dart';
+import '../../core/services/currency_service.dart';
 
 @immutable
 class Learnership {
@@ -261,8 +263,38 @@ class Learnership {
 
   // ─── HELPER METHODS ──────────────────────────────────────────────
 
-  double? get priceUsd =>
-      price; // Alias for price to match Masterclass interface
+  /// HARDENED: Get calculated price based on role/specialization
+  /// Uses PricingConstants formula: (Cert Cost + $840) × 1.5
+  double get calculatedPriceUsd {
+    return PricingConstants.getLearnershipPrice(role: role ?? specialization);
+  }
+
+  /// HARDENED: Get monthly price based on role/specialization
+  double get calculatedMonthlyPriceUsd {
+    return PricingConstants.getLearnershipMonthlyPrice(role: role ?? specialization);
+  }
+
+  /// HARDENED: Get formatted total price in local currency
+  /// Never shows USD - always converts to local currency
+  String get formattedPrice {
+    try {
+      return CurrencyService.instance.formatUSDAmount(calculatedPriceUsd);
+    } catch (e) {
+      return 'Contact for pricing';
+    }
+  }
+
+  /// HARDENED: Get formatted monthly price in local currency
+  String get formattedMonthlyPrice {
+    try {
+      return CurrencyService.instance.formatUSDAmount(calculatedMonthlyPriceUsd);
+    } catch (e) {
+      return 'Contact for pricing';
+    }
+  }
+
+  /// Legacy alias - deprecated, use calculatedPriceUsd instead
+  double? get priceUsd => price;
 
   String get formattedDuration {
     if (durationMonths == null && durationWeeks == null)

@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/constants/pricing_constants.dart';
+import '../../../core/services/currency_service.dart';
 import '../../widgets/enrollment/enrollment_type_selection.dart';
 import '../../widgets/enrollment/company_enrollment_form.dart';
 import '../../widgets/enrollment/enrollment_form_widget.dart';
@@ -16,7 +18,9 @@ class LearnershipCompleteEnrollmentPage extends StatefulWidget {
   final String programmeTitle;
   final String? programmeDescription;
   final String? programmeDuration;
-  final double? programmeFee; // Optional: pass real fee from backend
+  final String? programmeRole; // Role/specialization for pricing
+  // HARDENED: programmeFee is now deprecated - price is calculated from role
+  final double? programmeFee;
 
   const LearnershipCompleteEnrollmentPage({
     super.key,
@@ -24,6 +28,7 @@ class LearnershipCompleteEnrollmentPage extends StatefulWidget {
     required this.programmeTitle,
     this.programmeDescription,
     this.programmeDuration,
+    this.programmeRole,
     this.programmeFee,
   });
 
@@ -89,8 +94,12 @@ class _LearnershipCompleteEnrollmentPageState
                         enrollmentType: 'learnership',
                         trainingId: widget.programmeId,
                         trainingTitle: widget.programmeTitle,
-                        enrollmentFee: widget.programmeFee ?? 5000.00,
-                        currency: 'ZAR',
+                        // HARDENED: Calculate fee from role, fallback to programmeFee or calculated price
+                        enrollmentFee: widget.programmeFee ??
+                            PricingConstants.getLearnershipPrice(
+                              role: widget.programmeRole ?? 'SOC Analyst',
+                            ),
+                        currency: CurrencyService.instance.userCurrency,
                         isCompanyEnrollment: false,
                         onSubmit: _handleIndividualDataCollected,
                         onCancel: () =>
@@ -281,12 +290,15 @@ class _LearnershipCompleteEnrollmentPageState
         ...?_collectedData,
         'programme_id': widget.programmeId.toString(),
         'programme_title': widget.programmeTitle,
-        'currency':
-            'ZAR', // TODO: make dynamic (from user profile or CurrencyService)
+        'programme_role': widget.programmeRole ?? 'SOC Analyst',
+        'currency': CurrencyService.instance.userCurrency,
       };
 
-      // Calculate amount (use real fee if passed, otherwise fallback)
-      final amount = widget.programmeFee ?? 5000.00;
+      // HARDENED: Calculate amount from role, not hardcoded fallback
+      final amount = widget.programmeFee ??
+          PricingConstants.getLearnershipPrice(
+            role: widget.programmeRole ?? 'SOC Analyst',
+          );
       final quantity = (_collectedData?['number_of_learners'] as int?) ?? 1;
       final totalAmount = amount * quantity;
 

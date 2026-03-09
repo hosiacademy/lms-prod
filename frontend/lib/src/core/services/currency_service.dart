@@ -15,9 +15,9 @@ class CurrencyService extends ChangeNotifier {
   final Dio _dio = Dio();
 
   // Detected / selected state
-  String _countryCode = 'ZW';  // Default to Zimbabwe
-  String _currencyCode = 'USD'; // Default to USD (Zimbabwe's currency)
-  String _countryName = 'Zimbabwe';
+  String _countryCode = 'ZA';  // Default to South Africa
+  String _currencyCode = 'ZAR'; // Default to South African Rand
+  String _countryName = 'South Africa';
   String _userCity = '';
   String _userRegion = '';
   bool _isManualOverride = false;
@@ -244,9 +244,17 @@ class CurrencyService extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Synchronous conversion using fetched backend rates.
+  /// HARDENED: Always converts USD to local currency using exchange rates
   double convertFromUSD(double amountUSD) {
-    if (_currencyCode == 'USD') return amountUSD;
+    // If already in user's currency, no conversion needed
+    if (_currencyCode == 'USD' && _countryCode == 'US') {
+      return amountUSD;
+    }
+    
+    // Get the exchange rate for the user's currency
     final rate = getExchangeRate(_currencyCode);
+    
+    // Convert: USD × rate = local currency
     return amountUSD * rate;
   }
 
@@ -292,15 +300,37 @@ class CurrencyService extends ChangeNotifier {
   /// Get the display currency code - HARDENED to never show raw USD
   /// For USD-based countries, returns the local currency code instead
   String _getDisplayCurrencyCode(String code) {
-    // For Zimbabwe and other USD-pegged currencies, use local code
+    // For USD currency, convert to local currency for display
     if (code == 'USD') {
-      // Use country-specific representation
-      // Zimbabwe: USD but displayed with local context
-      if (_countryCode == 'ZW') {
-        return 'ZWL'; // Display as Zimbabwe Dollar even though it's USD
+      // Use country-specific representation based on detected location
+      switch (_countryCode) {
+        case 'ZA':
+          return 'ZAR'; // South Africa
+        case 'KE':
+          return 'KES'; // Kenya
+        case 'NG':
+          return 'NGN'; // Nigeria
+        case 'GH':
+          return 'GHS'; // Ghana
+        case 'ZW':
+          return 'ZWL'; // Zimbabwe
+        case 'ZM':
+          return 'ZMW'; // Zambia
+        case 'TZ':
+          return 'TZS'; // Tanzania
+        case 'UG':
+          return 'UGX'; // Uganda
+        case 'RW':
+          return 'RWF'; // Rwanda
+        case 'ET':
+          return 'ETB'; // Ethiopia
+        case 'EG':
+          return 'EGP'; // Egypt
+        case 'MA':
+          return 'MAD'; // Morocco
+        default:
+          return 'ZAR'; // Default to South African Rand for African users
       }
-      // For other USD countries, still show USD but with local symbol
-      return 'USD';
     }
     return code;
   }

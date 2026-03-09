@@ -122,84 +122,65 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
         Instructor dashboard data: courses, students, messages, sessions.
         GET /api/v1/facilitators/profiles/dashboard/
         """
-        from apps.payments.models import Enrollment
-        from apps.learnerships.models import LearnershipEnrollment, LearnershipProgramme
-        from apps.communication.models import Message as CommMessage, ChatRoom, ChatParticipant
+        from apps.enrollments.models import ProvisionalEnrollment
+        from apps.masterclasses.models import Masterclass
+        from apps.communication.models import Message as CommMessage, ChatRoom
         from apps.bbb_integration.models import LiveSession
-        from django.contrib.contenttypes.models import ContentType
 
         try:
             profile = FacilitatorProfile.objects.get(user=request.user)
         except FacilitatorProfile.DoesNotExist:
             return Response({'detail': 'Not an instructor.'}, status=status.HTTP_403_FORBIDDEN)
 
-        # My courses (assignments)
-        assignments = CourseAssignment.objects.filter(
-            facilitator=profile, status__in=['assigned', 'ongoing']
-        ).select_related('course')
-
-        courses_data = []
-        enrolled_student_ids = set()
+        # Get all masterclasses
+        masterclasses = Masterclass.objects.all()
         
-        for assign in assignments:
-            course = assign.course
-            enrolled_count = 0
-            
-            # Get students enrolled in this course via Enrollment model
-            try:
-                # Try to find via ContentType
-                ctype = ContentType.objects.get_for_model(course.__class__)
-                enrollments = Enrollment.objects.filter(
-                    content_type=ctype,
-                    object_id=course.id,
-                    status='enrolled'
-                ).select_related('user')
-                enrolled_count = enrollments.count()
-                
-                # Collect student IDs for chat rooms
-                for enrollment in enrollments:
-                    enrolled_student_ids.add(enrollment.user_id)
-                    
-            except Exception as e:
-                logger.warning(f"Failed to get enrollments for course {course.id}: {e}")
-            
+        # Get ALL students enrolled in ANY masterclass
+        enrollments = ProvisionalEnrollment.objects.filter(
+            enrollment_type='masterclass',
+            status__in=['confirmed', 'provisional']
+        ).select_related('user').order_by('user_id').distinct('user_id')
+        
+        enrolled_student_ids = set(e.user_id for e in enrollments if e.user_id)
+
+        # Build courses data
+        courses_data = []
+        for mc in masterclasses:
+            mc_enrollment_count = ProvisionalEnrollment.objects.filter(
+                enrollment_type='masterclass',
+                metadata__masterclass_id=mc.id
+            ).count()
             courses_data.append({
-                'id': course.id,
-                'title': course.title,
-                'status': assign.status,
-                'start_date': str(assign.start_date) if assign.start_date else None,
-                'enrolled_count': enrolled_count,
+                'id': mc.id,
+                'title': mc.title,
+                'status': mc.status,
+                'start_date': str(mc.start_date) if mc.start_date else None,
+                'enrolled_count': mc_enrollment_count,
             })
 
-        # Get REAL students - enrolled in instructor's courses
+        # Get students with chat data
         students_data = []
         unread_total = 0
-        
-        # Get all students enrolled in instructor's courses
-        students = User.objects.filter(
-            id__in=enrolled_student_ids
-        ).prefetch_related('chat_participants__chat_rooms')
-        
+
+        students = User.objects.filter(id__in=enrolled_student_ids).order_by('first_name')
+
         # Ensure chat rooms exist for all students
         from apps.communication.services import ChatRoomService
         for student in students:
-            # Ensure chat room exists
             ChatRoomService.get_or_create_instructor_student_chat(
                 instructor=request.user,
                 student=student
             )
-        
-        # Now get the chat rooms with updated data
+
+        # Get chat rooms with data
         for student in students:
-            # Find chat room between instructor and student
             student_chat_room = ChatRoom.objects.filter(
                 participants__user=student,
                 chat_type='one_on_one'
             ).filter(
                 participants__user=request.user
             ).first()
-            
-            # Get unread messages
+
             unread_count = 0
             last_msg = None
             if student_chat_room:
@@ -209,9 +190,9 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
                     seen=False
                 ).count()
                 last_msg = student_chat_room.last_message
-            
+
             unread_total += unread_count
-            
+
             students_data.append({
                 'id': student.id,
                 'name': student.name or (student.first_name + ' ' + student.last_name).strip() or student.email,
