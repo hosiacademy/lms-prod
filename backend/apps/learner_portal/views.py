@@ -780,21 +780,21 @@ def student_dashboard(request):
     from apps.learnerships.models import LearnershipEnrollment, LearnershipProgramme
     from apps.communication.models import Message as CommMessage, ChatRoom
     from apps.aicerts_integration.models import AICertsEnrollment
-    from apps.payments.models import Enrollment
-    from django.contrib.contenttypes.models import ContentType
+    from apps.enrollments.models import ProvisionalEnrollment
+    from apps.masterclasses.models import Masterclass
     from apps.facilitators.models import CourseAssignment, FacilitatorProfile
     from apps.communication.services import ChatRoomService
 
     user = request.user
 
-    # Learnership enrollments
+    # ===== LEARNERSHIP ENROLLMENTS =====
     enrollments = LearnershipEnrollment.objects.filter(
         user=user, active=True
     ).select_related('programme')
 
     learnership_courses = []
     instructor_ids = set()
-    
+
     for enr in enrollments:
         lp = enr.programme
         learnership_courses.append({
@@ -805,7 +805,7 @@ def student_dashboard(request):
             'enrolled_at': enr.enrolled_at.isoformat() if enr.enrolled_at else None,
             'type': 'learnership',
         })
-        
+
         # Find instructor for this course
         try:
             ctype = ContentType.objects.get_for_model(lp)
@@ -814,11 +814,44 @@ def student_dashboard(request):
                 object_id=lp.id,
                 status__in=['assigned', 'ongoing']
             ).select_related('facilitator__user').first()
-            
+
             if assignment:
                 instructor_ids.add(assignment.facilitator.user_id)
         except Exception:
             pass
+
+    # ===== MASTERCLASS ENROLLMENTS =====
+    masterclass_enrollments = ProvisionalEnrollment.objects.filter(
+        user=user,
+        enrollment_type='masterclass',
+        status__in=['confirmed', 'provisional']
+    ).select_related('payment_transaction')
+
+    masterclass_courses = []
+    for enr in masterclass_enrollments:
+        mc_id = enr.metadata.get('masterclass_id')
+        if mc_id:
+            try:
+                mc = Masterclass.objects.get(id=mc_id)
+                masterclass_courses.append({
+                    'id': mc.id,
+                    'title': mc.title,
+                    'description': mc.description or '',
+                    'location': f'{mc.city}, {mc.country_name}' if mc.city else mc.country_name,
+                    'start_date': str(mc.start_date) if mc.start_date else None,
+                    'end_date': str(mc.end_date) if mc.end_date else None,
+                    'status': mc.status,
+                    'enrolled_at': enr.created_at.isoformat() if enr.created_at else None,
+                    'type': 'masterclass',
+                    'enrollment_status': enr.status,
+                    'payment_status': 'paid' if enr.payment_transaction else 'pending',
+                })
+                # All masterclass instructors are the user's instructors
+                facilitators = FacilitatorProfile.objects.select_related('user').all()
+                for f in facilitators:
+                    instructor_ids.add(f.user_id)
+            except Masterclass.DoesNotExist:
+                pass
 
     # AICerts enrollments
     from apps.aicerts_integration.services import SSOService
@@ -929,14 +962,16 @@ def student_dashboard(request):
             'role_id': getattr(user, 'role_id', 3),
         },
         'stats': {
-            'courses_enrolled': len(learnership_courses) + len(aicerts_courses),
+            'courses_enrolled': len(learnership_courses) + len(aicerts_courses) + len(masterclass_courses),
             'learnerships': len(learnership_courses),
             'aicerts_courses': len(aicerts_courses),
+            'masterclasses': len(masterclass_courses),
             'instructors_count': len(instructors_data),
             'unread_messages': unread_total,
         },
         'learnership_courses': learnership_courses,
         'aicerts_courses': aicerts_courses,
+        'masterclass_courses': masterclass_courses,
         'instructors': instructors_data,
         'messages': messages_data,
     })

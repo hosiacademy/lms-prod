@@ -12,6 +12,7 @@ import '../../widgets/headers/enrollment_page_header.dart';
 import '../../widgets/ai/native_ai_assistant.dart';
 import '../../widgets/panels/bulk_enrollment_panel.dart';
 import '../../widgets/common/slide_in_panel.dart';
+import '../../widgets/modals/multi_step_learnership_enrollment_modal.dart';
 
 // ──────────────────────────────────────────────
 //  Pathway Detail Modal (purely descriptive - no enrollment/start button)
@@ -735,13 +736,26 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
   }
 
   void _handleEnroll(Learnership learnership) {
-    SlideInPanel.show(
-      context,
-      title: 'Enrollment: ${learnership.displayName}',
-      child: BulkEnrollmentPanel(
-        courses: [learnership.toCourse()],
-      ),
-    ).then((_) => _dataProvider.refresh());
+    // Show the correct multi-step learnership enrollment modal
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return MultiStepLearnershipEnrollmentModal(
+          learnership: learnership,
+          onEnrollmentComplete: () {
+            Navigator.of(context).pop();
+            _dataProvider.refresh();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Enrollment submitted successfully!'),
+                backgroundColor: Colors.green,
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 }
 

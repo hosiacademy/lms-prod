@@ -147,7 +147,7 @@ class _MultiStepLearnershipEnrollmentModalState
                     color: colors.onPrimaryContainer.withValues(alpha: 0.8),
                   ),
                 ),
-                if (widget.learnership.durationMonths > 0) ...[
+                if ((widget.learnership.durationMonths ?? 0) > 0) ...[
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -813,10 +813,9 @@ class _MultiStepLearnershipEnrollmentModalState
                   ),
                 ),
                 const SizedBox(height: 8),
-                ...prerequisites.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final prereq = entry.value;
-                  return Padding(
+                ...List.generate(
+                  prerequisites.length,
+                  (index) => Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -830,7 +829,7 @@ class _MultiStepLearnershipEnrollmentModalState
                         ),
                         Expanded(
                           child: Text(
-                            prereq,
+                            prerequisites[index],
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colors.onSurface,
                             ),
@@ -839,7 +838,7 @@ class _MultiStepLearnershipEnrollmentModalState
                       ],
                     ),
                   ),
-                }),
+                ),
               ],
             ),
           ),
@@ -1172,11 +1171,11 @@ class _MultiStepLearnershipEnrollmentModalState
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: colors.primaryContainer.withValues(alpha: 0.2),
+                  color: colors.tertiaryContainer,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  'Total: ${CurrencyService.instance.formatUSDAmount(adminFee + depositAmount + (monthlyInstallment * widget.learnership.durationMonths))}',
+                  'Total: ${CurrencyService.instance.formatUSDAmount(adminFee + depositAmount + (monthlyInstallment * (widget.learnership.durationMonths ?? 12)))}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.primary,
                     fontWeight: FontWeight.w600,
@@ -1216,12 +1215,12 @@ class _MultiStepLearnershipEnrollmentModalState
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: colors.warningContainer,
+                  color: colors.errorContainer,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline, size: 16, color: colors.warning),
+                    Icon(Icons.info_outline, size: 16, color: colors.onErrorContainer),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1536,7 +1535,7 @@ class _MultiStepLearnershipEnrollmentModalState
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
-          if (widget.learnership.durationMonths > 0)
+          if ((widget.learnership.durationMonths ?? 0) > 0)
             Text('${widget.learnership.durationMonths} months duration'),
           if (widget.learnership.nqfLevel != null && widget.learnership.nqfLevel!.isNotEmpty)
             Text('NQF Level: ${widget.learnership.nqfLevel}'),
@@ -1756,8 +1755,8 @@ class _MultiStepLearnershipEnrollmentModalState
     final totalAmount = _calculateTotalAmount();
     final deposit = _calculateDeposit();
     final remainingAmount = totalAmount - deposit;
-    final durationMonths = widget.learnership.durationMonths > 0
-        ? widget.learnership.durationMonths
+    final durationMonths = (widget.learnership.durationMonths ?? 0) > 0
+        ? widget.learnership.durationMonths!
         : 12;
     return remainingAmount / durationMonths;
   }
@@ -1930,8 +1929,8 @@ class _MultiStepLearnershipEnrollmentModalState
         'medical_conditions': _individualLearnerData.medicalConditionsController.text.trim(),
         'allergies': _individualLearnerData.allergiesController.text.trim(),
         'medications': _individualLearnerData.medicationsController.text.trim(),
-        'accessibility_needs': _individualLearnerData.accessibilityNeedsController.text.trim(),
-        'dietary_requirements': _individualLearnerData.dietaryRequirementsController.text.trim(),
+        'accessibility_needs': _individualLearnerData.accessibilityController.text.trim(),
+        'dietary_requirements': _individualLearnerData.dietaryController.text.trim(),
 
         // ===== LEARNING SUPPORT =====
         'requires_learning_support': _individualLearnerData.requiresLearningSupport ?? '',
@@ -2048,37 +2047,42 @@ class LearnerFormData {
   final qualificationYearController = TextEditingController();
   String? selectedEducationLevel;
   final occupationController = TextEditingController();
+  final institutionController = TextEditingController(); // For current institution
   final employerController = TextEditingController();
   final jobTitleController = TextEditingController();
   final employmentStatusController = TextEditingController(); // Employed/Unemployed/Student
   final monthlyIncomeController = TextEditingController(); // For SETA reporting
   final skillsController = TextEditingController(); // Existing skills
-  
+
   // ===== EMERGENCY CONTACT =====
   final emergencyNameController = TextEditingController();
   final emergencyPhoneController = TextEditingController();
   String? selectedEmergencyRelationship;
+  String emergencyPhoneIsoCode = 'ZA';
   final emergencyAddressController = TextEditingController();
-  
+
   // ===== NEXT OF KIN (Separate from Emergency) =====
   final nextOfKinNameController = TextEditingController();
   final nextOfKinPhoneController = TextEditingController();
   String? selectedNextOfKinRelationship;
   final nextOfKinEmailController = TextEditingController();
   final nextOfKinAddressController = TextEditingController();
-  
+
   // ===== MEDICAL & ACCESSIBILITY =====
   final medicalConditionsController = TextEditingController();
   final allergiesController = TextEditingController();
   final medicationsController = TextEditingController();
-  final accessibilityNeedsController = TextEditingController();
-  final dietaryRequirementsController = TextEditingController();
-  
+  final accessibilityController = TextEditingController();
+  final dietaryController = TextEditingController();
+
   // ===== LEARNING SUPPORT =====
   String? requiresLearningSupport; // Yes/No
   final learningSupportDetailsController = TextEditingController();
   String? hasPreviousLearnershipExperience; // Yes/No
   final previousLearnershipDetailsController = TextEditingController();
+  
+  // ===== ADDITIONAL NOTES =====
+  final notesController = TextEditingController();
   
   // ===== DOCUMENTATION =====
   String? hasIDCopy; // Checkbox
@@ -2193,7 +2197,7 @@ class LearnerFormData {
     idNumberController.dispose();
     idTypeController.dispose();
     dobController.dispose();
-    
+
     // Address
     addressController.dispose();
     suburbController.dispose();
@@ -2201,18 +2205,19 @@ class LearnerFormData {
     postalAddressController.dispose();
     postalSuburbController.dispose();
     postalPostalCodeController.dispose();
-    
+
     // Academic
     highestQualificationController.dispose();
     qualificationInstitutionController.dispose();
     qualificationYearController.dispose();
     occupationController.dispose();
+    institutionController.dispose();
     employerController.dispose();
     jobTitleController.dispose();
     employmentStatusController.dispose();
     monthlyIncomeController.dispose();
     skillsController.dispose();
-    
+
     // Emergency & Next of Kin
     emergencyNameController.dispose();
     emergencyPhoneController.dispose();
@@ -2221,18 +2226,21 @@ class LearnerFormData {
     nextOfKinPhoneController.dispose();
     nextOfKinEmailController.dispose();
     nextOfKinAddressController.dispose();
-    
+
     // Medical
     medicalConditionsController.dispose();
     allergiesController.dispose();
     medicationsController.dispose();
-    accessibilityNeedsController.dispose();
-    dietaryRequirementsController.dispose();
-    
+    accessibilityController.dispose();
+    dietaryController.dispose();
+
     // Learning Support
     learningSupportDetailsController.dispose();
     previousLearnershipDetailsController.dispose();
     
+    // Additional Notes
+    notesController.dispose();
+
     // Payment & Bank
     companyNameController.dispose();
     companyRegistrationController.dispose();
@@ -2243,7 +2251,7 @@ class LearnerFormData {
     bankBranchCodeController.dispose();
     bankAccountTypeController.dispose();
     bankAccountHolderNameController.dispose();
-    
+
     // Additional
     additionalNotesController.dispose();
     referralSourceController.dispose();

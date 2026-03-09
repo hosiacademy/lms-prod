@@ -121,48 +121,66 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
         """
         Instructor dashboard data: courses, students, messages, sessions.
         GET /api/v1/facilitators/profiles/dashboard/
+        
+        Returns ONLY data for courses this instructor is actually assigned to teach.
         """
-        from apps.enrollments.models import ProvisionalEnrollment
-        from apps.masterclasses.models import Masterclass
+        from apps.learnerships.models import LearnershipProgramme, LearnershipEnrollment
         from apps.communication.models import Message as CommMessage, ChatRoom
-        from apps.bbb_integration.models import LiveSession
+        from apps.bbb_integration.models import LiveSession, SessionInvitation
 
         try:
             profile = FacilitatorProfile.objects.get(user=request.user)
         except FacilitatorProfile.DoesNotExist:
             return Response({'detail': 'Not an instructor.'}, status=status.HTTP_403_FORBIDDEN)
 
-        # Get all masterclasses
-        masterclasses = Masterclass.objects.all()
-        
-        # Get ALL students enrolled in ANY masterclass
-        enrollments = ProvisionalEnrollment.objects.filter(
-            enrollment_type='masterclass',
-            status__in=['confirmed', 'provisional']
-        ).select_related('user').order_by('user_id').distinct('user_id')
-        
-        enrolled_student_ids = set(e.user_id for e in enrollments if e.user_id)
+        # Get ONLY learnerships where this user is the assigned instructor
+        learnerships = LearnershipProgramme.objects.filter(
+            instructor=request.user,
+            active=True
+        )
 
-        # Build courses data
+        # Get students enrolled in instructor's learnerships
+        learnership_ids = list(learnerships.values_list('id', flat=True))
+        
+        # Build courses data from actual assigned learnerships
         courses_data = []
-        for mc in masterclasses:
-            mc_enrollment_count = ProvisionalEnrollment.objects.filter(
-                enrollment_type='masterclass',
-                metadata__masterclass_id=mc.id
+        for lp in learnerships:
+            student_count = LearnershipEnrollment.objects.filter(
+                programme=lp,
+                active=True
             ).count()
             courses_data.append({
-                'id': mc.id,
-                'title': mc.title,
-                'status': mc.status,
-                'start_date': str(mc.start_date) if mc.start_date else None,
-                'enrolled_count': mc_enrollment_count,
+                'id': lp.id,
+                'title': lp.title,
+                'status': lp.status,
+                'start_date': str(lp.start_date) if lp.start_date else None,
+                'end_date': str(lp.end_date) if lp.end_date else None,
+                'enrolled_count': student_count,
+                'specialization': lp.specialization or '',
             })
+
+        # Get ONLY students enrolled in instructor's courses
+        enrolled_student_ids = set()
+        student_programmes = {}  # Track which programmes each student is in
+        
+        if learnership_ids:
+            enrollments = LearnershipEnrollment.objects.filter(
+                programme_id__in=learnership_ids,
+                active=True
+            ).select_related('user')
+            
+            for enrollment in enrollments:
+                if enrollment.user_id:
+                    enrolled_student_ids.add(enrollment.user_id)
+                    if enrollment.user_id not in student_programmes:
+                        student_programmes[enrollment.user_id] = []
+                    student_programmes[enrollment.user_id].append(lp.title for lp in learnerships if lp.id == enrollment.programme_id)
 
         # Get students with chat data
         students_data = []
         unread_total = 0
 
-        students = User.objects.filter(id__in=enrolled_student_ids).order_by('first_name')
+        students = User.objects.filter(id__in=enrolled_student_ids).order_by('name', 'first_name')
 
         # Ensure chat rooms exist for all students
         from apps.communication.services import ChatRoomService
@@ -193,6 +211,15 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
 
             unread_total += unread_count
 
+            # Get programmes this student is enrolled in with this instructor
+            student_lp_ids = list(LearnershipEnrollment.objects.filter(
+                user=student,
+                programme_id__in=learnership_ids,
+                active=True
+            ).values_list('programme_id', flat=True))
+            
+            student_programmes_list = [lp.title for lp in learnerships if lp.id in student_lp_ids]
+
             students_data.append({
                 'id': student.id,
                 'name': student.name or (student.first_name + ' ' + student.last_name).strip() or student.email,
@@ -203,21 +230,30 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
                 'last_message_at': last_msg.created_at.isoformat() if last_msg else None,
                 'last_message_from_me': last_msg.sender_id == request.user.id if last_msg else False,
                 'is_enrolled_student': True,
+                'programmes': student_programmes_list,
             })
 
-        # BBB Sessions - Include all sessions for instructor's courses
+        # BBB Sessions - ONLY for this instructor's learnerships
         sessions = LiveSession.objects.filter(
-            instructor=request.user
-        ).order_by('-scheduled_start')
+            instructor=request.user,
+            course_type='learnership',
+            course_id__in=learnership_ids
+        ).order_by('scheduled_start')
         
         # Get session statistics
         sessions_data = []
         for s in sessions:
             # Get invitation stats
-            invitation_count = s.invitations.count()
-            joined_count = s.invitations.filter(status='joined').count()
+            invitation_count = SessionInvitation.objects.filter(
+                session=s,
+                status__in=['sent', 'opened', 'joined']
+            ).count()
+            joined_count = SessionInvitation.objects.filter(
+                session=s,
+                status='joined'
+            ).count()
             recording_count = s.recordings.filter(published=True).count()
-            
+
             sessions_data.append({
                 'id': s.id,
                 'session_id': s.session_id,
@@ -235,11 +271,15 @@ class FacilitatorProfileViewSet(viewsets.ModelViewSet):
                 'record': s.record,
                 'has_recording': s.has_recording,
                 'max_participants': s.max_participants,
+                'moderator_password': s.moderator_password,
+                'attendee_password': s.attendee_password,
                 'invitation_count': invitation_count,
                 'joined_count': joined_count,
                 'recording_count': recording_count,
                 'is_upcoming': s.is_upcoming,
                 'is_live_now': s.is_live_now,
+                'join_url': f'/api/v1/bbb/sessions/{s.id}/join/',
+                'start_url': f'/api/v1/bbb/sessions/{s.id}/start/',
             })
 
         return Response({

@@ -40,9 +40,9 @@ class ChatRoomService:
 
         # Create new chat room
         room = ChatRoom.objects.create(
+            id=f'direct_{instructor.id}_{student.id}',
             chat_type='one_on_one',
-            name=f'{instructor.email} - {student.email}',
-            created_by=instructor
+            name=f'{instructor.first_name} {instructor.last_name} & {student.first_name} {student.last_name}',
         )
 
         # Add participants
