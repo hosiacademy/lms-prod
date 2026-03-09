@@ -12,6 +12,7 @@ import 'package:frontend/src/core/services/concierge_service.dart';
 import 'package:frontend/src/presentation/widgets/aicerts/aicerts_image_widget.dart';
 import 'package:frontend/src/core/services/currency_service.dart';
 import 'package:frontend/src/core/theme/app_theme.dart';
+import '../../../pages/onboarding/widgets/modals/ai_masterclass_schedule_modal.dart';
 
 class CombinedMasterclassPage extends StatefulWidget {
   final String? initialType;
@@ -50,14 +51,24 @@ class _CombinedMasterclassPageState extends State<CombinedMasterclassPage> {
     _calendarKey.currentState?.resetQuarterAndMonthFilters();
   }
 
-  void _setMasterclassAsPrompt(Masterclass masterclass) {
-    ConciergeService.setPrompt(
-        "I am interested in the '${masterclass.title}' masterclass. "
-        "Could you please provide detailed information about: "
-        "\n1. The full curriculum and learning modules?"
-        "\n2. What are the key benefits and career outcomes?"
-        "\n3. Is there a certification upon completion, and who is the awarding body?"
-        "\n4. What are the prerequisites for this masterclass?");
+  void _handleMasterclassTap(Masterclass masterclass) {
+    // Check if this is the AI+ Finance™ masterclass
+    final isAiFinance = masterclass.title.toLowerCase().contains('ai+ finance') ||
+        masterclass.title.toLowerCase().contains('ai finance');
+    
+    if (isAiFinance) {
+      // Show the schedule & curriculum modal
+      AiMasterclassScheduleModal.show(context);
+    } else {
+      // Set concierge prompt for other masterclasses
+      ConciergeService.setPrompt(
+          "I am interested in the '${masterclass.title}' masterclass. "
+          "Could you please provide detailed information about: "
+          "\n1. The full curriculum and learning modules?"
+          "\n2. What are the key benefits and career outcomes?"
+          "\n3. Is there a certification upon completion, and who is the awarding body?"
+          "\n4. What are the prerequisites for this masterclass?");
+    }
   }
 
   @override
@@ -94,7 +105,7 @@ class _CombinedMasterclassPageState extends State<CombinedMasterclassPage> {
 
             _GeoLocalBanner(
               allMasterclasses: state.allMasterclasses,
-              onMasterclassTap: _setMasterclassAsPrompt,
+              onMasterclassTap: _handleMasterclassTap,
               onEnrollTap: (masterclass) =>
                   MasterclassEnrollment.startEnrollment(
                 context: context,
@@ -108,7 +119,7 @@ class _CombinedMasterclassPageState extends State<CombinedMasterclassPage> {
             MasterclassMarquee(
               running: state.running,
               upcoming: state.upcoming,
-              onMarqueeItemTap: _setMasterclassAsPrompt,
+              onMarqueeItemTap: _handleMasterclassTap,
             ),
 
             MasterclassFilters(
@@ -134,7 +145,7 @@ class _CombinedMasterclassPageState extends State<CombinedMasterclassPage> {
                 key: _calendarKey,
                 events: state.events,
                 dataProvider: _dataProvider,
-                onMasterclassTap: _setMasterclassAsPrompt,
+                onMasterclassTap: _handleMasterclassTap,
                 onEnrollTap: (masterclass) =>
                     MasterclassEnrollment.startEnrollment(
                   context: context,
