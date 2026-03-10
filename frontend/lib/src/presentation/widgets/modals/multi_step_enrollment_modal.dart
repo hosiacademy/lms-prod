@@ -414,12 +414,9 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         0.0;
   }
 
-  /// HARDENED: Calculate total with online discount
-  /// Technical online: $1100 -> $700 (discount $400)
-  /// Professional online: $700 -> $500 (discount $200)
+  /// HARDENED: Calculate total (NO discount - same price for online/offline)
   double get _totalAmount {
-    final discount = (widget.masterclass != null && _isOnline) ? 200.0 : 0.0;
-    return (_baseAmount - discount) * _quantity;
+    return _baseAmount * _quantity;
   }
 
   Map<String, dynamic> _collectAllFormData() {
@@ -463,7 +460,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
     final baseAmount = _baseAmount;
 
-    final discount = widget.masterclass != null && _isOnline ? 200.0 : 0.0;
+    // NO discount - same price for online/offline
+    final discount = 0.0;
 
     final data = {
       'quantity': _quantity,
@@ -473,8 +471,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       'currency': CurrencyService.instance.userCurrency,
       'original_amount_usd': baseAmount,
       'discount_amount': discount,
-      'final_price_per_unit': baseAmount - discount,
-      'total_amount': (baseAmount - discount) * _quantity,
+      'final_price_per_unit': baseAmount,
+      'total_amount': baseAmount * _quantity,
     };
 
     if (_isCorporate) {
@@ -716,7 +714,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 if (_quantity > 1) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Price per participant: ${CurrencyService.instance.formatUSDAmount((_baseAmount) - (widget.masterclass != null && _isOnline ? 200 : 0))}',
+                    'Price per participant: ${CurrencyService.instance.formatUSDAmount(_baseAmount)}',
                     style: TextStyle(
                       fontSize: 12,
                       color: colors.onSurface,
@@ -759,7 +757,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       child: _buildAttendanceModeCard(
                         'Physical',
                         Icons.apartment,
-                        'Attend at the venue',
+                        'Attend at the venue - ${CurrencyService.instance.formatUSDAmount(_baseAmount)}',
                         !_isOnline,
                         () => setState(() => _isOnline = false),
                         colors,
@@ -771,9 +769,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                         child: _buildAttendanceModeCard(
                           'Online',
                           Icons.laptop,
-                          widget.masterclass != null
-                              ? 'Join via BBB (\$200 Off)'
-                              : 'Join via Zoom/BBB',
+                          'Join via BBB - ${CurrencyService.instance.formatUSDAmount(_baseAmount)}',
                           _isOnline,
                           () {
                             if (widget.courses == null) {

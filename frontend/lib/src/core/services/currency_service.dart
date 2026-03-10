@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../config/environment.dart';
 import '../constants/african_currencies.dart';
@@ -86,10 +87,13 @@ class CurrencyService extends ChangeNotifier {
   Future<void> initialize() async {
     if (_isManualOverride) return;
     debugPrint('CurrencyService: Initializing...');
+    
+    // Use backend IP detection (ip-api.com - ACCURATE)
     await _detectLocation();
+    
     await _fetchExchangeRates();
     _isInitialized = true;
-    debugPrint('CurrencyService: Initialized with currency=$_currencyCode, country=$_countryCode');
+    debugPrint('CurrencyService: Initialized with $_currencyCode ($_countryCode)');
   }
 
   // ---------------------------------------------------------------------------
@@ -150,23 +154,20 @@ class CurrencyService extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> _detectLocation() async {
-    // Skip if already detected (cache first result for session stability)
+    // Skip if already detected
     if (_locationDetected && !_isManualOverride) {
-      debugPrint('CurrencyService: Using cached location detection');
+      debugPrint('CurrencyService: Using cached location');
       return;
     }
 
-    // Step 1 — backend endpoint (honours user profile country, explicit param,
-    //           and IP geo in that priority order).
+    // Call backend endpoint (uses ip-api.com - ACCURATE)
     try {
       final url = '${Environment.apiBaseUrl}/api/v1/payments/detect-location/';
-
       final response = await _dio.get(
         url,
         options: Options(
           receiveTimeout: const Duration(seconds: 5),
           sendTimeout: const Duration(seconds: 5),
-          followRedirects: true,
         ),
       );
 
@@ -179,36 +180,17 @@ class CurrencyService extends ChangeNotifier {
         if (country != null && currency != null) {
           _applyCountryCode(country, currency);
           _locationDetected = true;
-          debugPrint('CurrencyService: Detected country=$country, currency=$currency');
+          debugPrint('CurrencyService: Detected $country ($currency)');
           return;
         }
       }
     } catch (e) {
-      debugPrint('CurrencyService: Step 1 (backend) failed: $e');
+      debugPrint('CurrencyService: Backend detection failed: $e');
     }
 
-    // Step 2 — ipapi.co direct IP lookup
-    try {
-      final response = await _dio.get(
-        'https://ipapi.co/json/',
-        options: Options(
-          receiveTimeout: const Duration(seconds: 5),
-          sendTimeout: const Duration(seconds: 5),
-        ),
-      );
-      if (response.statusCode == 200 && response.data != null) {
-        final data = response.data as Map<String, dynamic>;
-        final country = (data['country_code'] as String?)?.toUpperCase();
-        if (country != null) {
-          final currency = AfricanCurrencies.getCurrencyCode(country);
-          _applyCountryCode(country, currency);
-          return;
-        }
-      }
-    } catch (_) {}
-
-    // Step 3 — hard default (Hosi Academy is based in Zimbabwe)
-    _applyCountryCode('ZW', 'USD');
+    // Fallback: South Africa ZAR
+    _applyCountryCode('ZA', 'ZAR');
+    debugPrint('CurrencyService: Using default ZAR');
   }
 
   void _applyCountryCode(String country, String currency) {

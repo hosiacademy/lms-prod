@@ -574,7 +574,7 @@ def get_sales_marketing_analytics(request):
 @require_hr_admin
 def get_hr_dashboard_data(request):
     """Get HR specific dashboard data - instructors, overtime, attendance stats"""
-    from apps.facilitators.models import FacilitatorProfile
+    from apps.instructors.models import Instructor
 
     # Try importing optional models, handle if they don't exist (deleted in migration 0008)
     OvertimeRequest = None
@@ -582,17 +582,17 @@ def get_hr_dashboard_data(request):
     EarningsAccrual = None
     
     try:
-        from apps.facilitators.models import OvertimeRequest
+        from apps.instructors.models import OvertimeRequest
     except ImportError:
         pass
         
     try:
-        from apps.facilitators.models import FacilitatorAttendance
+        from apps.instructors.models import FacilitatorAttendance
     except ImportError:
         pass
 
     try:
-        from apps.facilitators.models import EarningsAccrual
+        from apps.instructors.models import EarningsAccrual
     except ImportError:
         pass
     
@@ -602,10 +602,10 @@ def get_hr_dashboard_data(request):
 
     # 1. Instructor Stats
     total_instructors = User.objects.filter(role_id=2).count()
-    # Check if is_suspended field exists on FacilitatorProfile (removed in migration 0008)
+    # Check if is_suspended field exists on Instructor (removed in migration 0008)
     # If removed, we can't filter by it.
     try:
-        active_instructors = FacilitatorProfile.objects.filter(is_active=True).count()
+        active_instructors = Instructor.objects.filter(is_active=True).count()
         # Fallback logic if is_suspended was removed
         suspended_instructors = 0 
     except Exception:
@@ -613,7 +613,7 @@ def get_hr_dashboard_data(request):
          suspended_instructors = 0
     
     # 2. Recruitment/Applications
-    pending_applications = FacilitatorProfile.objects.filter(is_active=False).count()
+    pending_applications = Instructor.objects.filter(is_active=False).count()
 
     # 3. Attendance Today
     today_clock_ins = 0
@@ -657,7 +657,7 @@ def get_hr_dashboard_data(request):
 @require_hr_admin
 def get_instructor_payroll_data(request):
     """Get all instructors and their current rates/hours"""
-    from apps.facilitators.models import FacilitatorProfile
+    from apps.instructors.models import Instructor
     instructors = User.objects.filter(role_id=2).select_related('facilitator_profile')  # Assuming related_name exists
     
     data = []

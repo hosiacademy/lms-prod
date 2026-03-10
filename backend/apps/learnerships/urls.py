@@ -5,19 +5,18 @@ from .views import (
     LearnershipEnrollmentViewSet,
     create_corporate_enrollment,
 )
+from .certification_views import list_certification_tracks
 
 router = DefaultRouter()
 router.register(r'programmes', LearnershipProgrammeViewSet, basename='learnership-programme')
 router.register(r'enrollments', LearnershipEnrollmentViewSet, basename='learnership-enrollment')
 
 urlpatterns = [
-    # Router URLs
     path('', include(router.urls)),
-    
-    # Corporate enrollment endpoint
     path(
         'enrollments/corporate/',
         create_corporate_enrollment,
         name='create_corporate_enrollment'
     ),
+    path('certification-tracks/', list_certification_tracks, name='list_certification_tracks'),
 ]

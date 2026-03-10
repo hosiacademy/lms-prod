@@ -25,7 +25,7 @@ urlpatterns = [
     path("api/v1/enrollments/", include("apps.payments.enrollment_urls")),
     # Legacy/provisional enrollments
     path("api/v1/enrollments/legacy/", include("apps.enrollments.urls")),
-    path("api/v1/facilitators/", include("apps.facilitators.urls")),
+    path("api/v1/instructors/", include("apps.instructors.urls")),
     path("api/v1/industry-training/", include("apps.industry_based_training.urls")),
     path("api/v1/student-portal/", include("apps.learner_portal.urls")),
     path("api/v1/profiles/", UserListView.as_view(), name='profiles'),

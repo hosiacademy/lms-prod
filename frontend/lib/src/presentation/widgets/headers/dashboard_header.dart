@@ -152,7 +152,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: screenWidth * 0.02,
-          vertical: 12,
+          vertical: 17, // Increased from 12 to 17 (5px more)
         ),
         child: Row(
           children: [
@@ -192,11 +192,14 @@ class _DashboardHeaderState extends State<DashboardHeader> {
               const SizedBox(width: 12),
             ],
 
-            // Logo Section
-            Image.asset(
-              'assets/images/logo.png',
-              height: screenWidth < 768 ? 36 : 46,
-              fit: BoxFit.contain,
+            // Logo Section - 2px from left margin
+            Padding(
+              padding: const EdgeInsets.only(left: 2),
+              child: Image.asset(
+                'assets/images/logo.png',
+                height: screenWidth < 768 ? 36 : 46,
+                fit: BoxFit.contain,
+              ),
             ),
 
             SizedBox(width: horizontalSpacing), // fixed here
@@ -214,80 +217,82 @@ class _DashboardHeaderState extends State<DashboardHeader> {
 
             const Spacer(),
 
-            // Partnership Logos
-            if (screenWidth > 800) ...[
-              // AI Concierge — toggles hosi-widget-frame iframe
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  key: _conciergeButtonKey,
-                  onTap: _toggleConcierge,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A1A2E),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.support_agent_rounded, color: Colors.white, size: 18),
-                        SizedBox(width: 8),
-                        Text(
-                          'Ask Academy Concierge',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                      ],
-                    ),
+            // Partnership Logos - Now visible on all screen sizes
+            // AI Concierge — toggles hosi-widget-frame iframe
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                key: _conciergeButtonKey,
+                onTap: _toggleConcierge,
+                child: Container(
+                  padding: screenWidth < 800
+                      ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
+                      : const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: colors.primary, // Theme-responsive color
+                    borderRadius: BorderRadius.circular(24),
                   ),
+                  child: screenWidth < 800
+                      ? Icon(Icons.support_agent_rounded, color: colors.onPrimary, size: 18)
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.support_agent_rounded, color: colors.onPrimary, size: 18),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Ask Academy Concierge',
+                              style: TextStyle(
+                                color: colors.onPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
               ),
-              const SizedBox(width: 10),
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text(
-                          '?? AICERTS Partnership: World-class AI & Blockchain certifications',
-                        ),
-                        duration: const Duration(seconds: 3),
-                        action: SnackBarAction(
-                          label: 'Learn More',
-                          onPressed: () {},
-                        ),
+            ),
+            const SizedBox(width: 8),
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text(
+                        '🤝 AICERTS Partnership: World-class AI & Blockchain certifications',
                       ),
-                    );
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                          color: colors.outline.withValues(alpha: 0.2)),
-                      borderRadius: BorderRadius.circular(8),
+                      duration: const Duration(seconds: 3),
+                      action: SnackBarAction(
+                        label: 'Learn More',
+                        onPressed: () {},
+                      ),
                     ),
-                    child: Image.asset(
-                      'assets/images/onboarding/aicerts.png',
-                      height: 31,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Icon(Icons.school,
-                            size: 35, color: colors.primary);
-                      },
-                    ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                        color: colors.outline.withValues(alpha: 0.2)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Image.asset(
+                    'assets/images/onboarding/aicerts.png',
+                    height: screenWidth < 800 ? 20 : 25, // Responsive size
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Icon(Icons.school,
+                          size: screenWidth < 800 ? 22 : 28, color: colors.primary);
+                    },
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
-              const BBBPartnershipWidget(size: 50, showLabel: false),
-              const SizedBox(width: 24),
-            ],
+            ),
+            const SizedBox(width: 12),
+            const BBBPartnershipWidget(size: 40, showLabel: false),
+            SizedBox(width: screenWidth < 800 ? 12 : 24),
 
             // Admin Panel Button
             if (widget.isAdmin) ...[

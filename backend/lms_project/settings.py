@@ -63,13 +63,14 @@ INSTALLED_APPS = [
     'apps.localization',
     'apps.organizations',
     'apps.analytics',
-    'apps.facilitators',
+    'apps.instructors',
     'apps.industry_based_training',
     'apps.masterclasses',
     'apps.learner_portal',
     'apps.bbb_integration',
     'apps.aicerts_integration',
     'apps.enrollments',
+    'apps.certificates',
 ]
 
 # ==================== MIDDLEWARE ====================
@@ -96,7 +97,7 @@ TEMPLATES = [
         'DIRS': [
             BASE_DIR / 'templates',
             BASE_DIR / 'core' / 'templates',
-            BASE_DIR / 'apps/facilitators/templates',
+            BASE_DIR / 'apps/instructors/templates',
         ],
         'APP_DIRS': True,
         'OPTIONS': {
@@ -235,7 +236,7 @@ CELERY_BEAT_SCHEDULE = {
         'options': {'expires': 3600},
     },
     'hourly-facilitator-course-sync': {
-        'task': 'apps.facilitators.tasks.sync_facilitator_courses',
+        'task': 'apps.instructors.tasks.sync_instructors_courses',
         'schedule': 3600.0,  # Every hour
         'options': {'expires': 1800},
     },
@@ -246,11 +247,11 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
-# ==================== FACILITATORS CONFIG ====================
-FACILITATORS_CONFIG = {
-    'API_BASE_URL': '/api/v1/facilitators/',
+# ==================== INSTRUCTORS CONFIG ====================
+INSTRUCTORS_CONFIG = {
+    'API_BASE_URL': '/api/v1/instructors/',
     'PERFORMANCE_UPDATE_INTERVAL': 24,
-    'AUTO_ASSIGNMENT_ENABLED': config('FACILITATORS_AUTO_ASSIGNMENT_ENABLED', default=True, cast=bool),
+    'AUTO_ASSIGNMENT_ENABLED': config('INSTRUCTORS_AUTO_ASSIGNMENT_ENABLED', default=True, cast=bool),
     'SUGGESTION_ALGORITHM': 'weighted',
     'MIN_RATINGS_FOR_PERFORMANCE': 3,
     'RATING_WEIGHTS': {
@@ -374,7 +375,7 @@ LOGGING = {
             'level': 'INFO',
             'propagate': True,
         },
-        'apps.facilitators': {
+        'apps.instructors': {
             'handlers': ['console'],
             'level': 'DEBUG' if DEBUG else 'INFO',
             'propagate': False,
@@ -444,7 +445,8 @@ INDUSTRY_MAPPING = {
 }
 
 # ==================== EMAIL CONFIGURATION ====================
-EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+# Force SMTP backend for production email sending
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
 EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
@@ -623,8 +625,8 @@ else:
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10485760  # 10MB
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10485760
 
-FACILITATOR_MEDIA_ROOT = MEDIA_ROOT / 'facilitators'
-FACILITATOR_MEDIA_URL = MEDIA_URL + 'facilitators/'
+INSTRUCTOR_MEDIA_ROOT = MEDIA_ROOT / 'instructors'
+INSTRUCTOR_MEDIA_URL = MEDIA_URL + 'instructors/'
 
 # Create logs directory
 log_dir = BASE_DIR / 'logs'
@@ -638,8 +640,8 @@ if DEBUG:
     print(f"\n{'='*60}")
     print(f"Environment: {ENVIRONMENT}")
     print(f"Debug: {DEBUG}")
-    print(f"Facilitators Module: ENABLED")
-    print(f"Auto Assignment: {FACILITATORS_CONFIG['AUTO_ASSIGNMENT_ENABLED']}")
+    print(f"Instructors Module: ENABLED")
+    print(f"Auto Assignment: {INSTRUCTORS_CONFIG['AUTO_ASSIGNMENT_ENABLED']}")
     print(f"AICerts Sync: {AICERTS_CONFIG['ENABLE_AUTO_SYNC']}")
     print(f"Socket.io Enabled: {SOCKETIO_CONFIG['ENABLED']}")
     print(f"Socket.io Port: {SOCKETIO_CONFIG['PORT']}")
@@ -690,10 +692,10 @@ PAYPAL_MODE = config('PAYPAL_MODE', default='sandbox')
 # Download GeoLite2 database from: https://dev.maxmind.com/geoip/geolite2-free-geolocation-data
 # Or use: wget https://git.io/GeoLite2-Country.mmdb
 GEOIP_PATH = config('GEOIP_PATH', default=os.path.join(BASE_DIR, 'GeoLite2-Country.mmdb'))
-GEOIP_ENABLED = config('GEOIP_ENABLED', default='True', cast=bool)
+GEOIP_ENABLED = config('GEOIP_ENABLED', default='True', cast=bool)  # ENABLED for proper country detection
 
 # Default country for fallback (when IP detection fails)
-DEFAULT_COUNTRY_CODE = config('DEFAULT_COUNTRY_CODE', default='ZW')
+DEFAULT_COUNTRY_CODE = config('DEFAULT_COUNTRY_CODE', default='ZA')  # Changed to South Africa
 
 # African countries list for payment provider filtering
 AFRICAN_COUNTRY_CODES = [

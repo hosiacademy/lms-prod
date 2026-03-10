@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model, authenticate
 from apps.learner_portal.models import StudentProfile
 from apps.communication.models import ChatRoom, ChatParticipant, Message as Msg
 from apps.bbb_integration.models import BBBServer
-from apps.facilitators.models import FacilitatorProfile, CourseAssignment
+from apps.instructors.models import Instructor, CourseAssignment
 from apps.learnerships.models import LearnershipEnrollment
 
 User = get_user_model()
@@ -74,7 +74,7 @@ print("  BBB Server: %s" % ('created' if c else 'exists'))
 
 print("\n=== Summary ===")
 print("  Users: %d" % User.objects.count())
-print("  Facilitator Profiles: %d" % FacilitatorProfile.objects.count())
+print("  Facilitator Profiles: %d" % Instructor.objects.count())
 print("  Student Profiles: %d" % StudentProfile.objects.count())
 print("  Course Assignments: %d" % CourseAssignment.objects.count())
 print("  Learnership Enrollments: %d" % LearnershipEnrollment.objects.count())

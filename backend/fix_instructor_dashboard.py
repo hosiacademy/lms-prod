@@ -11,8 +11,8 @@ sys.path.insert(0, '/home/tk/lms-prod/backend')
 import django
 django.setup()
 
-from apps.facilitators.views import FacilitatorProfileViewSet
-from apps.facilitators.models import FacilitatorProfile
+from apps.instructors.views import InstructorViewSet
+from apps.instructors.models import Instructor
 from apps.users.models import User
 from apps.enrollments.models import ProvisionalEnrollment
 from apps.masterclasses.models import Masterclass
@@ -29,7 +29,7 @@ takawira = User.objects.get(email='takawira.mazando@hosiacademy.co.za')
 print(f"\nInstructor: {takawira.first_name} {takawira.last_name}")
 
 # Get profile
-profile = FacilitatorProfile.objects.get(user=takawira)
+profile = Instructor.objects.get(user=takawira)
 print(f"Facilitator ID: {profile.facilitator_id}")
 
 # Get all masterclass enrollments

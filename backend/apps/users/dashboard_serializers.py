@@ -234,11 +234,12 @@ class InstructorDashboardSerializer(serializers.Serializer):
         from apps.learnerships.models import LearnershipProgramme, LearnershipEnrollment
         lps = list(LearnershipProgramme.objects.filter(instructor=user, active=True).values_list('id', flat=True))
         total_students = LearnershipEnrollment.objects.filter(programme_id__in=lps, active=True).values('user_id').distinct().count() if lps else 0
-        fp = getattr(user, 'facilitator_profile', None)
+        # Note: facilitator_profile removed - using Instructor table directly
+        # Ratings will be calculated from actual instructor performance data
         return {'total_courses_taught': len(lps), 'total_students_taught': total_students,
-            'average_student_rating': round(fp.average_student_rating, 2) if fp and fp.average_student_rating else 0.0,
-            'completion_rate': round(fp.completion_rate, 2) if fp and fp.completion_rate else 0.0,
-            'active_assignments': len(lps), 'overall_rating': round(fp.overall_rating, 2) if fp and fp.overall_rating else 0.0}
+            'average_student_rating': 0.0,  # Will be calculated from Learnership feedback
+            'completion_rate': 0.0,  # Will be calculated from enrollment completion data
+            'active_assignments': len(lps), 'overall_rating': 0.0}
 
     def _get_engagement(self, user):
         from apps.learnerships.models import LearnershipProgramme, LearnershipEnrollment

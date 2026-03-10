@@ -324,7 +324,7 @@ class AuthService {
 
         try {
           final prefs = await SharedPreferences.getInstance();
-          final dashboardResponse = await ApiClient.get('/api/v1/facilitators/profiles/dashboard/');
+          final dashboardResponse = await ApiClient.get('/api/v1/instructors/profiles/dashboard/');
           if (dashboardResponse.statusCode == 200) {
             final dashboardData = dashboardResponse.data;
 

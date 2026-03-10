@@ -651,7 +651,36 @@ class ApiClient {
 
   /// Fetch instructor dashboard data from backend
   static Future<Map<String, dynamic>> getInstructorDashboard() async {
-    final response = await get('/api/v1/facilitators/profiles/dashboard/');
+    final response = await get('/api/v1/instructors/profiles/dashboard/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Get all students enrolled in instructor's courses
+  static Future<Map<String, dynamic>> getInstructorStudents() async {
+    final response = await get('/api/v1/instructors/profiles/my_students/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Get detailed course analytics for instructor
+  static Future<Map<String, dynamic>> getInstructorCourseAnalytics() async {
+    final response = await get('/api/v1/instructors/profiles/course_analytics/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Get session logs and insights
+  static Future<Map<String, dynamic>> getInstructorSessionInsights({
+    String period = 'all',
+  }) async {
+    final response = await get(
+      '/api/v1/instructors/profiles/session_insights/',
+      queryParameters: {'period': period},
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Get instructor performance metrics
+  static Future<Map<String, dynamic>> getInstructorPerformanceMetrics() async {
+    final response = await get('/api/v1/instructors/profiles/performance_metrics/');
     return response.data as Map<String, dynamic>;
   }
 
@@ -964,15 +993,15 @@ class ApiClient {
     await post('/api/bbb/sessions/$sessionId/auto_invite/');
   }
 
-  /// Get instructor's sessions from dashboard
-  static Future<Map<String, dynamic>> getInstructorBBBDashboard() async {
-    final response = await get('/api/v1/facilitators/profiles/dashboard/');
+  /// Get instructor's BBB sessions from backend
+  static Future<Map<String, dynamic>> getInstructorBBBSessions() async {
+    final response = await get('/api/v1/bbb/sessions/my_sessions/');
     return response.data as Map<String, dynamic>;
   }
 
-  /// Get student's BBB dashboard
-  static Future<Map<String, dynamic>> getStudentBBBDashboard() async {
-    final response = await get('/api/bbb/student/dashboard/');
+  /// Get student's BBB sessions from backend
+  static Future<Map<String, dynamic>> getStudentBBBSessions() async {
+    final response = await get('/api/v1/bbb/student/my_sessions/');
     return response.data as Map<String, dynamic>;
   }
 

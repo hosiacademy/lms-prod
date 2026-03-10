@@ -7,6 +7,7 @@ from .views import (
     CountryViewSet, StateViewSet, CityViewSet,
     get_content_types, get_marketing_analytics, student_dashboard
 )
+from .views_student_dashboard import complete_student_dashboard
 
 # Create router for API endpoints
 router = DefaultRouter()
@@ -30,4 +31,6 @@ urlpatterns = [
     path('content-types/', get_content_types, name='content-types'),
     path('analytics/marketing/', get_marketing_analytics, name='marketing-analytics'),
     path('dashboard/', student_dashboard, name='student-dashboard'),
+    # Comprehensive Student Dashboard - Complete Learning Portal
+    path('dashboard/complete/', complete_student_dashboard, name='student-dashboard-complete'),
 ]

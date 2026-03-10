@@ -64,9 +64,9 @@ def custom_selection_catalog(request):
     from apps.payments.services.geolocation_service import GeolocationService
     from apps.payments.services.currency_service import CurrencyConversionService
     from decimal import Decimal
-    
-    country = GeolocationService.get_country_from_request(request)
-    currency = GeolocationService.get_currency_from_country(country)
+
+    country = 'ZA'  # Default to South Africa
+    currency = 'ZAR'
     
     try:
         for o in offerings:

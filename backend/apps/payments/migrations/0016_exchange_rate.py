@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('payments', '0015_rename_admin_count_admin_r_rol_5f8d9a_idx_admin_count_admin_r_71660c_idx_and_more'),
+        ('payments', '0014_admincountryaccess'),
     ]
 
     operations = [

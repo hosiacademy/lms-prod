@@ -2174,12 +2174,10 @@ class Enrollment(models.Model):
     dietary_requirements = models.TextField(blank=True, null=True, verbose_name=_("Dietary Requirements"), help_text=_("Any dietary restrictions or allergies"))
     accessibility_needs = models.TextField(blank=True, null=True, verbose_name=_("Accessibility Needs"), help_text=_("Any accessibility requirements"))
     additional_notes = models.TextField(blank=True, null=True, verbose_name=_("Additional Notes"))
-    
-    # Financials
-    enrollment_fee = models.DecimalField(max_digits=10, decimal_places=2, verbose_name=_("Enrollment Fee"))
-    currency = models.CharField(max_length=5, default='USD', verbose_name=_("Currency")) 
-    discount_applied = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name=_("Discount Applied"))
-    final_amount = models.DecimalField(max_digits=10, decimal_places=2, verbose_name=_("Final Amount"))
+
+    # Financials - SIMPLIFIED PRICING (Course price = Total, no VAT, no fees)
+    final_amount = models.DecimalField(max_digits=12, decimal_places=2, db_column='final_amount', verbose_name=_("Total Amount"), help_text=_("Exact course price - no VAT, no additional fees"))
+    currency = models.CharField(max_length=5, default='USD', verbose_name=_("Currency"))
     order = models.ForeignKey(Order, on_delete=models.SET_NULL, null=True, blank=True, related_name='enrollments', verbose_name=_("Order"))
     
     # Metadata

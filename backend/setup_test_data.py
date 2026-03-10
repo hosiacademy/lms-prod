@@ -9,7 +9,7 @@ django.setup()
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from apps.facilitators.models import FacilitatorProfile, CourseAssignment
+from apps.instructors.models import Instructor, CourseAssignment
 from apps.learner_portal.models import StudentProfile
 from apps.learnerships.models import LearnershipProgramme, LearnershipEnrollment
 from apps.communication.models import ChatRoom, ChatParticipant, Message
@@ -90,7 +90,7 @@ for email, password in password_map.items():
         print(f"  NOT FOUND: {email}")
 
 print("\n" + "=" * 60)
-print("STEP 5: Create FacilitatorProfiles for Sam and Takawira")
+print("STEP 5: Create Instructors for Sam and Takawira")
 print("=" * 60)
 
 takawira = User.objects.get(email='takawira.mazando@hosiacademy.co.za')
@@ -99,7 +99,7 @@ for user, dept, spec in [
     (sam, 'AI & Data Science', 'Machine Learning, Deep Learning, Python'),
     (takawira, 'AI & Engineering', 'MLOps, Cloud AI, DevOps for AI'),
 ]:
-    fp, created = FacilitatorProfile.objects.get_or_create(
+    fp, created = Instructor.objects.get_or_create(
         user=user,
         defaults={
             'facilitator_type': 'trainer',
@@ -115,7 +115,7 @@ for user, dept, spec in [
         fp.is_available = True
         fp.is_active = True
         fp.save()
-    print(f"  FacilitatorProfile: {user.email} ({'created' if created else 'updated'})")
+    print(f"  Instructor: {user.email} ({'created' if created else 'updated'})")
 
 print("\n" + "=" * 60)
 print("STEP 6: Create StudentProfiles for Richard and 5 learner students")
@@ -153,7 +153,7 @@ if target_learnerships.count() < 4:
 print(f"  Target learnerships: {[l.title[:40] for l in target_learnerships]}")
 
 for facilitator_user in [sam, takawira]:
-    fp = FacilitatorProfile.objects.get(user=facilitator_user)
+    fp = Instructor.objects.get(user=facilitator_user)
     for learnership in target_learnerships:
         assignment, created = CourseAssignment.objects.get_or_create(
             facilitator=fp,
@@ -290,7 +290,7 @@ print("FINAL VERIFICATION")
 print("=" * 60)
 
 print(f"  Users: {User.objects.count()}")
-print(f"  FacilitatorProfiles: {FacilitatorProfile.objects.count()}")
+print(f"  Instructors: {Instructor.objects.count()}")
 print(f"  StudentProfiles: {StudentProfile.objects.count()}")
 print(f"  LearnershipEnrollments: {LearnershipEnrollment.objects.count()}")
 print(f"  ChatRooms: {ChatRoom.objects.count()}")

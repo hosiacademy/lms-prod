@@ -24,37 +24,45 @@ class DetectLocationView(APIView):
     GET /api/v1/payments/detect-location/
 
     Detect user's country and currency based on IP address.
+    Properly extracts client IP from X-Forwarded-For header when behind proxy/nginx.
     """
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
         try:
-            # Get country code from IP
-            country_code = geo_location_service.get_country_from_ip(
-                getattr(request, 'ip_address', None)
-            )
+            # CRITICAL FIX: Extract actual client IP from X-Forwarded-For header
+            # When behind nginx/proxy, REMOTE_ADDR is the proxy IP, not client IP
+            client_ip = GeolocationService.get_client_ip(request)
             
+            logger.info(f"Detect location for client IP: {client_ip}")
+
+            # Get country code from client IP
+            country_code = geo_location_service.get_country_from_ip(client_ip)
+
             # Get currency from country code
             currency_code = GeolocationService.get_currency_from_country(
-                country_code or 'ZW'
+                country_code or 'ZA'  # Default to South Africa instead of Zimbabwe
             )
-            
+
             # Get full location data
             location_data = GeolocationService.get_location_from_request(request)
 
+            logger.info(f"Detected: country={country_code}, currency={currency_code}, client_ip={client_ip}")
+
             return Response({
-                'country_code': country_code or 'ZW',
+                'country_code': country_code or 'ZA',
                 'currency': currency_code,
                 'city': location_data.get('city'),
                 'region': location_data.get('region'),
-                'ip': GeolocationService.get_client_ip(request)
+                'ip': client_ip
             })
         except Exception as e:
             logger.error(f"Error detecting location: {str(e)}")
             return Response({
-                'country_code': 'ZW',  # Default to Zimbabwe
-                'currency': 'USD',     # Zimbabwe uses USD
-                'error': str(e)
+                'country_code': 'ZA',  # Default to South Africa
+                'currency': 'ZAR',     # Default to ZAR instead of USD
+                'error': str(e),
+                'ip': client_ip if 'client_ip' in locals() else 'unknown'
             })
 
 

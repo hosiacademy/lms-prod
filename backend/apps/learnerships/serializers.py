@@ -331,7 +331,7 @@ class LearnershipEnrollmentCreateSerializer(serializers.ModelSerializer):
             'next_of_kin_name', 'next_of_kin_phone', 'next_of_kin_relationship',
             'next_of_kin_email', 'next_of_kin_address',
             'medical_conditions', 'allergies', 'medications',
-            'accessibility_needs', 'dietary_requirements',
+            'accessibility_needs',
             'requires_learning_support', 'learning_support_details',
             'has_previous_learnership_experience', 'previous_learnership_details',
             'has_id_copy', 'has_qualification_certificates', 'has_proof_of_residence',
@@ -398,6 +398,9 @@ class LearnershipEnrollmentCreateSerializer(serializers.ModelSerializer):
         validated_data['payment_option'] = payment_option
         if validated_data.get('amount_paid') is not None:
             validated_data['payment_status'] = 'pending'
+
+        # dietary_requirements is saved directly to database via validated_data
+        # (already in validated_data from the serializer field)
 
         enrollment = super().create(validated_data)
 

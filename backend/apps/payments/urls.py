@@ -22,6 +22,13 @@ from .views.country_views import (
     TestIPDetectionView,
 )
 
+# Import payment provider views with sandbox configs
+from .views.payment_provider_views import (
+    DetectLocationView as DetectLocationView2,
+    GetAvailablePaymentProvidersView,
+    PaymentSandboxConfigView,
+)
+
 from .admin_views import (
     get_admin_payments, verify_payment, get_operational_admin_data,
     verify_provisional_enrollment, get_executive_analytics,
@@ -43,18 +50,21 @@ urlpatterns = [
     path('providers/', CountryProvidersView2.as_view(), name='available_providers_by_country'),
     path('countries/', CountryProvidersView.as_view(), name='all_countries'),
     path('test-ip-detection/', TestIPDetectionView.as_view(), name='test_ip_detection'),
+    
+    # ===== PAYMENT PROVIDER DETECTION WITH SANDBOX CONFIGS =====
+    path('detect-location/', DetectLocationView2.as_view(), name='detect_location_new'),
+    path('providers-list/', GetAvailablePaymentProvidersView.as_view(), name='available_providers'),
+    path('sandbox-configs/', PaymentSandboxConfigView.as_view(), name='sandbox_configs'),
 
     # ===== EXCHANGE RATE ENDPOINTS =====
     path('exchange-rates/', get_exchange_rates, name='get_exchange_rates'),
     path('convert/', convert_currency, name='convert_currency'),
 
     # ===== LEGACY PAYMENT ENDPOINTS (kept for backward compatibility) =====
-    path('providers-list/', AvailableProvidersView.as_view(), name='available_providers'),
     path('initiate/', InitiatePaymentView.as_view(), name='initiate_payment'),
     path('verify/<str:transaction_id>/', VerifyPaymentView.as_view(), name='verify_payment'),
     path('callback/<uuid:transaction_id>/', PaymentCallbackView.as_view(), name='payment_callback'),
     path('refund/<uuid:transaction_id>/', RefundPaymentView.as_view(), name='refund_payment'),
-    path('detect-location/', DetectLocationView.as_view(), name='detect_location'),
     path('simulate-success/<str:transaction_id>/', simulate_payment_success, name='simulate_payment_success'),
 
     # Enrollment endpoints (direct under payments)

@@ -1,6 +1,27 @@
 # apps/payments/serializers.py
 from rest_framework import serializers
-from .models import Order, Cart, PaymentTransaction, PaymentRefund, DepositRecord
+from .models import Order, Cart, PaymentTransaction, PaymentRefund, DepositRecord, PaymentProvider, ProviderPaymentMethod, CountryPaymentLandscape
+
+
+class PaymentProviderSerializer(serializers.ModelSerializer):
+    """Serializer for payment providers"""
+    class Meta:
+        model = PaymentProvider
+        fields = '__all__'
+
+
+class ProviderPaymentMethodSerializer(serializers.ModelSerializer):
+    """Serializer for provider payment methods"""
+    class Meta:
+        model = ProviderPaymentMethod
+        fields = '__all__'
+
+
+class CountryPaymentLandscapeSerializer(serializers.ModelSerializer):
+    """Serializer for country payment landscapes"""
+    class Meta:
+        model = CountryPaymentLandscape
+        fields = '__all__'
 
 
 class OrderCreateSerializer(serializers.ModelSerializer):

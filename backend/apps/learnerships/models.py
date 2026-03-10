@@ -148,6 +148,75 @@ class EnrollmentStatus(models.TextChoices):
     REJECTED = 'rejected', 'Rejected (Prerequisites Not Met)'
     REFUNDED = 'refunded', 'Refunded'
     EXPIRED = 'expired', 'Expired'
+
+
+# -----------------------------------
+# Certification Tracks (Blue Teamer, Bug Hunter, etc.)
+# -----------------------------------
+
+class CertificationTrack(models.Model):
+    """Certification tracks like Blue Teamer, Bug Hunter"""
+    TRACK_TYPES = [
+        ('blue_teamer', 'Blue Teamer'),
+        ('bug_hunter', 'Bug Hunter'),
+        ('ai_security', 'AI Security Specialist'),
+        ('cloud_security', 'Cloud Security Engineer'),
+    ]
+    
+    name = models.CharField(max_length=255, unique=True)
+    track_type = models.CharField(max_length=50, choices=TRACK_TYPES)
+    description = models.TextField(blank=True)
+    total_cert_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    platform_cost = models.DecimalField(max_digits=10, decimal_places=2, default=240)  # $20×12
+    instructor_cost = models.DecimalField(max_digits=10, decimal_places=2, default=600)  # $50×12
+    total_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    sales_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)  # 50% markup
+    monthly_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)  # ÷12
+    gross_margin = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Certification Track"
+        verbose_name_plural = "Certification Tracks"
+        ordering = ['name']
+    
+    def __str__(self):
+        return self.name
+    
+    def calculate_pricing(self):
+        """Calculate all pricing fields"""
+        self.total_cost = self.total_cert_cost + self.platform_cost + self.instructor_cost
+        self.sales_price = self.total_cost * 1.5  # 50% markup
+        self.monthly_price = self.sales_price / 12
+        self.gross_margin = self.sales_price - self.total_cost
+        self.save()
+
+
+class CertificationItem(models.Model):
+    """Individual certifications within a track"""
+    PHASE_CHOICES = [
+        ('phase_1_foundation', 'Phase 1 – Foundation'),
+        ('phase_2_vendor_spec', 'Phase 2 – Vendor Spec'),
+        ('phase_3_practical', 'Phase 3 – Practical/Readiness'),
+    ]
+    
+    track = models.ForeignKey(CertificationTrack, on_delete=models.CASCADE, related_name='certifications')
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    phase = models.CharField(max_length=50, choices=PHASE_CHOICES)
+    cert_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    order = models.PositiveIntegerField(default=1)
+    active = models.BooleanField(default=True)
+    
+    class Meta:
+        verbose_name = "Certification Item"
+        verbose_name_plural = "Certification Items"
+        ordering = ['track', 'phase', 'order']
+    
+    def __str__(self):
+        return f"{self.track.name} - {self.name}"
     ACTIVE = 'active', 'Active (Learning in Progress)'
     COMPLETED = 'completed', 'Completed'
     DROPPED_OUT = 'dropped_out', 'Dropped Out'

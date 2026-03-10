@@ -65,6 +65,81 @@ class InstructorService {
     }
   }
 
+  /// Get all enrolled students with programme data
+  static Future<Map<String, dynamic>> getEnrolledStudents() async {
+    try {
+      return await ApiClient.getInstructorStudents();
+    } catch (e) {
+      print('❌ Failed to fetch enrolled students: $e');
+      return {
+        'count': 0,
+        'students': [],
+        'summary': {
+          'total_students': 0,
+          'active_students': 0,
+          'completed_students': 0,
+        }
+      };
+    }
+  }
+
+  /// Get detailed course analytics
+  static Future<Map<String, dynamic>> getCourseAnalytics() async {
+    try {
+      return await ApiClient.getInstructorCourseAnalytics();
+    } catch (e) {
+      print('❌ Failed to fetch course analytics: $e');
+      return {
+        'total_courses': 0,
+        'categories': {},
+        'courses': [],
+      };
+    }
+  }
+
+  /// Get session logs and insights
+  static Future<Map<String, dynamic>> getSessionInsights({
+    String period = 'all',
+  }) async {
+    try {
+      return await ApiClient.getInstructorSessionInsights(period: period);
+    } catch (e) {
+      print('❌ Failed to fetch session insights: $e');
+      return {
+        'summary': {
+          'total_sessions': 0,
+          'completed_sessions': 0,
+          'upcoming_sessions': 0,
+          'total_attendance': 0,
+        },
+        'course_breakdown': [],
+        'daily_trend': [],
+        'session_logs': [],
+      };
+    }
+  }
+
+  /// Get performance metrics
+  static Future<Map<String, dynamic>> getPerformanceMetrics() async {
+    try {
+      return await ApiClient.getInstructorPerformanceMetrics();
+    } catch (e) {
+      print('❌ Failed to fetch performance metrics: $e');
+      return {
+        'instructor_id': '',
+        'overall_performance': {
+          'rating': 0.0,
+          'band': null,
+        },
+        'teaching_metrics': {
+          'total_courses': 0,
+          'total_students': 0,
+          'completion_rate': 0.0,
+        },
+      };
+    }
+  }
+
   /// Get courses with AICerts designations merged
   static Future<List<InstructorCourse>> getCourses() async {
     try {

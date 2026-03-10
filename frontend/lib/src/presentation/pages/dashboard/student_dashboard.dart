@@ -55,28 +55,30 @@ class _LearnerDashboardState extends State<StudentDashboard> {
 
   Future<void> _fetchUpcomingSessions() async {
     try {
-      final response = await ApiClient.get('/api/v1/bbb/sessions/upcoming/');
-      if (response.statusCode == 200) {
-        final List<dynamic> data = response.data;
+      final response = await ApiClient.getStudentBBBSessions();
+      if (mounted && response != null) {
         setState(() {
           _scheduledSessions.clear();
-          for (var item in data) {
+          final upcoming = response['upcoming'] as List<dynamic>? ?? [];
+          for (var item in upcoming) {
             _scheduledSessions.add({
               'id': item['id'].toString(),
               'title': item['title'] ?? 'Live Session',
               'instructor': item['instructor_name'] ?? 'Instructor',
               'course': item['course_title'] ?? 'Training',
-              'startTime': DateTime.parse(item['start_time']),
-              'duration': '${item['duration_minutes']} min',
-              'status': item['is_live'] == true ? 'live' : 'upcoming',
-              'attendees': item['attendee_count'] ?? 0,
-              'isLive': item['is_live'] ?? false,
+              'startTime': DateTime.tryParse(item['scheduled_start'] ?? '') ?? DateTime.now(),
+              'duration_minutes': item['duration_minutes'] ?? 60,
+              'status': item['status'] ?? 'scheduled',
+              'isLive': item['status'] == 'live',
+              'joinUrl': '/api/v1/bbb/sessions/${item['id']}/join/',
+              'attendeePassword': item['attendee_password'] ?? '',
             });
           }
         });
+        print('📺 Loaded ${_scheduledSessions.length} BBB sessions from backend');
       }
     } catch (e) {
-      print('⚠️ Failed to fetch upcoming sessions: $e');
+      print('⚠️ Failed to fetch BBB sessions: $e');
     }
   }
 

@@ -5,7 +5,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'lms_project.settings')
 django.setup()
 
 from apps.users.models import User
-from apps.facilitators.models import FacilitatorProfile
+from apps.instructors.models import Instructor
 
 def create_instructor(name, email, headline, specialization, about):
     # 1. Create User
@@ -38,7 +38,7 @@ def create_instructor(name, email, headline, specialization, about):
         user.save()
 
     # 2. Create Facilitator Profile
-    profile, p_created = FacilitatorProfile.objects.get_or_create(
+    profile, p_created = Instructor.objects.get_or_create(
         user=user,
         defaults={
             'specialization': specialization,

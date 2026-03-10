@@ -160,7 +160,7 @@ try:
     # Enrollment - Comprehensive enrollment management
     @admin.register(Enrollment)
     class EnrollmentAdmin(admin.ModelAdmin):
-        list_display = ('enrollment_code', 'learner_full_name', 'learner_email', 'enrollment_type', 'status', 'final_amount', 'created_at')
+        list_display = ('enrollment_code', 'learner_full_name', 'learner_email', 'enrollment_type', 'status', 'created_at')
         list_filter = ('status', 'enrollment_type')
         search_fields = ('enrollment_code', 'learner_full_name', 'learner_email', 'user__username')
         readonly_fields = ('created_at', 'updated_at')
@@ -215,7 +215,7 @@ try:
             }),
             ('Financials', {
                 'fields': (
-                    'enrollment_fee', 'currency', 'discount_applied', 'final_amount', 'order',
+                    'total_amount', 'currency', 'order',
                     'funding_source', 'company_vat_number', 'purchase_order_number',
                     'requires_debit_order', 'bank_name', 'bank_account_number', 'bank_branch_code',
                     'bank_account_type', 'bank_account_holder_name'
