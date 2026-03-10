@@ -22,6 +22,7 @@ import 'package:frontend/src/presentation/blocs/course/corporate/combined_master
 import '../../presentation/pages/student_portal/course_catalog_page.dart';
 import '../../presentation/pages/student_portal/wishlist_page.dart';
 import '../../presentation/pages/student_portal/course_cart_page.dart';
+import '../../presentation/pages/student_portal/student_portal_page.dart';
 import '../../presentation/widgets/common/portal_welcome_screen.dart';
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -417,10 +418,7 @@ final GoRouter router = GoRouter(
       name: 'courses',
       pageBuilder: (context, state) => MaterialPage(
         key: state.pageKey,
-        child: Scaffold(
-          appBar: AppBar(title: const Text('My Courses')),
-          body: const Center(child: Text('Courses List / Grid')),
-        ),
+        child: const StudentPortalPage(userName: 'Student', initialTabIndex: 1),
       ),
     ),
     GoRoute(
@@ -428,10 +426,7 @@ final GoRouter router = GoRouter(
       name: 'progress',
       pageBuilder: (context, state) => MaterialPage(
         key: state.pageKey,
-        child: Scaffold(
-          appBar: AppBar(title: const Text('My Progress')),
-          body: const Center(child: Text('Progress analytics')),
-        ),
+        child: const StudentPortalPage(userName: 'Student', initialTabIndex: 3),
       ),
     ),
     GoRoute(

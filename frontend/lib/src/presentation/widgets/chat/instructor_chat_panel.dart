@@ -147,18 +147,19 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
 
     // Course group chats
     for (var course in widget.teachingCourses) {
-      final roomId = 'course_${course['id']}';
-      _chatMessages[roomId] = [];
-      _messageControllers[roomId] = TextEditingController();
-      _unreadCounts[roomId] = 0;
+      final chatId = 'chat_course_${course['id']}';
+      _chatMessages[chatId] = [];
+      _messageControllers[chatId] = TextEditingController();
+      _unreadCounts[chatId] = 0;
     }
 
-    // Initialize rooms for actual students
+    // 1-on-1 chats with students - use direct_ prefix to match backend
     for (var student in widget.students) {
-      final roomId = 'private_${widget.userId}_${student['id']}';
-      _chatMessages[roomId] = [];
-      _messageControllers[roomId] = TextEditingController();
-      _unreadCounts[roomId] = 0;
+      // Format: direct_instructorId_studentId
+      final chatId = 'direct_${widget.userId}_${student['id']}';
+      _chatMessages[chatId] = [];
+      _messageControllers[chatId] = TextEditingController();
+      _unreadCounts[chatId] = 0;
     }
   }
 
@@ -169,30 +170,51 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
     // Join each course group chat as admin
     for (var course in widget.teachingCourses) {
       socket.emit('join_room', {
-        'room': 'course_${course['id']}',
+        'room': 'chat_course_${course['id']}',
         'role': 'admin', // Instructor has admin privileges
       });
     }
 
-    // Join 1-on-1 rooms (automatically joined when student messages)
+    // Join 1-on-1 rooms for direct messages
+    // Backend will auto-create rooms when messages are exchanged
+    for (var student in widget.students) {
+      final chatId = 'direct_${widget.userId}_${student['id']}';
+      socket.emit('join_room', {
+        'room': chatId,
+        'role': 'instructor',
+      });
+    }
+
+    print('✅ Joined all chat rooms');
   }
 
   void _handleIncomingMessage(dynamic data) {
-    final message = ChatMessage.fromJson(data);
-    final roomId = message.roomId;
+    print('📥 Received message: $data');
+    
+    // Handle both direct message format and nested message format
+    Map<String, dynamic> messageData;
+    if (data is Map<String, dynamic>) {
+      // Backend might send as {'message': {...}} or directly as {...}
+      messageData = data['message'] ?? data;
+    } else {
+      return; // Ignore invalid data
+    }
+
+    final message = ChatMessage.fromJson(messageData);
+    final chatId = message.chatId;
 
     setState(() {
-      if (!_chatMessages.containsKey(roomId)) {
-        _chatMessages[roomId] = [];
-        _messageControllers[roomId] = TextEditingController();
-        _unreadCounts[roomId] = 0;
+      if (!_chatMessages.containsKey(chatId)) {
+        _chatMessages[chatId] = [];
+        _messageControllers[chatId] = TextEditingController();
+        _unreadCounts[chatId] = 0;
       }
 
-      _chatMessages[roomId]!.add(message);
+      _chatMessages[chatId]!.add(message);
 
       // Increment unread count if not viewing this chat
-      if (_selectedChatId != roomId) {
-        _unreadCounts[roomId] = (_unreadCounts[roomId] ?? 0) + 1;
+      if (_selectedChatId != chatId) {
+        _unreadCounts[chatId] = (_unreadCounts[chatId] ?? 0) + 1;
         _updateTotalUnreadCount();
       }
     });
@@ -205,31 +227,49 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
     }
   }
 
-  void _sendMessage(String roomId) {
-    final controller = _messageControllers[roomId];
+  void _sendMessage(String chatId) {
+    final controller = _messageControllers[chatId];
     if (controller == null || controller.text.trim().isEmpty) return;
 
+    // Extract receiver ID from chatId for direct messages
+    String? receiverId;
+    if (chatId.startsWith('direct_')) {
+      // Format: direct_instructorId_studentId
+      final parts = chatId.split('_');
+      if (parts.length == 3) {
+        final instructorId = parts[1];
+        final studentId = parts[2];
+        // If current user is instructor, receiver is student
+        receiverId = widget.userId == instructorId ? studentId : instructorId;
+      }
+    }
+
+    // Create message in Socket.io backend format
     final message = {
-      'room': roomId,
-      'message': controller.text,
-      'userId': widget.userId,
-      'userName': widget.userName,
-      'timestamp': DateTime.now().toIso8601String(),
+      'chatId': chatId,
+      'content': controller.text,
+      'senderId': widget.userId,
+      'senderName': widget.userName,
+      'receiverId': receiverId,
       'type': 'text',
+      'timestamp': DateTime.now().toIso8601String(),
     };
 
+    print('📤 Sending message: $message');
     socket.emit('send_message', message);
 
+    // Optimistically add message to UI
     setState(() {
-      _chatMessages[roomId]!.add(ChatMessage(
+      _chatMessages[chatId]!.add(ChatMessage(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
-        roomId: roomId,
-        userId: widget.userId,
-        userName: widget.userName,
-        message: controller.text,
+        chatId: chatId,
+        senderId: widget.userId,
+        senderName: widget.userName,
+        content: controller.text,
         timestamp: DateTime.now(),
         type: 'text',
         isInstructor: true,
+        receiverId: receiverId,
       ));
     });
 
@@ -805,35 +845,52 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
 
 class ChatMessage {
   final String id;
-  final String roomId;
-  final String userId;
-  final String userName;
-  final String message;
+  final String chatId;
+  final String senderId;
+  final String senderName;
+  final String content;
   final DateTime timestamp;
   final String type;
   final bool isInstructor;
+  final String? receiverId;
 
   ChatMessage({
     required this.id,
-    required this.roomId,
-    required this.userId,
-    required this.userName,
-    required this.message,
+    required this.chatId,
+    required this.senderId,
+    required this.senderName,
+    required this.content,
     required this.timestamp,
     this.type = 'text',
     this.isInstructor = false,
+    this.receiverId,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    // Handle both backend socket.io format and legacy format
     return ChatMessage(
-      id: json['id'] ?? DateTime.now().millisecondsSinceEpoch.toString(),
-      roomId: json['room'] ?? '',
-      userId: json['userId'] ?? '',
-      userName: json['userName'] ?? 'User',
-      message: json['message'] ?? '',
+      id: json['id'] ?? json['messageId'] ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      chatId: json['chatId'] ?? json['room'] ?? '',
+      senderId: json['senderId'] ?? json['userId'] ?? '',
+      senderName: json['senderName'] ?? json['userName'] ?? 'User',
+      content: json['content'] ?? json['message'] ?? '',
       timestamp: DateTime.tryParse(json['timestamp'] ?? '') ?? DateTime.now(),
       type: json['type'] ?? 'text',
-      isInstructor: json['isInstructor'] ?? false,
+      isInstructor: json['isInstructor'] ?? json['senderRole'] == 'instructor',
+      receiverId: json['receiverId'],
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'chatId': chatId,
+      'senderId': senderId,
+      'senderName': senderName,
+      'content': content,
+      'timestamp': timestamp.toIso8601String(),
+      'type': type,
+      'receiverId': receiverId,
+    };
   }
 }

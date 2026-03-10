@@ -42,10 +42,12 @@ class _PortalCourse {
 /// Top Header -> TabBar -> Content Area (No Left Sidebar on Desktop)
 class StudentPortalPage extends StatefulWidget {
   final String userName;
+  final int? initialTabIndex;
 
   const StudentPortalPage({
     super.key,
     required this.userName,
+    this.initialTabIndex,
   });
 
   @override
@@ -54,7 +56,7 @@ class StudentPortalPage extends StatefulWidget {
 
 class _StudentPortalPageState extends State<StudentPortalPage>
     with TickerProviderStateMixin {
-  int _currentIndex = 0;
+  late int _currentIndex;
   String _userName = 'Student';
   int _unreadMessages = 2;
 
@@ -66,6 +68,7 @@ class _StudentPortalPageState extends State<StudentPortalPage>
   void initState() {
     super.initState();
     _userName = widget.userName;
+    _currentIndex = widget.initialTabIndex ?? 0;
     _fetchEnrollments();
   }
 
