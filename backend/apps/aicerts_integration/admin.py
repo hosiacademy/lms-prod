@@ -165,7 +165,7 @@ class AICertsEnrollmentAdmin(admin.ModelAdmin):
             try:
                 SSOService.enroll_user(
                     aicerts_user_id=enrollment.user.aicerts_user_id,
-                    course_id=enrollment.course.id,
+                    course_id=enrollment.course.lms_course_id,  # Use Moodle course ID, not Django PK
                     email=enrollment.user.email
                 )
                 enrollment.mark_synced()

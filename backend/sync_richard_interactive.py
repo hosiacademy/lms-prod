@@ -11,7 +11,7 @@ from apps.aicerts_courses.models import AiCertsCourse
 
 def sync_richard():
     try:
-        user = User.objects.get(id=121)
+        user = User.objects.get(id=37)  # Richard Masukume's actual ID
         print(f"Syncing user: {user.email}")
         
         # 1. Create user on AICerts if needed
@@ -37,7 +37,7 @@ def sync_richard():
             try:
                 res = SSOService.enroll_user(
                     aicerts_user_id=user.aicerts_user_id,
-                    course_id=e.course.external_id,
+                    course_id=e.course.lms_course_id,  # Use Moodle course ID, not WordPress product ID
                     email=user.email
                 )
                 e.mark_synced()
