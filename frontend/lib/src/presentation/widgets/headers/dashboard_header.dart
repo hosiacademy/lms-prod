@@ -207,7 +207,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
             // Welcome back message
             if (screenWidth > 600)
               Text(
-                'Welcome back, ${widget.userName.split(' ')[0]} ??',
+                'Welcome back, ${widget.userName.split(' ')[0]}',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w500,
                   color: colors.onSurface.withValues(alpha: 0.7),

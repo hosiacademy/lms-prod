@@ -91,9 +91,9 @@ class _PortalWelcomeScreenState extends State<PortalWelcomeScreen>
     final primaryColor = widget.primaryColor ?? colorScheme.primary;
     final onSurfaceColor = colorScheme.onSurface;
 
-    // Balanced modal dimensions
-    final modalWidth = isSmallScreen ? screenWidth * 0.9 : 550.0;
-    final modalHeight = isSmallScreen ? 500.0 : 550.0;
+    // Balanced modal dimensions - reduced by 40% for smaller, catchier appearance
+    final modalWidth = isSmallScreen ? screenWidth * 0.9 : 330.0; // was 550.0
+    final modalHeight = isSmallScreen ? 300.0 : 330.0; // was 500.0/550.0
 
     return Material(
       color: Colors.transparent,
@@ -165,13 +165,13 @@ class _PortalWelcomeScreenState extends State<PortalWelcomeScreen>
                             // Centered Content Area
                             Center(
                               child: SingleChildScrollView(
-                                padding: const EdgeInsets.all(40),
+                                padding: const EdgeInsets.all(24), // reduced from 40
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     // Hosi Academy Logo - The focal point
                                     Container(
-                                      padding: const EdgeInsets.all(24),
+                                      padding: const EdgeInsets.all(16), // reduced from 24
                                       decoration: BoxDecoration(
                                         color: isDark
                                             ? Colors.white
@@ -194,13 +194,13 @@ class _PortalWelcomeScreenState extends State<PortalWelcomeScreen>
                                       ),
                                       child: Image.asset(
                                         'assets/images/logo.png',
-                                        width: isSmallScreen ? 100 : 140,
-                                        height: isSmallScreen ? 100 : 140,
+                                        width: isSmallScreen ? 60 : 84, // reduced 40% from 100/140
+                                        height: isSmallScreen ? 60 : 84,
                                         fit: BoxFit.contain,
                                       ),
                                     ),
 
-                                    const SizedBox(height: 48),
+                                    const SizedBox(height: 28), // reduced from 48
 
                                     // Welcome Text
                                     Text(
@@ -209,21 +209,21 @@ class _PortalWelcomeScreenState extends State<PortalWelcomeScreen>
                                           theme.textTheme.titleMedium?.copyWith(
                                         color: onSurfaceColor.withValues(
                                             alpha: 0.7),
-                                        fontSize: 18,
+                                        fontSize: 14, // reduced 40% from 18
                                         fontWeight: FontWeight.w400,
                                         letterSpacing: 1.5,
                                       ),
                                       textAlign: TextAlign.center,
                                     ),
 
-                                    const SizedBox(height: 8),
+                                    const SizedBox(height: 6), // reduced from 8
 
                                     Text(
                                       widget.portalName.toUpperCase(),
                                       style: theme.textTheme.headlineMedium
                                           ?.copyWith(
                                         color: primaryColor,
-                                        fontSize: isSmallScreen ? 28 : 36,
+                                        fontSize: isSmallScreen ? 18 : 22, // reduced 40% from 28/36
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: 2.0,
                                         shadows: [
@@ -237,7 +237,7 @@ class _PortalWelcomeScreenState extends State<PortalWelcomeScreen>
                                       textAlign: TextAlign.center,
                                     ),
 
-                                    const SizedBox(height: 24),
+                                    const SizedBox(height: 16), // reduced from 24
 
                                     // Personalization
                                     Text(
@@ -245,17 +245,17 @@ class _PortalWelcomeScreenState extends State<PortalWelcomeScreen>
                                       style: theme.textTheme.headlineSmall
                                           ?.copyWith(
                                         color: onSurfaceColor,
-                                        fontSize: isSmallScreen ? 22 : 28,
+                                        fontSize: isSmallScreen ? 14 : 18, // reduced 40% from 22/28
                                         fontWeight: FontWeight.w600,
                                       ),
                                       textAlign: TextAlign.center,
                                     ),
 
-                                    const SizedBox(height: 56),
+                                    const SizedBox(height: 32), // reduced from 56
 
                                     // Premium loading line
                                     Container(
-                                      width: 140,
+                                      width: 84, // reduced 40% from 140
                                       height: 3,
                                       decoration: BoxDecoration(
                                         color: onSurfaceColor.withValues(

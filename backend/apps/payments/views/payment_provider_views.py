@@ -222,19 +222,24 @@ class GetAvailablePaymentProvidersView(APIView):
 class GetProvidersByCategoryView(APIView):
     """
     Get payment providers filtered by category.
-    
+
     GET /api/v1/payments/providers-by-category/?country=KE&category=card&amount=5000&currency=KES
-    
+
     Categories: card, mobile_money, eft, qr, cash
+
+    Returns providers sorted by:
+    1. Recommended providers first (priority order)
+    2. Active providers with better rates
+    3. Includes country-specific fees and methods
     """
     permission_classes = [AllowAny]
-    
+
     def get(self, request):
         country_code = request.query_params.get('country', 'ZW')
         category = request.query_params.get('category', 'card')
         amount = request.query_params.get('amount')
         currency = request.query_params.get('currency', 'USD')
-        
+
         # Map frontend categories to backend categories
         category_mapping = {
             'card': ['aggregator', 'international', 'local_gateway'],
@@ -243,32 +248,60 @@ class GetProvidersByCategoryView(APIView):
             'qr': ['pos_qr'],
             'cash': ['manual'],
         }
-        
+
         backend_categories = category_mapping.get(category, [])
-        
-        # Get provider IDs for this country
+
+        # Get country payment landscape for recommended providers
+        try:
+            landscape = CountryPaymentLandscape.objects.get(country_code=country_code)
+            recommended_providers = landscape.recommended_providers or []
+        except CountryPaymentLandscape.DoesNotExist:
+            recommended_providers = []
+
+        # Get provider configs for this country with fees
         provider_configs = ProviderCountryConfig.objects.filter(
             country=country_code,
             is_active=True
-        ).values_list('provider_id', flat=True)
-        
-        # Filter providers by category
-        providers = PaymentProviderModel.objects.filter(
-            id__in=provider_configs,
-            category__in=backend_categories,
-            is_active=True
-        ).distinct()
-        
-        # Build response
+        ).select_related('provider')
+
+        # Filter by category and build response with priority sorting
         providers_data = []
-        for provider in providers:
+        for config in provider_configs:
+            provider = config.provider
+            # Check if provider matches category
+            if provider.category not in backend_categories:
+                continue
+
             provider_data = PaymentProviderSerializer(provider).data
+            # Add country-specific configuration
+            provider_data['is_recommended'] = provider.code in recommended_providers
+            provider_data['priority'] = provider.priority if provider.priority else 999
+            provider_data['fee_percentage'] = float(config.fee_percentage)
+            provider_data['fixed_fee'] = float(config.fixed_fee)
+            provider_data['min_amount'] = float(config.min_amount) if config.min_amount else 0
+            provider_data['max_amount'] = float(config.max_amount) if config.max_amount else 999999
+            provider_data['supported_currencies'] = config.supported_currencies or []
+            provider_data['supported_methods'] = config.supported_methods or []
+            provider_data['is_sandbox'] = config.is_sandbox
+
             providers_data.append(provider_data)
-        
+
+        # Sort: recommended first (by priority), then by fee percentage
+        providers_data.sort(key=lambda p: (
+            0 if p['is_recommended'] else 1,
+            p['priority'],
+            p['fee_percentage']
+        ))
+
         return Response({
             'country': country_code,
             'category': category,
             'providers': providers_data,
+            'landscape': {
+                'dominant_methods': landscape.dominant_methods if landscape else [],
+                'mobile_money_penetration': landscape.mobile_money_penetration if landscape else 0,
+                'card_penetration': landscape.card_penetration if landscape else 0,
+            } if landscape else None,
         })
 
 

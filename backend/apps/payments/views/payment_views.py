@@ -274,11 +274,11 @@ class AvailableProvidersView(APIView):
 class InitiatePaymentView(APIView):
     """Initiate a payment"""
     permission_classes = [permissions.AllowAny]
-    
+
     def post(self, request):
         # Extract required fields
         data = request.data
-        
+
         # 1. Handle anonymous users (common in enrollment wizard)
         user = request.user
         if not user or not user.is_authenticated:
@@ -289,7 +289,7 @@ class InitiatePaymentView(APIView):
                 email = None
                 if details:
                     email = details.get('email') or details.get('contact_email')
-                
+
                 if email:
                     user, created = User.objects.get_or_create(
                         email=email.lower(),
@@ -321,13 +321,37 @@ class InitiatePaymentView(APIView):
                     {'error': f'{field} is required'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-        
+
         provider_code = data.get('provider') or data.get('provider_code')
         if not provider_code:
              return Response(
                 {'error': 'provider is required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        # 4. Validate provider-specific requirements
+        # Check if provider requires phone number (for STK Push like M-Pesa)
+        stk_push_providers = ['mpesa', 'airtel_money', 'mtn_momo', 'orange_money', 'wave', 'telebirr']
+        if provider_code in stk_push_providers:
+            # Try to get phone number from metadata
+            metadata = data.get('metadata', {})
+            phone_number = (
+                data.get('phone_number') or
+                metadata.get('phone_number') or
+                metadata.get('individual_details', {}).get('phone') or
+                metadata.get('corporate_details', {}).get('contact_phone')
+            )
+            
+            if not phone_number:
+                return Response({
+                    'error': f'Phone number required for {provider_code} payment',
+                    'error_code': 'PHONE_NUMBER_REQUIRED',
+                    'provider': provider_code,
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Add phone number to metadata for the payment service
+            data['metadata'] = metadata
+            data['metadata']['phone_number'] = phone_number
 
         try:
             result = payment_service.initiate_payment(
@@ -342,13 +366,20 @@ class InitiatePaymentView(APIView):
                 redirect_url=data.get('redirect_url'),
                 ip_address=request.META.get('REMOTE_ADDR'),
                 user_agent=request.META.get('HTTP_USER_AGENT', ''),
+                phone_number=data.get('metadata', {}).get('phone_number'),
             )
-            
+
             # 4. Serialize the transaction object before returning
             if 'transaction' in result and result['transaction']:
                 serializer = PaymentTransactionSerializer(result['transaction'])
                 result['transaction'] = serializer.data
-                
+
+            # Add helpful flags for frontend
+            result['provider_code'] = provider_code
+            if provider_code in stk_push_providers:
+                result['requires_stk_push'] = True
+                result['stk_push_message'] = f'Check your phone to complete payment'
+
             return Response(result)
         except Exception as e:
             logger.error(f"Payment initiation failed: {str(e)}")

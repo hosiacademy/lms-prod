@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/config/payment_config.dart';
 import '../../../core/config/payment_sandbox_data.dart';
+import '../../../core/config/african_banks.dart';
 import 'payment_result_pages.dart';
 import 'cash_payment_instructions_page.dart';
 
@@ -90,6 +91,10 @@ class _PaymentProviderSelectionPageState
   bool _showSuccess = false;
   Timer? _statusTimer;
   String? _selectedPaymentCategory; // 'card', 'mobile_money', 'eft', 'qr', 'cash'
+  
+  // Bank selection for EFT
+  String? _selectedBankCode;
+  AfricanBank? _selectedBank;
 
   @override
   void dispose() {
@@ -915,9 +920,12 @@ class _PaymentProviderSelectionPageState
             colorScheme,
             icon: Icons.account_balance,
             title: 'Bank Transfer / EFT',
-            subtitle: 'Instant Electronic Funds Transfer',
+            subtitle: 'Select your bank for instant transfer',
           ),
           ...eftProviders.map((p) => _buildProviderCard(p, theme, colorScheme)),
+          const SizedBox(height: 16),
+          // Bank Selection Dropdown
+          _buildBankSelectionDropdown(theme, colorScheme),
           const SizedBox(height: 24),
         ],
         
@@ -994,97 +1002,307 @@ class _PaymentProviderSelectionPageState
     );
   }
 
-  Widget _buildGenericCardOption(ThemeData theme, ColorScheme colorScheme) {
-    // ✅ Generic card payment fallback (like Stripe/PayPal)
-    final isSelected = _selectedProviderCode == 'generic_card';
+  /// 🏦 Bank Selection Dropdown for EFT
+  Widget _buildBankSelectionDropdown(ThemeData theme, ColorScheme colorScheme) {
+    final countryBanks = AfricanBanksData.getBanksByCountry(widget.country);
     
+    if (countryBanks == null || countryBanks.banks.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      elevation: isSelected ? 4 : 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isSelected ? colorScheme.primary : Colors.grey.shade300,
-          width: isSelected ? 2 : 1,
-        ),
+        side: BorderSide(color: colorScheme.outline.withOpacity(0.3)),
       ),
-      child: InkWell(
-        onTap: () => setState(() {
-          _selectedProviderCode = 'generic_card';
-          _selectedMethod = 'card';
-        }),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.credit_card, color: Colors.blue),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.account_balance, color: colorScheme.primary, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  'Select Your Bank',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Credit/Debit Card',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          'Secure international payment',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isSelected)
-                    Icon(Icons.check_circle, color: colorScheme.primary),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _selectedBankCode,
+              decoration: InputDecoration(
+                hintText: 'Choose your bank',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                prefixIcon: const Icon(Icons.account_balance),
+                filled: true,
+                fillColor: colorScheme.surfaceContainerHighest,
               ),
-              const SizedBox(height: 12),
+              items: countryBanks.banks.map((bank) {
+                return DropdownMenuItem(
+                  value: bank.code,
+                  child: Text(bank.name, style: const TextStyle(fontSize: 13)),
+                );
+              }).toList(),
+              onChanged: (value) {
+                setState(() {
+                  _selectedBankCode = value;
+                  _selectedBank = countryBanks.banks.firstWhere((b) => b.code == value);
+                });
+              },
+              isExpanded: true,
+            ),
+            if (_selectedBank != null) ...[
+              const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer.withOpacity(0.3),
+                  color: colorScheme.primaryContainer.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: colorScheme.primary.withOpacity(0.3)),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Pay Amount:',
+                      'Bank Details for Transfer:',
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      '${widget.currency} ${widget.amount.toStringAsFixed(2)}',
-                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    _buildBankDetailRow('Bank', _selectedBank!.name, theme, colorScheme),
+                    if (_selectedBank!.swiftCode != null)
+                      _buildBankDetailRow('SWIFT Code', _selectedBank!.swiftCode!, theme, colorScheme),
+                    _buildBankDetailRow('Account Name', 'Hosi Academy', theme, colorScheme),
+                    _buildBankDetailRow('Account Number', '1234567890', theme, colorScheme),
+                    _buildBankDetailRow('Reference', widget.reference, theme, colorScheme),
+                    _buildBankDetailRow('Amount', '${widget.currency} ${widget.amount.toStringAsFixed(2)}', theme, colorScheme),
                   ],
                 ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    // TODO: Show proof of payment upload dialog
+                  },
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('Upload Proof of Payment'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBankDetailRow(String label, String value, ThemeData theme, ColorScheme? colorScheme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
+          ),
+          SelectableText(
+            value,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colorScheme?.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGenericCardOption(ThemeData theme, ColorScheme colorScheme) {
+    // ✅ Simple "Pay with Card" button - redirects to payment gateway
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: InkWell(
+        onTap: _isProcessing ? null : () => _processCardPayment(),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              // Card icons
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image.network('https://img.icons8.com/color/48/visa.png', width: 28, height: 28, errorBuilder: (_, __, ___) => const Icon(Icons.credit_card, size: 24)),
+                          const SizedBox(width: 2),
+                          Image.network('https://img.icons8.com/color/48/mastercard.png', width: 28, height: 28, errorBuilder: (_, __, ___) => const Icon(Icons.credit_card, size: 24)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              // Text
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pay with Card',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Credit/Debit Card - Secure Payment',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.security, size: 14, color: colorScheme.primary),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Processed by ${_getAutoSelectedProviderName()}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              // Arrow
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: _isProcessing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.arrow_forward, color: Colors.white),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  String _getAutoSelectedProviderName() {
+    final providerMap = {
+      'ZA': 'PayFast',
+      'KE': 'Flutterwave',
+      'NG': 'Paystack',
+      'GH': 'Paystack',
+      'TZ': 'Flutterwave',
+      'UG': 'Flutterwave',
+      'RW': 'Flutterwave',
+      'ZM': 'Flutterwave',
+      'MW': 'Flutterwave',
+      'MZ': 'Flutterwave',
+    };
+    return providerMap[widget.country.toUpperCase()] ?? 'Payment Gateway';
+  }
+
+  String _getAutoSelectedProviderCode() {
+    final providerMap = {
+      'ZA': 'payfast',
+      'KE': 'flutterwave',
+      'NG': 'paystack',
+      'GH': 'paystack',
+      'TZ': 'flutterwave',
+      'UG': 'flutterwave',
+      'RW': 'flutterwave',
+      'ZM': 'flutterwave',
+      'MW': 'flutterwave',
+      'MZ': 'flutterwave',
+    };
+    return providerMap[widget.country.toUpperCase()] ?? 'flutterwave';
+  }
+
+  Future<void> _processCardPayment() async {
+    setState(() => _isProcessing = true);
+
+    try {
+      final autoProvider = _getAutoSelectedProviderCode();
+
+      final result = await ApiClient.initiatePayment(
+        programId: widget.programId,
+        type: widget.programType,
+        amount: widget.amount,
+        currency: widget.currency,
+        country: widget.country,
+        orderId: widget.reference,
+        provider: autoProvider,
+        metadata: widget.paymentMetadata ?? {},
+      );
+
+      final checkoutUrl = result['checkout_url'] as String?;
+
+      if (checkoutUrl != null && checkoutUrl.isNotEmpty) {
+        // Redirect to payment gateway's secure page
+        final uri = Uri.parse(checkoutUrl);
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+          if (mounted) {
+            _showVerificationDialog();
+            _startPolling();
+          }
+        } else {
+          throw Exception('Could not open payment page');
+        }
+      } else {
+        throw Exception('No payment URL received');
+      }
+    } catch (e) {
+      setState(() => _isProcessing = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Payment failed: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildProviderCard(

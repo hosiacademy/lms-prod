@@ -494,14 +494,8 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Welcome, $_userName',
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Text('Instructor Dashboard',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: colors.onSurface.withValues(alpha: 0.6))),
-          const SizedBox(height: 24),
+          // Welcome message removed - already shown in header
+          const SizedBox(height: 16),
           _buildStatCards(theme, colors),
           const SizedBox(height: 24),
           Text('Quick Actions',

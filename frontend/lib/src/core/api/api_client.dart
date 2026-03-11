@@ -205,6 +205,7 @@ class ApiClient {
     String? provider,
     String? country,
     String? currency,
+    String? phoneNumber,
   }) async {
     final payload = {
       'program_id': programId,
@@ -215,6 +216,7 @@ class ApiClient {
       if (provider != null) 'provider_code': provider,
       if (country != null) 'country': country,
       if (currency != null) 'currency': currency,
+      if (phoneNumber != null) 'phone_number': phoneNumber,
       ...metadata,
     };
 

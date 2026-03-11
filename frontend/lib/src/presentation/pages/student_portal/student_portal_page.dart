@@ -440,20 +440,8 @@ class _StudentPortalPageState extends State<StudentPortalPage>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Welcome back, $_userName!',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Here is an overview of your learning journey',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
+                  // Welcome message removed - already shown in header
+                  const SizedBox(height: 8),
                 ],
               ),
               const Spacer(),

@@ -12,6 +12,10 @@ from .models import LiveSession, SessionInvitation
 
 class BBBSessionEmailService:
     """Service for sending BBB session-related emails"""
+    
+    # Site configuration (replacing Django Sites framework)
+    SITE_NAME = getattr(settings, 'SITE_NAME', 'Hosi Academy')
+    SITE_URL = getattr(settings, 'BASE_URL', 'https://www.hosiacademy.africa')
 
     @staticmethod
     def send_session_invitation(invitation: SessionInvitation, session: LiveSession):
@@ -23,9 +27,9 @@ class BBBSessionEmailService:
             session: LiveSession instance
         """
         # Use BASE_URL from settings instead of Sites framework
-        base_url = getattr(settings, 'BASE_URL', 'https://www.hosiacademy.africa')
+        base_url = BBBSessionEmailService.SITE_URL
         join_url = f"{base_url}/bbb/join/{invitation.invitation_token}/"
-        
+
         # Email context
         context = {
             'student_name': invitation.student_name,
@@ -35,12 +39,12 @@ class BBBSessionEmailService:
             'scheduled_end': session.scheduled_end,
             'instructor_name': session.instructor.get_full_name() or session.instructor.email,
             'join_url': join_url,
-            'site_name': site.name,
+            'site_name': BBBSessionEmailService.SITE_NAME,
             'session_duration_minutes': session.duration_minutes,
         }
 
         # Render email content
-        subject = f'Invitation: {session_title} - {site.name}'
+        subject = f'Invitation: {session.title} - {BBBSessionEmailService.SITE_NAME}'
         
         html_content = render_to_string(
             'bbb_integration/emails/session_invitation.html',
@@ -123,18 +127,17 @@ class BBBSessionEmailService:
             invitation: SessionInvitation instance
             session: LiveSession instance
         """
-        site = Site.objects.get_current()
-        chat_url = f"{site.domain}/chat/session/{session.id}/"
-        
+        chat_url = f"{BBBSessionEmailService.SITE_URL}/chat/session/{session.id}/"
+
         context = {
             'student_name': invitation.student_name,
             'session_title': session.title,
             'instructor_name': session.instructor.get_full_name() or session.instructor.email,
             'chat_url': chat_url,
-            'site_name': site.name,
+            'site_name': BBBSessionEmailService.SITE_NAME,
         }
 
-        subject = f'Chat Access: {session.title} - {site.name}'
+        subject = f'Chat Access: {session.title} - {BBBSessionEmailService.SITE_NAME}'
         
         html_content = render_to_string(
             'bbb_integration/emails/chat_invitation.html',
@@ -169,16 +172,14 @@ class BBBSessionEmailService:
             session: LiveSession instance
             recording_url: URL to access the recording
         """
-        site = Site.objects.get_current()
-        
         context = {
             'student_name': invitation.student_name,
             'session_title': session.title,
             'recording_url': recording_url,
-            'site_name': site.name,
+            'site_name': BBBSessionEmailService.SITE_NAME,
         }
 
-        subject = f'Recording Available: {session.title} - {site.name}'
+        subject = f'Recording Available: {session.title} - {BBBSessionEmailService.SITE_NAME}'
         
         html_content = render_to_string(
             'bbb_integration/emails/recording_available.html',
