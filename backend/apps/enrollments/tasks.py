@@ -116,10 +116,15 @@ Hosi Academy Team
 
         # Send SMS Welcome
         try:
-            from apps.communication.sms_service import SMSService
+            from apps.payments.services.sms_service import sms_service, sms_template
             if enrollment.user.phone:
-                sms_message = "Welcome to Hosi Academy! Check your email for enrollment details and access to our Chat groups to chat with your Instructors."
-                SMSService.send_sms(enrollment.user.phone, sms_message)
+                sms_message = sms_template.payment_success(
+                    amount=float(enrollment.payment_transaction.amount) if enrollment.payment_transaction else 0,
+                    currency=enrollment.payment_transaction.currency if enrollment.payment_transaction else 'ZAR',
+                    reference=enrollment.reference_code or str(enrollment.id)[:8],
+                    description=enrollment.get_enrollment_type_display()
+                )
+                sms_service.send_sms(enrollment.user.phone, sms_message)
         except Exception as e:
             logger.error(f"Failed to send SMS to {enrollment.user.phone}: {e}")
 
