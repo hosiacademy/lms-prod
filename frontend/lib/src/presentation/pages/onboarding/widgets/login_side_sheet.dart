@@ -136,6 +136,68 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
     });
   }
 
+  Future<void> _autoLoginRichard() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final success = await AuthService.login(
+        email: 'richard.masukume@hosiacademy.co.za',
+        password: 'Student@2026!',
+      );
+
+      if (!success) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Auto-login failed. Please try manual login.';
+        });
+        return;
+      }
+
+      final savedRole = await AuthService.getUserRole();
+      final userName = await AuthService.getUserName();
+      print('✅ Auto-login Success: Role saved = $savedRole, User = $userName');
+
+      setState(() => _isLoading = false);
+
+      widget.onClose();
+      widget.onLoginSuccess();
+      AuthService.fetchPostLoginData();
+
+      if (context.mounted) {
+        String welcomePath;
+        switch (savedRole) {
+          case 'admin':
+            welcomePath = '/welcome/admin';
+            break;
+          case 'payment_admin':
+            welcomePath = '/welcome/payment-admin';
+            break;
+          case 'hr_admin':
+            welcomePath = '/welcome/hr-admin';
+            break;
+          case 'executive_admin':
+            welcomePath = '/welcome/executive-admin';
+            break;
+          case 'instructor':
+          case 'facilitator':
+            welcomePath = '/welcome/instructor';
+            break;
+          default:
+            welcomePath = '/welcome/student';
+        }
+        context.go(welcomePath);
+      }
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Auto-login failed: ${e.toString()}';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -352,6 +414,12 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
                                   ),
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 10),
+                            // Auto-login button for Richard
+                            _buildAutoLoginButton(
+                              label: '⚡ Auto-Login: Richard Masukume (Student)',
+                              color: Colors.green,
                             ),
                             const SizedBox(height: 10),
                             Wrap(
@@ -769,6 +837,44 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAutoLoginButton({
+    required String label,
+    required Color color,
+  }) {
+    return InkWell(
+      onTap: _isLoading ? null : _autoLoginRichard,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.5), width: 2),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.flash_on,
+              size: 20,
+              color: color,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
                 color: color,
               ),
             ),
