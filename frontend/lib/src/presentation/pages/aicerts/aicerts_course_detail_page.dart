@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../data/models/course.dart';
 import '../../../core/services/aicerts_image_service.dart';
 import '../../../core/services/currency_service.dart';
@@ -210,7 +209,7 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
           // Course title
           Text(
             widget.course.title,
-            style: GoogleFonts.plusJakartaSans(
+            style: TextStyle(fontFamily: 'Poppins', 
               fontSize: 28,
               fontWeight: FontWeight.w800,
               color: colors.onSurface,
@@ -374,7 +373,7 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
               const SizedBox(width: 12),
               Text(
                 title,
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(fontFamily: 'Poppins', 
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: colors.onSurface,
@@ -463,7 +462,7 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
       children: [
         Text(
           localPrice,
-          style: GoogleFonts.plusJakartaSans(
+          style: TextStyle(fontFamily: 'Poppins', 
             fontSize: 36,
             fontWeight: FontWeight.w800,
             color: const Color(0xFF2E7D32), // Success green
@@ -519,7 +518,7 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
                   ),
                   Text(
                     localPrice,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(fontFamily: 'Poppins', 
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFF2E7D32),

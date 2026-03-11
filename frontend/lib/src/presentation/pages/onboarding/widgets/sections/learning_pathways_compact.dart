@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../../core/theme/app_theme.dart';
 
 class LearningPathwaysCompact extends StatelessWidget {
@@ -173,7 +172,7 @@ class LearningPathwaysCompact extends StatelessWidget {
                         // Title - with responsive font size
                         Text(
                           pathway.title,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: TextStyle(fontFamily: 'Poppins', 
                             fontSize: isVeryNarrow ? 11 : fontSize,
                             fontWeight: FontWeight.w700,
                             color: colorScheme.onSurface,

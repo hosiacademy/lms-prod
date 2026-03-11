@@ -22,6 +22,11 @@ class InitiatePaymentView(views.APIView):
             redirect_url = request.data.get('redirect_url')
             metadata = request.data.get('metadata', {})
 
+            # ✅ Handle generic card payment - use Flutterwave as default international gateway
+            if provider_code == 'generic_card':
+                provider_code = 'flutterwave'
+                payment_method = 'card'
+
             # === GUEST USER HANDLING ===
             user = request.user
             if not user.is_authenticated:

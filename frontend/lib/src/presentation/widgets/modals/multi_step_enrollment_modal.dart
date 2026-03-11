@@ -15,7 +15,7 @@ import '../../pages/payment/payment_provider_selection_page.dart';
 import '../student_portal/cascading_location_dropdowns.dart';
 import '../../blocs/student_portal/location_bloc.dart';
 import '../../../data/models/location.dart' as location_models;
-import '../../../core/services/auth_service.dart';
+// REMOVED: auth_service import - no longer pre-populating user data
 
 class MultiStepEnrollmentModal extends StatefulWidget {
   final Masterclass? masterclass;
@@ -94,24 +94,15 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       learner.emergencyPhoneIsoCode = initialIso;
     }
 
+    // Default to Physical attendance mode
+    _isOnline = false;
+
     if (widget.courses != null) {
       _isOnline = true; // Custom selection is online only
     }
 
-    _prepopulateLearnerData();
-  }
-
-  Future<void> _prepopulateLearnerData() async {
-    final email = await AuthService.getUserEmail();
-    final name = await AuthService.getUserName();
-
-    if (email != null && name != null && _learners.isNotEmpty) {
-      setState(() {
-        _learners[0].fullNameController.text = name;
-        _learners[0].emailController.text = email;
-        _learners[0].isExistingStudent = true;
-      });
-    }
+    // REMOVED: _prepopulateLearnerData() - Users should manually enter their details
+    // No pre-filling of emails or names - every enrollee is a fresh entry
   }
 
   @override
@@ -395,15 +386,14 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   /// Never use backend prices - calculate from stream type
   double get _baseAmount {
     if (widget.masterclass != null) {
-      // Use calculated price based on stream type and attendance mode
-      final isOnline = _isOnline;
-      final streamType = widget.masterclass!.streamType;
+      // Use calculated price based on masterclass stream type and attendance mode
+      final streamType = widget.masterclass!.streamType ?? 'professional';
       return PricingConstants.getMasterclassPrice(
         streamType: streamType,
-        isOnline: isOnline,
+        isOnline: _isOnline,
       );
     }
-    // For custom course selection, use AICERTS pricing
+    // For custom course selection, use AICERTS pricing (online/self-paced only)
     return widget.courses
             ?.fold<double>(0.0, (sum, c) {
               final streamType = c.industry ?? 'professional';
@@ -642,6 +632,33 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   }
 
   Widget _buildQuantityStep(ColorScheme colors) {
+    final isCustomSelection = widget.courses != null;
+    final streamType = widget.masterclass?.streamType ?? 
+                       (widget.courses?.isNotEmpty == true 
+                           ? (widget.courses!.first.industry ?? 'professional')
+                           : 'professional');
+    final isTechnical = streamType == 'technical';
+    
+    // Get prices based on course type
+    final double onlinePrice;
+    final double physicalPrice;
+    
+    if (isCustomSelection) {
+      // AICERTS custom selection - online/self-paced only pricing
+      onlinePrice = isTechnical 
+          ? PricingConstants.aicertsTechnical 
+          : PricingConstants.aicertsProfessional;
+      physicalPrice = onlinePrice; // Same price, but physical option won't be shown
+    } else {
+      // Masterclass pricing
+      onlinePrice = isTechnical 
+          ? PricingConstants.masterclassTechnicalOnline 
+          : PricingConstants.masterclassProfessionalOnline;
+      physicalPrice = isTechnical 
+          ? PricingConstants.masterclassTechnicalPhysical 
+          : PricingConstants.masterclassProfessionalPhysical;
+    }
+    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -650,6 +667,136 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         else
           _buildCoursesInfoCard(colors),
         const SizedBox(height: 24),
+
+        // Attendance Mode Selection with Costs
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Select Attendance Mode',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isCustomSelection
+                      ? 'Choose how you want to attend this ${isTechnical ? 'Technical' : 'Professional'} course.'
+                      : 'Choose how you want to attend this ${isTechnical ? 'Technical' : 'Professional'} masterclass.',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: colors.onSurface.withValues(alpha: 0.7),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Online vs Physical buttons
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildAttendanceModeButton(
+                        title: 'Online',
+                        icon: Icons.laptop,
+                        subtitle: isCustomSelection 
+                            ? 'Self-paced online learning'
+                            : 'Live virtual classes',
+                        price: onlinePrice,
+                        isSelected: _isOnline,
+                        onTap: () => setState(() => _isOnline = true),
+                        colors: colors,
+                      ),
+                    ),
+                    // Only show Physical option for masterclasses (not custom selection)
+                    if (!isCustomSelection && (widget.masterclass?.hasOnlineOption ?? true)) ...[
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildAttendanceModeButton(
+                          title: 'Physical',
+                          icon: Icons.apartment,
+                          subtitle: 'In-person at venue',
+                          price: physicalPrice,
+                          isSelected: !_isOnline,
+                          onTap: () => setState(() => _isOnline = false),
+                          colors: colors,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+
+                const SizedBox(height: 16),
+                Divider(color: colors.outline.withValues(alpha: 0.3)),
+                const SizedBox(height: 12),
+
+                // Selected option summary
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Selected:',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onSurface.withValues(alpha: 0.7),
+                              ),
+                            ),
+                            Text(
+                              '${_isOnline ? 'Online' : 'Physical'} - ${isTechnical ? 'Technical' : 'Professional'}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Price per participant',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          Text(
+                            CurrencyService.instance.formatUSDAmount(_baseAmount),
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: colors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // Quantity Selection
         Card(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -734,66 +881,94 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             ),
           ),
         ),
+
         const SizedBox(height: 16),
-        // Attendance Mode Selection
+
+        // Attendance Mode Summary (read-only since already selected above)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Attendance Mode',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: colors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 16),
                 Row(
                   children: [
+                    Icon(
+                      _isOnline ? Icons.laptop : Icons.apartment,
+                      color: colors.primary,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: _buildAttendanceModeCard(
-                        'Physical',
-                        Icons.apartment,
-                        'Attend at the venue - ${CurrencyService.instance.formatUSDAmount(_baseAmount)}',
-                        !_isOnline,
-                        () => setState(() => _isOnline = false),
-                        colors,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Selected Mode',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          Text(
+                            '${_isOnline ? 'Online' : 'Physical'} - ${isTechnical ? 'Technical' : 'Professional'}',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: colors.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    if (widget.masterclass?.hasOnlineOption ?? true) ...[
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildAttendanceModeCard(
-                          'Online',
-                          Icons.laptop,
-                          'Join via BBB - ${CurrencyService.instance.formatUSDAmount(_baseAmount)}',
-                          _isOnline,
-                          () {
-                            if (widget.courses == null) {
-                              setState(() => _isOnline = true);
-                            }
-                          },
-                          colors,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Unit Price',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurface.withValues(alpha: 0.7),
+                          ),
                         ),
-                      ),
-                    ],
+                        Text(
+                          CurrencyService.instance.formatUSDAmount(_baseAmount),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-                if (widget.courses != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      'Note: Custom selection courses are online only.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
-                        color: colors.primary,
-                      ),
+                if (widget.courses != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.info_outline, color: colors.primary, size: 16),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Note: Custom selection courses are online only.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -802,22 +977,23 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     );
   }
 
-  Widget _buildAttendanceModeCard(
-    String title,
-    IconData icon,
-    String subtitle,
-    bool isSelected,
-    VoidCallback onTap,
-    ColorScheme colors,
-  ) {
+  Widget _buildAttendanceModeButton({
+    required String title,
+    required IconData icon,
+    required String subtitle,
+    required double price,
+    required bool isSelected,
+    required VoidCallback onTap,
+    required ColorScheme colors,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isSelected
-              ? colors.primary.withValues(alpha: 0.1)
-              : colors.surface,
+              ? colors.primary.withValues(alpha: 0.15)
+              : colors.surfaceContainerHighest.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
@@ -827,29 +1003,51 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
           ),
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              icon,
-              color: isSelected
-                  ? colors.primary
-                  : colors.onSurface.withValues(alpha: 0.5),
-              size: 32,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(
+                  icon,
+                  color: isSelected
+                      ? colors.primary
+                      : colors.onSurface.withValues(alpha: 0.5),
+                  size: 24,
+                ),
+                if (isSelected)
+                  Icon(
+                    Icons.check_circle,
+                    color: colors.primary,
+                    size: 18,
+                  ),
+              ],
             ),
             const SizedBox(height: 8),
             Text(
               title,
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
                 color: isSelected ? colors.primary : colors.onSurface,
               ),
             ),
+            const SizedBox(height: 4),
             Text(
               subtitle,
               style: TextStyle(
                 fontSize: 11,
                 color: colors.onSurface.withValues(alpha: 0.6),
               ),
-              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              CurrencyService.instance.formatUSDAmount(price),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isSelected ? colors.primary : colors.onSurface,
+              ),
             ),
           ],
         ),
@@ -885,14 +1083,6 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                     ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  CurrencyService.instance.formatUSDAmount(mc.priceUsd ?? 0),
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
@@ -940,8 +1130,6 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
   Widget _buildCoursesInfoCard(ColorScheme colors) {
     final totalCourses = widget.courses?.length ?? 0;
-    final totalPrice =
-        widget.courses?.fold(0.0, (sum, c) => sum + (c.price ?? 100.0)) ?? 0.0;
 
     return Card(
       child: Padding(
@@ -965,14 +1153,6 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                     ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  CurrencyService.instance.formatUSDAmount(totalPrice),
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
@@ -1362,73 +1542,39 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!learner.isExistingStudent) ...[
-                  TextFormField(
-                    controller: learner.fullNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Full Name *',
-                      border: OutlineInputBorder(),
-                    ),
-                    textCapitalization: TextCapitalization.words,
-                    validator: (val) => val?.trim().isEmpty ?? true
-                        ? 'Full Name is required'
-                        : null,
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                // ✅ Always show input fields - Clean, simple input
+                TextFormField(
+                  controller: learner.fullNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Full Name *',
+                    border: OutlineInputBorder(),
+                    hintText: 'Enter your full name',
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: learner.emailController,
-                    decoration: const InputDecoration(
-                      labelText: 'Email Address *',
-                      border: OutlineInputBorder(),
-                    ),
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty)
-                        return 'Email is required';
-                      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
-                          .hasMatch(val.trim())) return 'Invalid email format';
-                      return null;
-                    },
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                  textCapitalization: TextCapitalization.words,
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Required';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: learner.emailController,
+                  decoration: const InputDecoration(
+                    labelText: 'Email Address *',
+                    border: OutlineInputBorder(),
+                    hintText: 'your@email.com',
                   ),
-                  const SizedBox(height: 16),
-                ] else ...[
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                          color: colors.primary.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.check_circle, color: colors.primary),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Enrolling as ${learner.fullNameController.text}',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold),
-                              ),
-                              Text(
-                                learner.emailController.text,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: colors.onSurfaceVariant),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Required';
+                    // Simple email validation - allow most formats
+                    if (!val.contains('@') || !val.contains('.')) {
+                      return 'Enter a valid email';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
                 _buildPhoneField(
                   controller: learner.phoneController,
                   label: 'Phone Number *',
@@ -1443,11 +1589,12 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   decoration: const InputDecoration(
                     labelText: 'ID / Passport Number *',
                     border: OutlineInputBorder(),
+                    hintText: 'Enter ID or passport number',
                   ),
-                  validator: (val) => val?.trim().isEmpty ?? true
-                      ? 'ID / Passport is required'
-                      : null,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (val) {
+                    if (val == null || val.trim().isEmpty) return 'Required';
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -1461,9 +1608,10 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     ),
                   ),
                   readOnly: true,
-                  validator: (val) =>
-                      val?.isEmpty ?? true ? 'Date of Birth is required' : null,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (val) {
+                    if (val == null || val.isEmpty) return 'Required';
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
@@ -1485,6 +1633,10 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   ],
                   onChanged: (value) {
                     setState(() => learner.selectedGender = value);
+                  },
+                  validator: (val) {
+                    if (val == null) return 'Required';
+                    return null;
                   },
                 ),
                 const SizedBox(height: 16),
@@ -1906,7 +2058,9 @@ class LearnerFormData {
   String phoneIsoCode = 'ZA';
   String? formattedPhoneNumber;
   bool isPhoneValid = false;
-  bool isExistingStudent = false;
+
+  // ✅ REMOVED: isExistingStudent - NO MORE "ENROLLING AS" CRAP
+  // All users manually enter their details - no assumptions
 
   final idNumberController = TextEditingController();
   final dobController = TextEditingController();

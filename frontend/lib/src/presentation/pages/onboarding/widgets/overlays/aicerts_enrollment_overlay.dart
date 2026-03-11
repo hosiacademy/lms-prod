@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../../core/services/cart_service.dart';
 import '../../../../../core/services/currency_service.dart';
 import '../../../../../data/models/course.dart';
@@ -112,7 +111,7 @@ class _AICERTSEnrollmentOverlayState extends State<AICERTSEnrollmentOverlay> {
                     children: [
                       Text(
                         'AICERTS Enrollment Cart',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: TextStyle(fontFamily: 'Poppins', 
                           fontWeight: FontWeight.w800,
                           fontSize: 18,
                           color: colors.onSurface,
@@ -224,7 +223,7 @@ class _AICERTSEnrollmentOverlayState extends State<AICERTSEnrollmentOverlay> {
                       ),
                       child: Text(
                         'Proceed to Enrollment',
-                        style: GoogleFonts.poppins(
+                        style: TextStyle(fontFamily: 'Poppins', 
                             fontWeight: FontWeight.w700, fontSize: 16),
                       ),
                     ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../../core/theme/app_theme.dart';
 
 // ── Contact data ──────────────────────────────────────────────────────────────
@@ -152,7 +151,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                 children: [
                   Text(
                     'Our African Offices',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(fontFamily: 'Poppins', 
                       color: isDarkMode ? Colors.white : colorScheme.onSurface,
                       fontWeight: FontWeight.w800,
                       fontSize: screenWidth < 600 ? 16 : 20,
@@ -357,7 +356,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                     children: [
                       Text(
                         _selected.country,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: TextStyle(fontFamily: 'Poppins', 
                           color: isDarkMode ? Colors.white : colorScheme.onSurface,
                           fontWeight: FontWeight.w800,
                           fontSize: 20,

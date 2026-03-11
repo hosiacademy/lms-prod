@@ -1,7 +1,6 @@
 // lib/src/presentation/pages/onboarding/widgets/training_options_modal.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// Training Options Modal
@@ -217,7 +216,7 @@ class TrainingOptionsModal extends StatelessWidget {
                                   children: [
                                     Text(
                                       option.title,
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: TextStyle(fontFamily: 'Poppins', 
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
                                         color: colorScheme.onSurface,
@@ -226,7 +225,7 @@ class TrainingOptionsModal extends StatelessWidget {
                                     const SizedBox(height: 4),
                                     Text(
                                       option.subtitle,
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: TextStyle(fontFamily: 'Poppins', 
                                         fontSize: 13,
                                         color: colorScheme.onSurface.withValues(alpha: 0.7),
                                       ),

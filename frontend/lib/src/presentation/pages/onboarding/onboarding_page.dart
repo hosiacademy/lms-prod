@@ -1,7 +1,6 @@
 ﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'widgets/onboarding_header.dart';
 import 'widgets/partnership_marquee.dart';
@@ -558,7 +557,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                     const SizedBox(width: 12),
                                     Text(
                                       'Meet Our Expert Trainers',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: TextStyle(fontFamily: 'Poppins', 
                                         color: Colors.white,
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,

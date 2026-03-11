@@ -85,12 +85,17 @@ class CurrencyService extends ChangeNotifier {
   /// Call once at app startup. Subsequent calls are no-ops if manual override
   /// is active.
   Future<void> initialize() async {
-    if (_isManualOverride) return;
+    if (_isManualOverride) {
+      debugPrint('CurrencyService: Manual override active, skipping initialization');
+      return;
+    }
     debugPrint('CurrencyService: Initializing...');
-    
+
     // Use backend IP detection (ip-api.com - ACCURATE)
     await _detectLocation();
-    
+
+    debugPrint('CurrencyService: Location detected - Country: $_countryCode, Currency: $_currencyCode');
+
     await _fetchExchangeRates();
     _isInitialized = true;
     debugPrint('CurrencyService: Initialized with $_currencyCode ($_countryCode)');
@@ -128,19 +133,22 @@ class CurrencyService extends ChangeNotifier {
           }
 
           notifyListeners();
+          debugPrint('CurrencyService: Exchange rates loaded for ${_exchangeRates.length} currencies');
         } else {
           // No rates in response - mark as not loaded
           _ratesLoaded = false;
+          debugPrint('CurrencyService: No rates in response');
         }
       } else {
         // Non-200 response - mark as not loaded
         _ratesLoaded = false;
+        debugPrint('CurrencyService: Non-200 response: ${response.statusCode}');
       }
     } catch (e) {
       // Silently fail - will use fallback rates
       // HARDENED: Mark rates as not loaded so callers know conversion didn't happen
       _ratesLoaded = false;
-      debugPrint('Failed to fetch exchange rates: $e');
+      debugPrint('CurrencyService: Failed to fetch exchange rates: $e');
     }
   }
 
@@ -266,16 +274,28 @@ class CurrencyService extends ChangeNotifier {
   /// HARDENED: If price is in USD and we're in a USD-based country,
   /// still format with local currency symbol (e.g., ZWL $ for Zimbabwe)
   /// Optionally pass [currencyCode] to override the detected currency.
+  /// 
+  /// NO COMMAS: Shows 10000 instead of 1,000
+  /// WHOLE NUMBERS: Rounds to nearest integer
   String formatPrice(double price, {String? currencyCode}) {
     final code = (currencyCode ?? _currencyCode).toUpperCase();
-    
+
     // HARDENED: For USD-based countries, use local currency representation
     // Zimbabwe uses USD but we still format it as local currency
     final displayCode = _getDisplayCurrencyCode(code);
     final symbol = _symbolForCurrency(displayCode);
-    final useNoDecimal = _noDecimalCurrencies.contains(displayCode);
-    final formatter = NumberFormat(useNoDecimal ? '#,##0' : '#,##0.##');
-    return '$symbol${formatter.format(price)}';
+    
+    // Round to nearest whole number (no decimals)
+    final roundedPrice = price.round();
+    
+    // Format WITHOUT commas - just plain numbers
+    final formatter = NumberFormat('#,###', 'en_US');
+    final formatted = formatter.format(roundedPrice);
+    
+    // Remove commas from the formatted string
+    final noCommas = formatted.replaceAll(',', '');
+    
+    return '$symbol$noCommas';
   }
 
   /// Get the display currency code - Use what backend returns

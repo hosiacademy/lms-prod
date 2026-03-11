@@ -13,7 +13,6 @@ import '../../../core/services/concierge_service.dart';
 import '../../widgets/aicerts/aicerts_image_widget.dart';
 import '../../../core/services/aicerts_image_service.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class CustomSelectionPage extends StatefulWidget {
   final String? initialView;
@@ -616,7 +615,7 @@ class _CourseCard extends StatelessWidget {
                   children: [
                     Text(
                       course.displayTitle,
-                      style: GoogleFonts.poppins(
+                      style: TextStyle(fontFamily: 'Poppins', 
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
                         height: 1.2,
@@ -808,7 +807,7 @@ class _BundleCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             bundle['title'],
-                            style: GoogleFonts.poppins(
+                            style: TextStyle(fontFamily: 'Poppins', 
                                 fontSize: 22, fontWeight: FontWeight.w800),
                           ),
                         ),

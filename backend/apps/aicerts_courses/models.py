@@ -98,6 +98,17 @@ class AiCertsCourse(models.Model):
         default=False,
         help_text="Self-paced course?"
     )
+
+    # ===== INSTRUCTOR =====
+    instructor = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='taught_aicerts_courses',
+        verbose_name="Assigned Instructor",
+        help_text="The instructor assigned to teach this AICERTS course"
+    )
     stream_type = models.CharField(
         max_length=20,
         choices=[('technical', 'Technical'), ('professional', 'Professional')],

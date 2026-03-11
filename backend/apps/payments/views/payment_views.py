@@ -1,5 +1,7 @@
 ﻿# apps/payments/views/payment_views.py
 import logging
+import requests
+from typing import Dict
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, permissions
@@ -33,7 +35,7 @@ class DetectLocationView(APIView):
             # CRITICAL FIX: Extract actual client IP from X-Forwarded-For header
             # When behind nginx/proxy, REMOTE_ADDR is the proxy IP, not client IP
             client_ip = GeolocationService.get_client_ip(request)
-            
+
             logger.info(f"Detect location for client IP: {client_ip}")
 
             # Get country code from client IP
@@ -64,6 +66,93 @@ class DetectLocationView(APIView):
                 'error': str(e),
                 'ip': client_ip if 'client_ip' in locals() else 'unknown'
             })
+
+
+class ExchangeRatesView(APIView):
+    """
+    GET /api/v1/payments/exchange-rates/
+    
+    Returns exchange rates for all African currencies relative to USD.
+    Rates are fetched from external API and cached.
+    """
+    permission_classes = [permissions.AllowAny]
+    
+    def get(self, request):
+        try:
+            # Fetch live exchange rates from external API
+            response = requests.get(
+                'https://api.exchangerate-api.com/v4/latest/USD',
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                rates = data.get('rates', {})
+                
+                # Filter to African currencies only
+                african_currencies = {
+                    'ZAR', 'KES', 'NGN', 'GHS', 'EGP', 'TZS', 'UGX', 'ETB',
+                    'RWF', 'ZMW', 'XOF', 'XAF', 'MAD', 'DZD', 'TND', 'MZN',
+                    'BWP', 'NAD', 'AOA', 'MWK', 'USD', 'GBP', 'EUR'
+                }
+                
+                filtered_rates = {
+                    k: v for k, v in rates.items() 
+                    if k in african_currencies
+                }
+                
+                # Calculate expires_at (24 hours from now)
+                expires_at = timezone.now() + timezone.timedelta(hours=24)
+                
+                return Response({
+                    'base': 'USD',
+                    'rates': filtered_rates,
+                    'timestamp': timezone.now().isoformat(),
+                    'expires_at': expires_at.isoformat(),
+                })
+            else:
+                # Return fallback rates
+                return Response({
+                    'base': 'USD',
+                    'rates': self._get_fallback_rates(),
+                    'timestamp': timezone.now().isoformat(),
+                    'error': 'Failed to fetch live rates',
+                })
+        except Exception as e:
+            logger.error(f"Error fetching exchange rates: {str(e)}")
+            return Response({
+                'base': 'USD',
+                'rates': self._get_fallback_rates(),
+                'error': str(e),
+            })
+    
+    def _get_fallback_rates(self) -> Dict[str, float]:
+        """Fallback exchange rates when API is unavailable"""
+        return {
+            'USD': 1.0,
+            'ZAR': 18.50,  # South African Rand
+            'KES': 129.00,  # Kenyan Shilling
+            'NGN': 1550.00,  # Nigerian Naira
+            'GHS': 15.50,  # Ghanaian Cedi
+            'EGP': 49.00,  # Egyptian Pound
+            'TZS': 2500.00,  # Tanzanian Shilling
+            'UGX': 3700.00,  # Ugandan Shilling
+            'ETB': 125.00,  # Ethiopian Birr
+            'RWF': 1350.00,  # Rwandan Franc
+            'ZMW': 27.00,  # Zambian Kwacha
+            'XOF': 605.00,  # West African CFA Franc
+            'XAF': 605.00,  # Central African CFA Franc
+            'MAD': 10.00,  # Moroccan Dirham
+            'DZD': 134.00,  # Algerian Dinar
+            'TND': 3.10,  # Tunisian Dinar
+            'MZN': 64.00,  # Mozambican Metical
+            'BWP': 13.50,  # Botswana Pula
+            'NAD': 18.50,  # Namibian Dollar
+            'AOA': 850.00,  # Angolan Kwanza
+            'MWK': 1730.00,  # Malawian Kwacha
+            'GBP': 0.79,  # British Pound
+            'EUR': 0.92,  # Euro
+        }
 
 
 class OrderViewSet(ModelViewSet):

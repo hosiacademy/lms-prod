@@ -18,13 +18,14 @@
 //    - Admin reviews each learner separately
 
 import 'package:flutter/material.dart';
-import 'package:intl_phone_number_input/intl_phone_number_input.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../data/models/learnership.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/services/currency_service.dart';
 import '../../../core/constants/pricing_constants.dart';
+import '../../../core/utils/african_phone_validator.dart';
 import '../../blocs/student_portal/location_bloc.dart';
 import '../../widgets/student_portal/cascading_location_dropdowns.dart';
 import '../../widgets/enrollment/company_enrollment_form.dart';
@@ -2324,32 +2325,14 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           colors: colors,
         ),
         const SizedBox(height: 12),
-        InternationalPhoneNumberInput(
-          onInputChanged: (PhoneNumber number) {
-            learnerData.phoneIsoCode = number.isoCode ?? learnerData.phoneIsoCode;
-            learnerData.phoneController.text = number.phoneNumber ?? '';
+        _buildPhoneField(
+          controller: learnerData.phoneController,
+          label: 'Phone Number *',
+          currentIso: learnerData.phoneIsoCode,
+          onIsoChanged: (String newIso) {
+            setState(() => learnerData.phoneIsoCode = newIso);
           },
-          selectorConfig: const SelectorConfig(
-            selectorType: PhoneInputSelectorType.DROPDOWN,
-            showFlags: true,
-            setSelectorButtonAsPrefixIcon: true,
-          ),
-          initialValue: PhoneNumber(isoCode: learnerData.phoneIsoCode),
-          textFieldController: learnerData.phoneController,
-          formatInput: true,
-          keyboardType: const TextInputType.numberWithOptions(
-            signed: true,
-            decimal: true,
-          ),
-          inputDecoration: InputDecoration(
-            labelText: 'Phone Number *',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            prefixIcon: const Icon(Icons.phone_outlined),
-            filled: true,
-            fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
-          ),
+          colors: colors,
         ),
         const SizedBox(height: 12),
         _buildTextField(
@@ -2465,34 +2448,14 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           colors: colors,
         ),
         const SizedBox(height: 12),
-        InternationalPhoneNumberInput(
-          onInputChanged: (PhoneNumber number) {
-            learnerData.emergencyPhoneIsoCode =
-                number.isoCode ?? learnerData.emergencyPhoneIsoCode;
-            learnerData.emergencyPhoneController.text =
-                number.phoneNumber ?? '';
+        _buildPhoneField(
+          controller: learnerData.emergencyPhoneController,
+          label: 'Emergency Contact Phone *',
+          currentIso: learnerData.emergencyPhoneIsoCode,
+          onIsoChanged: (String newIso) {
+            setState(() => learnerData.emergencyPhoneIsoCode = newIso);
           },
-          selectorConfig: const SelectorConfig(
-            selectorType: PhoneInputSelectorType.DROPDOWN,
-            showFlags: true,
-            setSelectorButtonAsPrefixIcon: true,
-          ),
-          initialValue: PhoneNumber(isoCode: learnerData.emergencyPhoneIsoCode),
-          textFieldController: learnerData.emergencyPhoneController,
-          formatInput: true,
-          keyboardType: const TextInputType.numberWithOptions(
-            signed: true,
-            decimal: true,
-          ),
-          inputDecoration: InputDecoration(
-            labelText: 'Emergency Contact Phone *',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            prefixIcon: const Icon(Icons.phone_outlined),
-            filled: true,
-            fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
-          ),
+          colors: colors,
         ),
         const SizedBox(height: 12),
         _buildDropdownField(
@@ -2549,6 +2512,91 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
           activeColor: colors.primary,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPhoneField({
+    required TextEditingController controller,
+    required String label,
+    required String currentIso,
+    required Function(String) onIsoChanged,
+    required ColorScheme colors,
+  }) {
+    final validatorCountries = AfricanPhoneValidator.africanPhoneInfo.keys.toList();
+    final info = AfricanPhoneValidator.getInfoForCountry(currentIso);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 130,
+          height: 56,
+          decoration: BoxDecoration(
+            border: Border.all(color: colors.outline.withValues(alpha: 0.5)),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: currentIso,
+              isExpanded: true,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              items: validatorCountries.map((iso) {
+                final countryInfo = AfricanPhoneValidator.getInfoForCountry(iso);
+                return DropdownMenuItem<String>(
+                  value: iso,
+                  child: Row(
+                    children: [
+                      Image.network(
+                        'https://flagcdn.com/w20/${iso.toLowerCase()}.png',
+                        width: 20,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.flag, size: 20),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(countryInfo?.countryCode ?? ''),
+                    ],
+                  ),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) onIsoChanged(val);
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextFormField(
+            controller: controller,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(info?.maxDigits ?? 15),
+            ],
+            decoration: InputDecoration(
+              labelText: label,
+              border: const OutlineInputBorder(),
+              errorStyle: const TextStyle(fontSize: 10),
+              counterText: "",
+            ),
+            maxLength: info?.maxDigits,
+            validator: (value) {
+              if (value == null || value.isEmpty) return 'Required';
+              final phoneInfo = AfricanPhoneValidator.getInfoForCountry(currentIso);
+              if (phoneInfo != null) {
+                final digits = value.replaceAll(RegExp(r'\D'), '');
+                if (digits.length < phoneInfo.minDigits) {
+                  return 'Minimum ${phoneInfo.minDigits} digits required';
+                }
+                if (digits.length > phoneInfo.maxDigits) {
+                  return 'Maximum ${phoneInfo.maxDigits} digits exceeded';
+                }
+              }
+              return null;
+            },
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+          ),
         ),
       ],
     );

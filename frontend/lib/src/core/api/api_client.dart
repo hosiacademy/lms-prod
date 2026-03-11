@@ -153,6 +153,28 @@ class ApiClient {
     }
   }
 
+  // Generic DELETE
+  static Future<Response> delete(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) async {
+    try {
+      return await _dio.delete(
+        path,
+        queryParameters: queryParameters,
+        options: options,
+      );
+    } on DioException catch (e) {
+      print('DELETE $path failed: ${e.message}');
+      if (e.response != null) {
+        print('Status: ${e.response?.statusCode}');
+        print('Data: ${e.response?.data}');
+      }
+      rethrow;
+    }
+  }
+
   // ==============================
   // PAYMENT & ENROLLMENT METHODS
   // ==============================
@@ -557,14 +579,94 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> getOperationalAdminData({
     String? searchQuery,
+    Map<String, dynamic>? queryParams,
   }) async {
     final query = <String, dynamic>{};
     if (searchQuery != null && searchQuery.isNotEmpty) {
       query['search'] = searchQuery;
     }
+    if (queryParams != null) {
+      query.addAll(queryParams);
+    }
 
     final response = await get(
       '/api/v1/payments/admin/operations/data/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getMarketingAnalytics({
+    int limit = 50,
+    Map<String, dynamic>? queryParams,
+  }) async {
+    final query = <String, dynamic>{'limit': limit};
+    if (queryParams != null) {
+      query.addAll(queryParams);
+    }
+
+    final response = await get(
+      '/api/v1/payments/admin/marketing/analytics/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getPaymentAdminSalesAnalytics({
+    Map<String, dynamic>? queryParams,
+  }) async {
+    final query = <String, dynamic>{};
+    if (queryParams != null) {
+      query.addAll(queryParams);
+    }
+
+    final response = await get(
+      '/api/v1/payments/admin/sales/analytics/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getExecutiveDashboardAnalytics({
+    String? period,
+    String? country,
+    Map<String, dynamic>? queryParams,
+  }) async {
+    final query = <String, dynamic>{};
+    if (period != null) query['period'] = period;
+    if (country != null) query['country'] = country;
+    if (queryParams != null) query.addAll(queryParams);
+
+    final response = await get(
+      '/api/v1/payments/admin/executive/dashboard/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getExecutiveFinancialInsights({
+    String? period,
+    String? country,
+  }) async {
+    final query = <String, dynamic>{};
+    if (period != null) query['period'] = period;
+    if (country != null) query['country'] = country;
+
+    final response = await get(
+      '/api/v1/payments/admin/executive/financial-insights/',
+      queryParameters: query,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getExecutiveCountryComparison({
+    String? period,
+  }) async {
+    final query = <String, dynamic>{};
+    if (period != null) query['period'] = period;
+
+    final response = await get(
+      '/api/v1/payments/admin/executive/country-comparison/',
       queryParameters: query,
     );
     return response.data as Map<String, dynamic>;

@@ -1,8 +1,9 @@
 ﻿# lms_project/urls.py
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
+from django.views.generic import TemplateView
 from apps.masterclasses.admin import analytics_site, completed_site
 from apps.users.views import UserListView
 import core.admin  # Your custom admin registrations
@@ -10,7 +11,7 @@ import core.admin  # Your custom admin registrations
 urlpatterns = [
     # Trigger reload
     path('api/v1/courses/masterclasses/', include('apps.masterclasses.urls')),
-    
+
     # Django Admin
     path("admin/", admin.site.urls),
 
@@ -45,6 +46,9 @@ urlpatterns = [
     # Custom Masterclasses sections
     path('admin/masterclasses/analytics/', analytics_site.urls, name='masterclasses-analytics'),
     path('admin/masterclasses/completed/', completed_site.urls, name='completed-masterclasses'),
+    
+    # Catch-all for Flutter frontend SPA routing - serves index.html for all non-API routes
+    re_path(r'^(?!(api|admin|static|media)/).*$', TemplateView.as_view(template_name='index.html')),
 ]
 
 # Serve static & media files during development

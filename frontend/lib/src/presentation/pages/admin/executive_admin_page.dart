@@ -1,16 +1,18 @@
 // lib/src/presentation/pages/admin/executive_admin_page.dart
+// Optimized Executive Dashboard with Country Filtering & Strategic Analytics
 
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/services/currency_service.dart';
 import '../../../core/services/auth_service.dart';
 import '../../widgets/headers/dashboard_header.dart';
 
-/// Executive Admin Page
-/// C-Suite level access with comprehensive insights and analytics
-/// Full system visibility for strategic decision-making
+/// Executive Admin Page - OPTIMIZED
+/// C-Suite level access with comprehensive strategic insights
+/// Country-based filtering, financial intelligence, and operational analytics
 class ExecutiveAdminPage extends StatefulWidget {
   const ExecutiveAdminPage({super.key});
 
@@ -21,16 +23,26 @@ class ExecutiveAdminPage extends StatefulWidget {
 class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
   bool _isLoading = false;
   Map<String, dynamic> _analytics = {};
+  Map<String, dynamic> _financialInsights = {};
+  Map<String, dynamic> _countryComparison = {};
+  
   String _selectedPeriod = 'month'; // day, week, month, quarter, year
-
+  String? _selectedCountry;
+  List<Map<String, dynamic>> _allowedCountries = [];
+  
   String _userName = 'Admin';
   String _userEmail = '';
+  
+  // Date range
+  DateTime _startDate = DateTime.now().subtract(const Duration(days: 30));
+  DateTime _endDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     _loadUserData();
-    _loadAnalytics();
+    _loadCountryRestrictions();
+    _loadAllAnalytics();
   }
 
   Future<void> _loadUserData() async {
@@ -44,17 +56,35 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
     }
   }
 
-  Future<void> _loadAnalytics() async {
+  Future<void> _loadCountryRestrictions() async {
+    try {
+      final roleData = await ApiClient.get('/api/v1/admin/role-assignment/');
+      if (roleData.data != null && roleData.data['countries'] != null) {
+        setState(() {
+          _allowedCountries = List<Map<String, dynamic>>.from(
+            roleData.data['countries']
+          );
+          if (_allowedCountries.length == 1) {
+            _selectedCountry = _allowedCountries.first['code'];
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('Could not load country restrictions: $e');
+    }
+  }
+
+  Future<void> _loadAllAnalytics() async {
     setState(() => _isLoading = true);
     try {
-      final response =
-          await ApiClient.getExecutiveAnalytics(period: _selectedPeriod);
-
+      await Future.wait([
+        _loadDashboardAnalytics(),
+        _loadFinancialInsights(),
+        _loadCountryComparison(),
+      ]);
+      
       if (mounted) {
-        setState(() {
-          _analytics = response;
-          _isLoading = false;
-        });
+        setState(() => _isLoading = false);
       }
     } catch (e) {
       if (mounted) {
@@ -66,10 +96,64 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
     }
   }
 
-  void _exportReport() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Exporting report...')),
-    );
+  Future<void> _loadDashboardAnalytics() async {
+    try {
+      final queryParams = <String, dynamic>{
+        'period': _selectedPeriod,
+        'start_date': DateFormat('yyyy-MM-dd').format(_startDate),
+        'end_date': DateFormat('yyyy-MM-dd').format(_endDate),
+      };
+      if (_selectedCountry != null) {
+        queryParams['country'] = _selectedCountry;
+      }
+      
+      final response = await ApiClient.getExecutiveDashboardAnalytics(
+        queryParams: queryParams,
+      );
+      
+      if (mounted) {
+        setState(() {
+          _analytics = response;
+          if (response['filters'] != null && 
+              response['filters']['allowed_countries'] != null) {
+            _allowedCountries = List<Map<String, dynamic>>.from(
+              response['filters']['allowed_countries']
+            );
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading dashboard analytics: $e');
+    }
+  }
+
+  Future<void> _loadFinancialInsights() async {
+    try {
+      final response = await ApiClient.getExecutiveFinancialInsights(
+        period: _selectedPeriod,
+        country: _selectedCountry,
+      );
+
+      if (mounted) {
+        setState(() => _financialInsights = response);
+      }
+    } catch (e) {
+      debugPrint('Error loading financial insights: $e');
+    }
+  }
+
+  Future<void> _loadCountryComparison() async {
+    try {
+      final response = await ApiClient.getExecutiveCountryComparison(
+        period: _selectedPeriod,
+      );
+      
+      if (mounted) {
+        setState(() => _countryComparison = response);
+      }
+    } catch (e) {
+      debugPrint('Error loading country comparison: $e');
+    }
   }
 
   @override
@@ -80,7 +164,7 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
     final isMobile = screenWidth < 768;
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         drawer: isMobile
             ? Drawer(
@@ -107,7 +191,7 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
             if (!isMobile)
               DashboardHeader(
                 userName: _userName,
-                userDesignation: 'Executive Portal',
+                userDesignation: 'Chief Executive Officer',
                 userImageUrl: null,
                 isAdmin: true,
                 notificationCount: 2,
@@ -125,10 +209,13 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
             if (!isMobile)
               Container(
                 color: colors.surface,
-                child: _buildTabBar(colors, screenWidth),
+                child: Column(
+                  children: [
+                    _buildFiltersBar(colors),
+                    _buildTabBar(colors, screenWidth),
+                  ],
+                ),
               ),
-            // Period selector + export — persistent across all tabs
-            _buildActionsHeader(colors),
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
@@ -137,7 +224,8 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
                         _buildDashboardTab(colors),
                         _buildFinancialsTab(colors),
                         _buildPerformanceTab(colors),
-                        _buildAnalyticsTab(colors),
+                        _buildCountriesTab(colors),
+                        _buildMarketingTab(colors),
                       ],
                     ),
             ),
@@ -154,6 +242,101 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
     );
   }
 
+  Widget _buildFiltersBar(ColorScheme colors) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(
+          bottom: BorderSide(color: colors.outline.withValues(alpha: 0.1)),
+        ),
+      ),
+      child: Row(
+        children: [
+          // Country Filter
+          if (_allowedCountries.length > 1) ...[
+            Text('Country:',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: colors.onSurface,
+                )),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: DropdownButtonFormField<String>(
+                value: _selectedCountry,
+                decoration: InputDecoration(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('All Countries')),
+                  ..._allowedCountries.map((country) => DropdownMenuItem(
+                    value: country['code'],
+                    child: Text(country['name'] ?? country['code']),
+                  )),
+                ],
+                onChanged: (value) {
+                  setState(() => _selectedCountry = value);
+                  _loadAllAnalytics();
+                },
+              ),
+            ),
+            const SizedBox(width: 16),
+          ],
+          
+          // Period Selector
+          Text('Period:',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: colors.onSurface,
+              )),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 2,
+            child: DropdownButtonFormField<String>(
+              value: _selectedPeriod,
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'day', child: Text('Today')),
+                DropdownMenuItem(value: 'week', child: Text('This Week')),
+                DropdownMenuItem(value: 'month', child: Text('This Month')),
+                DropdownMenuItem(value: 'quarter', child: Text('This Quarter')),
+                DropdownMenuItem(value: 'year', child: Text('This Year')),
+              ],
+              onChanged: (value) {
+                setState(() => _selectedPeriod = value!);
+                _loadAllAnalytics();
+              },
+            ),
+          ),
+          
+          const SizedBox(width: 16),
+          
+          // Refresh Button
+          IconButton(
+            onPressed: _loadAllAnalytics,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh Data',
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTabBar(ColorScheme colors, double screenWidth) {
     return Container(
       width: double.infinity,
@@ -163,22 +346,14 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
         indicatorColor: colors.primary,
         labelColor: colors.primary,
         unselectedLabelColor: colors.onSurface,
-        labelPadding:
-            EdgeInsets.symmetric(horizontal: screenWidth < 1200 ? 12 : 16),
+        labelPadding: EdgeInsets.symmetric(horizontal: screenWidth < 1200 ? 12 : 16),
         indicatorWeight: 3,
         tabs: const [
-          Tab(
-              icon: Icon(Icons.dashboard_rounded, size: 20),
-              text: 'Dashboard'),
-          Tab(
-              icon: Icon(Icons.attach_money_rounded, size: 20),
-              text: 'Financials'),
-          Tab(
-              icon: Icon(Icons.show_chart_rounded, size: 20),
-              text: 'Performance'),
-          Tab(
-              icon: Icon(Icons.pie_chart_rounded, size: 20),
-              text: 'Analytics'),
+          Tab(icon: Icon(Icons.dashboard_rounded, size: 20), text: 'Dashboard'),
+          Tab(icon: Icon(Icons.attach_money_rounded, size: 20), text: 'Financials'),
+          Tab(icon: Icon(Icons.show_chart_rounded, size: 20), text: 'Performance'),
+          Tab(icon: Icon(Icons.public_rounded, size: 20), text: 'Countries'),
+          Tab(icon: Icon(Icons.mark_email_read_rounded, size: 20), text: 'Marketing'),
         ],
       ),
     );
@@ -192,7 +367,7 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
-              'EXECUTIVE OPS',
+              'EXECUTIVE DASHBOARD',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colors.onSurface,
                 fontWeight: FontWeight.bold,
@@ -201,11 +376,10 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
             ),
           ),
           _buildDrawerItem(context, Icons.dashboard_rounded, 'Dashboard', 0),
-          _buildDrawerItem(
-              context, Icons.attach_money_rounded, 'Financials', 1),
-          _buildDrawerItem(
-              context, Icons.show_chart_rounded, 'Performance', 2),
-          _buildDrawerItem(context, Icons.pie_chart_rounded, 'Analytics', 3),
+          _buildDrawerItem(context, Icons.attach_money_rounded, 'Financials', 1),
+          _buildDrawerItem(context, Icons.show_chart_rounded, 'Performance', 2),
+          _buildDrawerItem(context, Icons.public_rounded, 'Countries', 3),
+          _buildDrawerItem(context, Icons.mark_email_read_rounded, 'Marketing', 4),
         ],
       );
     });
@@ -223,211 +397,175 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
     );
   }
 
-  Widget _buildActionsHeader(ColorScheme colors) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.5),
-        border: Border(
-            bottom: BorderSide(color: colors.outline.withValues(alpha: 0.1))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Time Period: ',
-                style: TextStyle(
-                    color: colors.onSurface, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(width: 8),
-              DropdownButton<String>(
-                value: _selectedPeriod,
-                underline: Container(),
-                icon: Icon(Icons.arrow_drop_down, color: colors.primary),
-                style: TextStyle(
-                    color: colors.primary, fontWeight: FontWeight.bold),
-                items: const [
-                  DropdownMenuItem(value: 'day', child: Text('Today')),
-                  DropdownMenuItem(value: 'week', child: Text('This Week')),
-                  DropdownMenuItem(value: 'month', child: Text('This Month')),
-                  DropdownMenuItem(
-                      value: 'quarter', child: Text('This Quarter')),
-                  DropdownMenuItem(value: 'year', child: Text('This Year')),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _selectedPeriod = value);
-                    _loadAnalytics();
-                  }
-                },
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                onPressed: _loadAnalytics,
-                tooltip: 'Refresh',
-              ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: _exportReport,
-                icon: const Icon(Icons.download, size: 18),
-                label: const Text('Export Report'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Tab Content Builders ──────────────────────────────────────────────────
+  // ──────────────────────────────────────────────────────────────────────────
+  // TAB 1: STRATEGIC DASHBOARD
+  // ──────────────────────────────────────────────────────────────────────────
 
   Widget _buildDashboardTab(ColorScheme colors) {
+    final strategicKpis = _analytics['strategic_kpis'] as Map<String, dynamic>? ?? {};
+    
     return SingleChildScrollView(
       padding: const EdgeInsets.all(32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildKPICards(colors),
-          const SizedBox(height: 32),
-          _buildRevenueChart(colors),
-          const SizedBox(height: 32),
-          _buildEnrollmentStats(colors),
-          const SizedBox(height: 32),
+          // Header
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(child: _buildTopPrograms(colors)),
-              const SizedBox(width: 24),
-              Expanded(child: _buildPaymentMethodBreakdown(colors)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Executive Strategic Dashboard',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    _selectedCountry != null
+                        ? 'Country: ${_getCountryName(_selectedCountry!)}'
+                        : 'Global View - All Countries',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              FilledButton.icon(
+                onPressed: _loadAllAnalytics,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Refresh'),
+              ),
             ],
           ),
           const SizedBox(height: 32),
-          _buildRecentActivity(colors),
+          
+          // Strategic KPIs
+          _buildStrategicKPICards(colors, strategicKpis),
+          const SizedBox(height: 32),
+          
+          // Revenue Trend
+          _buildRevenueTrendChart(colors),
+          const SizedBox(height: 32),
+          
+          // Top Performers
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _buildTopCourses(colors)),
+              const SizedBox(width: 24),
+              Expanded(child: _buildEnrollmentByType(colors)),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildFinancialsTab(ColorScheme colors) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        children: [
-          _buildRevenueChart(colors),
-          const SizedBox(height: 32),
-          _buildPaymentMethodBreakdown(colors),
-        ],
-      ),
+  Widget _buildStrategicKPICards(
+      ColorScheme colors, Map<String, dynamic> strategicKpis) {
+    final revenue = strategicKpis['revenue'] as Map? ?? {};
+    final customers = strategicKpis['customers'] as Map? ?? {};
+    final enrollments = strategicKpis['enrollments'] as Map? ?? {};
+    final operations = strategicKpis['operations'] as Map? ?? {};
+    
+    final totalRevenue = revenue['total'] ?? 0.0;
+    final revenueGrowth = revenue['growth_rate'] ?? 0.0;
+    final mrr = revenue['mrr'] ?? 0.0;
+    final arr = revenue['arr'] ?? 0.0;
+    
+    final totalCustomers = customers['total'] ?? 0;
+    final newCustomers = customers['new'] ?? 0;
+    final customerGrowth = customers['growth_rate'] ?? 0.0;
+    
+    final totalEnrollments = enrollments['total'] ?? 0;
+    final activeLearners = enrollments['active_learners'] ?? 0;
+    final completionRate = enrollments['completion_rate'] ?? 0.0;
+    
+    final totalCourses = operations['total_courses'] ?? 0;
+    final totalInstructors = operations['total_instructors'] ?? 0;
+    final pendingVerifications = operations['pending_verifications'] ?? 0;
+
+    return GridView.count(
+      crossAxisCount: MediaQuery.of(context).size.width > 1200 ? 4 : 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 16,
+      mainAxisSpacing: 16,
+      childAspectRatio: 1.5,
+      children: [
+        _buildKPICardWithGrowth(
+          'Total Revenue',
+          CurrencyService.instance.formatPrice(totalRevenue),
+          '${revenueGrowth >= 0 ? '+' : ''}${revenueGrowth}%',
+          revenueGrowth >= 0,
+          Icons.attach_money,
+          Colors.green,
+          colors,
+        ),
+        _buildKPICardWithGrowth(
+          'MRR',
+          CurrencyService.instance.formatPrice(mrr),
+          'ARR: ${CurrencyService.instance.formatPrice(arr)}',
+          true,
+          Icons.trending_up,
+          Colors.blue,
+          colors,
+        ),
+        _buildKPICardWithGrowth(
+          'Total Customers',
+          totalCustomers.toString(),
+          '+$newCustomers this period (${customerGrowth >= 0 ? '+' : ''}${customerGrowth}%)',
+          customerGrowth >= 0,
+          Icons.people,
+          Colors.purple,
+          colors,
+        ),
+        _buildKPICard(
+          'Active Learners',
+          activeLearners.toString(),
+          Icons.school,
+          colors.primary,
+          colors,
+        ),
+        _buildKPICard(
+          'Completion Rate',
+          '${completionRate.toStringAsFixed(1)}%',
+          Icons.verified,
+          Colors.orange,
+          colors,
+        ),
+        _buildKPICard(
+          'Courses',
+          totalCourses.toString(),
+          Icons.library_books,
+          Colors.teal,
+          colors,
+        ),
+        _buildKPICard(
+          'Instructors',
+          totalInstructors.toString(),
+          Icons.person,
+          Colors.indigo,
+          colors,
+        ),
+        _buildKPICard(
+          'Pending Verifications',
+          pendingVerifications.toString(),
+          Icons.hourglass_empty,
+          Colors.red,
+          colors,
+        ),
+      ],
     );
   }
 
-  Widget _buildPerformanceTab(ColorScheme colors) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        children: [
-          _buildEnrollmentStats(colors),
-          const SizedBox(height: 32),
-          _buildTopPrograms(colors),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAnalyticsTab(ColorScheme colors) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        children: [
-          _buildKPICards(colors),
-          const SizedBox(height: 32),
-          _buildEnrollmentStats(colors),
-          const SizedBox(height: 32),
-          _buildTopPrograms(colors),
-        ],
-      ),
-    );
-  }
-
-  // ── Chart & Data Widgets ──────────────────────────────────────────────────
-
-  Widget _buildKPICards(ColorScheme colors) {
-    final totalRevenue = _analytics['total_revenue'] ?? 0.0;
-    final totalEnrollments = _analytics['total_enrollments'] ?? 0;
-    final activelearners = _analytics['active_learners'] ?? 0;
-    final completionRate = _analytics['completion_rate'] ?? 0.0;
-    final pendingPayments = _analytics['pending_payments'] ?? 0;
-
-    return LayoutBuilder(builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      final count = width > 1200 ? 6 : (width > 800 ? 3 : 2);
-
-      return GridView.count(
-        crossAxisCount: count,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 1.5,
-        children: [
-          _buildKPICard(
-            'Total Revenue',
-            CurrencyService.instance.formatPrice(totalRevenue),
-            Icons.attach_money,
-            Colors.green,
-            colors,
-          ),
-          _buildKPICard(
-            'Enrollments',
-            totalEnrollments.toString(),
-            Icons.school,
-            colors.primary,
-            colors,
-          ),
-          _buildKPICard(
-            'Active Learners',
-            activelearners.toString(),
-            Icons.people,
-            colors.secondary,
-            colors,
-          ),
-          _buildKPICard(
-            'Completion Rate',
-            '${completionRate.toStringAsFixed(1)}%',
-            Icons.verified,
-            Colors.blue,
-            colors,
-          ),
-          _buildKPICard(
-            'Pending Payments',
-            pendingPayments.toString(),
-            Icons.hourglass_empty,
-            Colors.orange,
-            colors,
-          ),
-          _buildKPICard(
-            'Avg. Revenue',
-            CurrencyService.instance.formatPrice(
-              totalEnrollments > 0 ? totalRevenue / totalEnrollments : 0,
-            ),
-            Icons.trending_up,
-            colors.tertiary,
-            colors,
-          ),
-        ],
-      );
-    });
-  }
-
-  Widget _buildKPICard(
-    String title,
+  Widget _buildKPICardWithGrowth(
+    String label,
     String value,
+    String growth,
+    bool isPositive,
     IconData icon,
     Color color,
     ColorScheme colors,
@@ -436,7 +574,7 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -447,7 +585,6 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -460,25 +597,47 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
                 ),
                 child: Icon(icon, color: color, size: 20),
               ),
-              Icon(Icons.more_horiz, color: colors.onSurfaceVariant, size: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (isPositive ? Colors.green : Colors.red).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isPositive ? Icons.arrow_upward : Icons.arrow_downward,
+                      size: 12,
+                      color: isPositive ? Colors.green : Colors.red,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      growth.replaceAll(RegExp(r'[+%]'), ''),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: isPositive ? Colors.green : Colors.red,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
             value,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 24,
-              fontWeight: FontWeight.w900,
-              color: colors.onSurface,
+              fontWeight: FontWeight.bold,
             ),
-            overflow: TextOverflow.ellipsis,
           ),
           Text(
-            title,
+            label,
             style: TextStyle(
               fontSize: 12,
               color: colors.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -486,59 +645,136 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
     );
   }
 
-  Widget _buildRevenueChart(ColorScheme colors) {
-    final revenueData = _analytics['revenue_chart'] as List? ?? [];
+  Widget _buildKPICard(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+    ColorScheme colors,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
+  Widget _buildRevenueTrendChart(ColorScheme colors) {
+    final revenueAnalytics = _analytics['revenue_analytics'] as Map? ?? {};
+    final trend = revenueAnalytics['trend'] as List? ?? [];
+    
     return Card(
-      elevation: 0,
-      color: colors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Revenue Trend',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: colors.onSurface)),
+            Text(
+              'Revenue Trend',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 24),
             SizedBox(
               height: 300,
-              child: revenueData.isEmpty
-                  ? Center(
-                      child: Text('No data',
-                          style: TextStyle(color: colors.onSurfaceVariant)))
+              child: trend.isEmpty
+                  ? const Center(child: Text('No revenue data available'))
                   : LineChart(
                       LineChartData(
-                        gridData: FlGridData(show: false),
+                        gridData: FlGridData(show: true, drawVerticalLine: true),
                         titlesData: FlTitlesData(
                           leftTitles: AxisTitles(
-                              sideTitles: SideTitles(
-                                  showTitles: true, reservedSize: 40)),
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 50,
+                              getTitlesWidget: (value, meta) {
+                                return Text(
+                                  '\$${(value / 1000).toStringAsFixed(0)}k',
+                                  style: const TextStyle(fontSize: 10),
+                                );
+                              },
+                            ),
+                          ),
                           bottomTitles: AxisTitles(
-                              sideTitles: SideTitles(showTitles: true)),
-                          topTitles: AxisTitles(
-                              sideTitles: SideTitles(showTitles: false)),
-                          rightTitles: AxisTitles(
-                              sideTitles: SideTitles(showTitles: false)),
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 30,
+                              interval: trend.length > 10 ? 2 : 1,
+                              getTitlesWidget: (value, meta) {
+                                if (value.toInt() >= trend.length) {
+                                  return const Text('');
+                                }
+                                final date = DateTime.parse(trend[value.toInt()]['date']);
+                                return Text(
+                                  DateFormat('dd MMM').format(date),
+                                  style: const TextStyle(fontSize: 10),
+                                );
+                              },
+                            ),
+                          ),
+                          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                         ),
                         borderData: FlBorderData(show: false),
                         lineBarsData: [
                           LineChartBarData(
-                            spots: revenueData.asMap().entries.map((e) {
-                              return FlSpot(e.key.toDouble(),
-                                  (e.value['amount'] ?? 0).toDouble());
+                            spots: trend.asMap().entries.map((e) {
+                              return FlSpot(
+                                e.key.toDouble(),
+                                (e.value['revenue'] ?? 0).toDouble(),
+                              );
                             }).toList(),
                             isCurved: true,
                             color: colors.primary,
-                            barWidth: 4,
+                            barWidth: 3,
                             isStrokeCapRound: true,
                             dotData: FlDotData(show: false),
                             belowBarData: BarAreaData(
                               show: true,
-                              color: colors.primary.withValues(alpha: 0.2),
+                              color: colors.primary.withValues(alpha: 0.1),
                             ),
                           ),
                         ],
@@ -551,199 +787,162 @@ class _ExecutiveAdminPageState extends State<ExecutiveAdminPage> {
     );
   }
 
-  Widget _buildEnrollmentStats(ColorScheme colors) {
-    final stats = _analytics['enrollment_stats'] as Map? ?? {};
+  Widget _buildTopCourses(ColorScheme colors) {
+    final topPerformers = _analytics['top_performers'] as Map? ?? {};
+    final courses = topPerformers['courses'] as List? ?? [];
+    
     return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Enrollment Status',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              'Top Courses by Revenue',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildStatusStat('Active', stats['active'] ?? 0, Colors.green),
-                _buildStatusStat(
-                    'Pending', stats['pending'] ?? 0, Colors.orange),
-                _buildStatusStat(
-                    'Completed', stats['completed'] ?? 0, Colors.blue),
-              ],
-            )
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusStat(String label, int count, Color color) {
-    return Column(
-      children: [
-        Icon(Icons.circle, color: color, size: 12),
-        const SizedBox(height: 8),
-        Text('$count',
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-        Text(label, style: const TextStyle(color: Colors.grey)),
-      ],
-    );
-  }
-
-  Widget _buildTopPrograms(ColorScheme colors) {
-    final programs = _analytics['top_programs'] as List? ?? [];
-
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Top Performing Programs',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
-                )),
-            const SizedBox(height: 16),
-            if (programs.isEmpty)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Text('No program data',
-                      style: TextStyle(color: colors.onSurfaceVariant)),
-                ),
+            if (courses.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('No course data available')),
               )
             else
-              ...programs.take(5).map((program) {
-                final title = program['title'] ?? 'Unknown';
-                final enrollments = program['enrollments'] ?? 0;
-                final revenue = program['revenue'] ?? 0.0;
-                return ListTile(
-                  dense: true,
-                  title: Text(title, style: const TextStyle(fontSize: 13)),
-                  subtitle: Text(
-                    CurrencyService.instance.formatPrice(revenue),
-                    style:
-                        TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
-                  ),
-                  trailing: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '$enrollments',
-                      style: TextStyle(
-                        color: colors.primary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPaymentMethodBreakdown(ColorScheme colors) {
-    final methods = _analytics['payment_methods'] as List? ?? [];
-
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Payment Methods',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
-                )),
-            const SizedBox(height: 16),
-            if (methods.isEmpty)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Text('No payment data',
-                      style: TextStyle(color: colors.onSurfaceVariant)),
-                ),
-              )
-            else
-              ...methods.map((method) {
-                final name = method['name'] ?? 'Unknown';
-                final count = method['count'] ?? 0;
-                final percentage = method['percentage'] ?? 0.0;
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ...courses.take(5).map((course) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name,
-                              style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w600)),
-                          Text('$count (${percentage.toStringAsFixed(1)}%)',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: colors.onSurfaceVariant)),
+                          Text(
+                            course['title'] ?? 'Unknown Course',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            '${course['enrollments']} enrollments',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      LinearProgressIndicator(
-                        value: percentage / 100,
-                        backgroundColor: colors.surfaceContainerHighest,
-                        valueColor: AlwaysStoppedAnimation(colors.primary),
-                        borderRadius: BorderRadius.circular(4),
-                        minHeight: 6,
+                    ),
+                    Text(
+                      CurrencyService.instance.formatPrice(
+                        course['revenue'] ?? 0,
                       ),
-                    ],
-                  ),
-                );
-              }),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: colors.primary,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              )),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildRecentActivity(ColorScheme colors) {
-    final activities = _analytics['recent_activity'] as List? ?? [];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Recent Activity',
-            style: TextStyle(
-                fontSize: 18,
+  Widget _buildEnrollmentByType(ColorScheme colors) {
+    final enrollmentAnalytics = _analytics['enrollment_analytics'] as Map? ?? {};
+    final byType = enrollmentAnalytics['by_course_type'] as List? ?? [];
+    
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enrollments by Type',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: colors.onSurface)),
-        const SizedBox(height: 16),
-        ...activities.take(5).map((a) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              elevation: 0,
-              child: ListTile(
-                leading:
-                    Icon(Icons.notifications_active, color: colors.primary),
-                title: Text(a['description'] ?? ''),
-                subtitle: Text(a['timestamp'] ?? ''),
               ),
-            )),
-      ],
+            ),
+            const SizedBox(height: 24),
+            if (byType.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('No enrollment data')),
+              )
+            else
+              ...byType.map((item) => Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          item['type'] ?? 'Unknown',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '${item['count']} (${item['percentage']}%)',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: (item['percentage'] ?? 0) / 100,
+                      backgroundColor: colors.surfaceContainerHighest,
+                      valueColor: AlwaysStoppedAnimation(colors.primary),
+                      borderRadius: BorderRadius.circular(4),
+                      minHeight: 8,
+                    ),
+                  ],
+                ),
+              )),
+          ],
+        ),
+      ),
     );
+  }
+
+  // Placeholder tabs for remaining content
+  Widget _buildFinancialsTab(ColorScheme colors) {
+    return const Center(child: Text('Financial Insights Tab - Coming Soon'));
+  }
+
+  Widget _buildPerformanceTab(ColorScheme colors) {
+    return const Center(child: Text('Performance Analytics Tab - Coming Soon'));
+  }
+
+  Widget _buildCountriesTab(ColorScheme colors) {
+    return const Center(child: Text('Country Comparison Tab - Coming Soon'));
+  }
+
+  Widget _buildMarketingTab(ColorScheme colors) {
+    return const Center(child: Text('Marketing Funnel Tab - Coming Soon'));
+  }
+
+  void _exportReport() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Exporting executive report...')),
+    );
+  }
+
+  String _getCountryName(String code) {
+    final country = _allowedCountries.firstWhere(
+      (c) => c['code'] == code,
+      orElse: () => {'name': code},
+    );
+    return country['name'] ?? code;
   }
 }

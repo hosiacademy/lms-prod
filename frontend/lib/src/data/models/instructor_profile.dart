@@ -236,7 +236,7 @@ class InstructorStudent {
   final int unreadCount;
   final String? lastMessage;
   final DateTime? lastMessageAt;
-  final bool lastMessageFromMe;
+  final bool? lastMessageFromMe;
   final bool isEnrolledStudent;
   final List<StudentProgramme> programmes;
   final String? enrollmentDate;
@@ -253,7 +253,7 @@ class InstructorStudent {
     this.unreadCount = 0,
     this.lastMessage,
     this.lastMessageAt,
-    this.lastMessageFromMe = false,
+    this.lastMessageFromMe,
     this.isEnrolledStudent = true,
     this.programmes = const [],
     this.enrollmentDate,
@@ -275,7 +275,7 @@ class InstructorStudent {
       lastMessageAt: json['last_message_at'] != null
           ? DateTime.tryParse(json['last_message_at'])
           : null,
-      lastMessageFromMe: json['last_message_from_me'] ?? false,
+      lastMessageFromMe: json['last_message_from_me'] as bool?,
       isEnrolledStudent: json['is_enrolled_student'] ?? true,
       programmes: programmesJson
           .map((e) => StudentProgramme.fromJson(e as Map<String, dynamic>))

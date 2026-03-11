@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/src/core/theme/app_theme.dart';
 
 /// Modal showing the detailed 3-day schedule and curriculum for the AI+ Finance™ Masterclass.
@@ -134,7 +133,7 @@ class AiMasterclassScheduleModal extends StatelessWidget {
               children: [
                 Text(
                   'AI Masterclass: Schedule & Curriculum',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'Poppins', 
                     fontSize: isMobile ? 16 : 22,
                     fontWeight: FontWeight.w900,
                     color: Colors.white,
@@ -144,7 +143,7 @@ class AiMasterclassScheduleModal extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   'AI+ Finance™',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'Poppins', 
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFFF5A623),
@@ -285,7 +284,7 @@ class AiMasterclassScheduleModal extends StatelessWidget {
             ),
             child: Text(
               dayTitle,
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(fontFamily: 'Poppins', 
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: colors.primary,
@@ -385,7 +384,7 @@ class AiMasterclassScheduleModal extends StatelessWidget {
               children: [
                 Text(
                   dayTitle,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'Poppins', 
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     color: colors.primary,
@@ -395,7 +394,7 @@ class AiMasterclassScheduleModal extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   dayTheme,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'Poppins', 
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                     color: Colors.white.withValues(alpha: 0.70),
@@ -512,7 +511,7 @@ class _ScheduleRow extends StatelessWidget {
                 width: 100,
                 child: Text(
                   time,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'Poppins', 
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFFF79150),
@@ -570,7 +569,7 @@ class _CurriculumRow extends StatelessWidget {
                 width: 70,
                 child: Text(
                   moduleNumber,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'Poppins', 
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     color: const Color(0xFFF79150),
@@ -612,7 +611,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: GoogleFonts.plusJakartaSans(
+      style: TextStyle(fontFamily: 'Poppins', 
         fontSize: 10.5,
         fontWeight: FontWeight.w800,
         color: const Color(0xFFF5A623),

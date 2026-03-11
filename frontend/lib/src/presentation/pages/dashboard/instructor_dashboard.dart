@@ -1,6 +1,8 @@
 // lib/src/presentation/pages/dashboard/instructor_dashboard.dart
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:universal_html/html.dart' as html;
 
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/instructor_service.dart';
@@ -12,6 +14,7 @@ import '../../widgets/chat/instructor_chat_panel.dart';
 import '../instructor/sessions_page.dart';
 import '../instructor/recordings_page.dart';
 import '../instructor/start_session_modal.dart';
+import '../instructor/bbb_session_viewer.dart';
 
 /// Instructor Portal — 10-tab dashboard for teaching, BBB sessions, AICERTs, HR & earnings.
 class InstructorDashboard extends StatefulWidget {
@@ -37,6 +40,18 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
   bool _isLoadingLearnerships = true;
   String? _learnershipsError;
 
+  // Upcoming sessions for Schedule tab
+  List<Map<String, dynamic>> _upcomingSessions = [];
+  bool _isLoadingSessions = false;
+  String? _sessionsError;
+
+  // All sessions for BBB tab
+  List<Map<String, dynamic>> _allUpcomingSessions = [];
+  List<Map<String, dynamic>> _allLiveSessions = [];
+  List<Map<String, dynamic>> _allPastSessions = [];
+  bool _isLoadingAllSessions = false;
+  String? _allSessionsError;
+
   bool _isDisposed = false;
 
   static const Map<String, int> _tabIndex = {
@@ -57,6 +72,8 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
     super.initState();
     _loadUserData();
     _loadInstructorDashboard();
+    _loadUpcomingSessions();
+    _loadAllSessions();
   }
 
   Future<void> _loadInstructorDashboard() async {
@@ -64,15 +81,15 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
       setState(() {
         _isLoadingDashboard = true;
       });
-      
+
       // Try to fetch from backend API
       final dashboardData = await InstructorService.fetchDashboardData();
-      
+
       if (!_isDisposed && mounted) {
         setState(() {
           _dashboardData = dashboardData;
           _userName = dashboardData.profile.name;
-          
+
           // Convert instructor courses to learnerships for legacy compatibility
           _teachingLearnerships = dashboardData.courses.map((c) => Learnership(
             id: c.id,
@@ -81,7 +98,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
             specialization: c.type ?? 'Assigned Course',
             active: c.status == 'active' || c.status == 'ongoing',
           )).toList();
-          
+
           // Convert instructor students to legacy format
           _instructorStudents = dashboardData.students.map((s) => {
             'id': s.id,
@@ -104,6 +121,64 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
           _dashboardError = e.toString();
           _isLoadingDashboard = false;
           _isLoadingLearnerships = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadUpcomingSessions() async {
+    try {
+      setState(() {
+        _isLoadingSessions = true;
+      });
+
+      final response = await ApiClient.get('/api/v1/bbb/sessions/my_sessions/');
+      
+      if (!_isDisposed && mounted && response.data != null) {
+        setState(() {
+          _upcomingSessions = List<Map<String, dynamic>>.from(
+            response.data['upcoming'] ?? []
+          );
+          _isLoadingSessions = false;
+        });
+      }
+    } catch (e) {
+      if (!_isDisposed && mounted) {
+        setState(() {
+          _sessionsError = e.toString();
+          _isLoadingSessions = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadAllSessions() async {
+    try {
+      setState(() {
+        _isLoadingAllSessions = true;
+      });
+
+      final response = await ApiClient.get('/api/v1/bbb/sessions/my_sessions/');
+      
+      if (!_isDisposed && mounted && response.data != null) {
+        setState(() {
+          _allUpcomingSessions = List<Map<String, dynamic>>.from(
+            response.data['upcoming'] ?? []
+          );
+          _allLiveSessions = List<Map<String, dynamic>>.from(
+            response.data['live'] ?? []
+          );
+          _allPastSessions = List<Map<String, dynamic>>.from(
+            response.data['past'] ?? []
+          );
+          _isLoadingAllSessions = false;
+        });
+      }
+    } catch (e) {
+      if (!_isDisposed && mounted) {
+        setState(() {
+          _allSessionsError = e.toString();
+          _isLoadingAllSessions = false;
         });
       }
     }
@@ -669,25 +744,181 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
   }
 
   Widget _buildScheduleLecture(ThemeData theme, ColorScheme colors) {
-    return Center(
+    // Show loading state
+    if (_isLoadingSessions) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // Show error state
+    if (_sessionsError != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline, size: 64, color: colors.error),
+            const SizedBox(height: 16),
+            Text('Failed to load sessions', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(_sessionsError!,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: colors.onSurface.withValues(alpha: 0.6))),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadUpcomingSessions,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Show empty state
+    if (_upcomingSessions.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.video_call, size: 64, color: colors.primary.withValues(alpha: 0.5)),
+            const SizedBox(height: 16),
+            Text('No Upcoming Sessions', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text('You don\'t have any upcoming sessions scheduled.',
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: colors.onSurface.withValues(alpha: 0.6))),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _openNewSessionModal,
+              icon: const Icon(Icons.add),
+              label: const Text('Create Live Session'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Show upcoming sessions summary with quick actions
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.video_call, size: 64, color: colors.primary.withValues(alpha: 0.5)),
+          // Header
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Upcoming Sessions',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _openNewSessionModal,
+                icon: const Icon(Icons.add),
+                label: const Text('New Session'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Quick overview of your scheduled sessions. Tap "Manage All" to access full session management.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
           const SizedBox(height: 16),
-          Text('Schedule a Lecture', style: theme.textTheme.titleLarge),
+
+          // Quick stats
+          Row(
+            children: [
+              Expanded(
+                child: _buildQuickStatCard(
+                  theme,
+                  colors,
+                  icon: Icons.schedule,
+                  label: 'Upcoming',
+                  value: _upcomingSessions.length.toString(),
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildQuickStatCard(
+                  theme,
+                  colors,
+                  icon: Icons.live_tv,
+                  label: 'Live Now',
+                  value: _dashboardData?.stats.liveSessions.toString() ?? '0',
+                  color: Colors.red,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildQuickStatCard(
+                  theme,
+                  colors,
+                  icon: Icons.video_library,
+                  label: 'Total Sessions',
+                  value: _dashboardData?.stats.sessionsCount.toString() ?? '—',
+                  color: Colors.orange,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: _openNewSessionModal,
-            icon: const Icon(Icons.add),
-            label: const Text('Create Live Session'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: colors.primary,
-              foregroundColor: colors.onPrimary,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+
+          // Next session highlight
+          if (_upcomingSessions.isNotEmpty) ...[
+            Text(
+              'Next Session',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildNextSessionCard(_upcomingSessions.first, theme, colors),
+            const SizedBox(height: 16),
+          ],
+
+          // More upcoming sessions
+          if (_upcomingSessions.length > 1) ...[
+            Text(
+              'More Upcoming',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ..._upcomingSessions.skip(1).take(3).map((session) => 
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _buildCompactSessionCard(session, theme, colors),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Manage all button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                // Navigate to BBB tab
+                DefaultTabController.of(context).animateTo(6);
+              },
+              icon: const Icon(Icons.manage_search),
+              label: const Text('Manage All Sessions'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
             ),
           ),
         ],
@@ -695,9 +926,834 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
     );
   }
 
-  /// Full session management — embedded SessionsPage (Upcoming / Live / Past)
+  Widget _buildQuickStatCard(
+    ThemeData theme,
+    ColorScheme colors, {
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 28),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNextSessionCard(
+    Map<String, dynamic> session,
+    ThemeData theme,
+    ColorScheme colors,
+  ) {
+    final title = session['title'] as String;
+    final scheduledStart = session['scheduled_start'] != null
+        ? DateTime.parse(session['scheduled_start'].toString())
+        : null;
+    final courseType = session['course_type'] as String? ?? 'Course';
+
+    final dateStr = scheduledStart != null
+        ? '${scheduledStart.day}/${scheduledStart.month}/${scheduledStart.year}'
+        : 'TBD';
+    final timeStr = scheduledStart != null
+        ? '${scheduledStart.hour.toString().padLeft(2, '0')}:${scheduledStart.minute.toString().padLeft(2, '0')}'
+        : '';
+
+    return Card(
+      elevation: 4,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              colors.primary.withValues(alpha: 0.1),
+              colors.primary.withValues(alpha: 0.05),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.schedule, size: 12, color: colors.primary),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Next',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(Icons.star, size: 16, color: colors.primary),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.school, size: 14, color: colors.onSurface),
+                  const SizedBox(width: 4),
+                  Text(courseType,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurface,
+                      )),
+                  const SizedBox(width: 16),
+                  Icon(Icons.calendar_today, size: 14, color: colors.onSurface),
+                  const SizedBox(width: 4),
+                  Text(dateStr,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurface,
+                      )),
+                  const SizedBox(width: 16),
+                  Icon(Icons.access_time, size: 14, color: colors.onSurface),
+                  const SizedBox(width: 4),
+                  Text(timeStr,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurface,
+                      )),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Session: $title')),
+                    );
+                  },
+                  icon: const Icon(Icons.info_outline),
+                  label: const Text('View Details'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactSessionCard(
+    Map<String, dynamic> session,
+    ThemeData theme,
+    ColorScheme colors,
+  ) {
+    final title = session['title'] as String;
+    final scheduledStart = session['scheduled_start'] != null
+        ? DateTime.parse(session['scheduled_start'].toString())
+        : null;
+
+    final dateStr = scheduledStart != null
+        ? '${scheduledStart.day}/${scheduledStart.month}'
+        : 'TBD';
+    final timeStr = scheduledStart != null
+        ? '${scheduledStart.hour.toString().padLeft(2, '0')}:${scheduledStart.minute.toString().padLeft(2, '0')}'
+        : '';
+
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: colors.primary.withValues(alpha: 0.1),
+          child: Icon(Icons.schedule, color: colors.primary),
+        ),
+        title: Text(
+          title,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          '$dateStr at $timeStr',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurface.withValues(alpha: 0.6),
+          ),
+        ),
+        trailing: IconButton(
+          icon: const Icon(Icons.chevron_right),
+          onPressed: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Session: $title')),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Full BBB sessions management — Upcoming / Live / Past with management actions
   Widget _buildBigBlueButton(ThemeData theme, ColorScheme colors) {
-    return const SessionsPage();
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        children: [
+          // Header with refresh button
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: colors.surface,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'BBB Sessions',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                IconButton(
+                  onPressed: _loadAllSessions,
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Refresh',
+                ),
+              ],
+            ),
+          ),
+          // Tab Bar
+          Container(
+            color: colors.surface,
+            child: TabBar(
+              indicatorColor: colors.primary,
+              labelColor: colors.primary,
+              unselectedLabelColor: colors.onSurface.withValues(alpha: 0.6),
+              tabs: const [
+                Tab(icon: Icon(Icons.schedule), text: 'Upcoming'),
+                Tab(icon: Icon(Icons.live_tv), text: 'Live Now'),
+                Tab(icon: Icon(Icons.history), text: 'Past'),
+              ],
+            ),
+          ),
+          // Content
+          Expanded(
+            child: _isLoadingAllSessions
+                ? const Center(child: CircularProgressIndicator())
+                : _allSessionsError != null
+                    ? _buildAllSessionsError(theme, colors)
+                    : TabBarView(
+                        children: [
+                          _buildAllUpcomingSessions(theme, colors),
+                          _buildAllLiveSessions(theme, colors),
+                          _buildAllPastSessions(theme, colors),
+                        ],
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAllSessionsError(ThemeData theme, ColorScheme colors) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.error_outline, size: 64, color: colors.error),
+          const SizedBox(height: 16),
+          Text('Failed to load sessions', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text(_allSessionsError!,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: colors.onSurface.withValues(alpha: 0.6))),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: _loadAllSessions,
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAllUpcomingSessions(ThemeData theme, ColorScheme colors) {
+    if (_allUpcomingSessions.isEmpty) {
+      return _buildSessionsEmptyState(
+        theme,
+        colors,
+        icon: Icons.event,
+        message: 'No upcoming sessions',
+        actionLabel: 'Create Session',
+        onAction: _openNewSessionModal,
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: _allUpcomingSessions.length,
+      itemBuilder: (context, index) {
+        final session = _allUpcomingSessions[index];
+        return _buildManageableSessionCard(session, theme, colors, 'upcoming');
+      },
+    );
+  }
+
+  Widget _buildAllLiveSessions(ThemeData theme, ColorScheme colors) {
+    if (_allLiveSessions.isEmpty) {
+      return _buildSessionsEmptyState(
+        theme,
+        colors,
+        icon: Icons.videocam_off,
+        message: 'No live sessions right now',
+        actionLabel: 'Start Session',
+        onAction: _openNewSessionModal,
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: _allLiveSessions.length,
+      itemBuilder: (context, index) {
+        final session = _allLiveSessions[index];
+        return _buildManageableSessionCard(session, theme, colors, 'live');
+      },
+    );
+  }
+
+  Widget _buildAllPastSessions(ThemeData theme, ColorScheme colors) {
+    if (_allPastSessions.isEmpty) {
+      return _buildSessionsEmptyState(
+        theme,
+        colors,
+        icon: Icons.history,
+        message: 'No past sessions yet',
+        actionLabel: 'Create Session',
+        onAction: _openNewSessionModal,
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: _allPastSessions.length,
+      itemBuilder: (context, index) {
+        final session = _allPastSessions[index];
+        return _buildManageableSessionCard(session, theme, colors, 'past');
+      },
+    );
+  }
+
+  Widget _buildManageableSessionCard(
+    Map<String, dynamic> session,
+    ThemeData theme,
+    ColorScheme colors,
+    String status,
+  ) {
+    final sessionId = session['id']?.toString() ?? '';
+    final title = session['title'] as String;
+    final scheduledStart = session['scheduled_start'] != null
+        ? DateTime.parse(session['scheduled_start'].toString())
+        : null;
+    final scheduledEnd = session['scheduled_end'] != null
+        ? DateTime.parse(session['scheduled_end'].toString())
+        : null;
+    final courseType = session['course_type'] as String? ?? 'Course';
+    final maxParticipants = session['max_participants'] as int? ?? 100;
+    final hasRecording = session['record'] as bool?;
+    final joinUrl = session['join_url'] as String?;
+    final startUrl = session['start_url'] as String?;
+
+    // Format date and time
+    final dateStr = scheduledStart != null
+        ? '${scheduledStart.day}/${scheduledStart.month}/${scheduledStart.year}'
+        : 'TBD';
+    final timeStr = scheduledStart != null
+        ? '${scheduledStart.hour.toString().padLeft(2, '0')}:${scheduledStart.minute.toString().padLeft(2, '0')}'
+        : '';
+    final durationStr = (scheduledStart != null && scheduledEnd != null)
+        ? '${scheduledEnd.difference(scheduledStart).inMinutes} min'
+        : '';
+
+    // Determine status display
+    Color statusColor;
+    String statusText;
+    IconData statusIcon;
+
+    if (status == 'live') {
+      statusColor = Colors.red;
+      statusText = 'LIVE NOW';
+      statusIcon = Icons.fiber_manual_record;
+    } else if (status == 'upcoming') {
+      statusColor = colors.primary;
+      statusText = 'Upcoming';
+      statusIcon = Icons.schedule;
+    } else {
+      statusColor = colors.onSurface.withValues(alpha: 0.5);
+      statusText = 'Completed';
+      statusIcon = Icons.check_circle;
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Status Badge
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(statusIcon, size: 12, color: statusColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        statusText,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: statusColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                if (hasRecording == true)
+                  Icon(Icons.videocam, size: 16, color: colors.primary),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Title
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Course Type
+            Row(
+              children: [
+                Icon(Icons.school, size: 14, color: colors.onSurface),
+                const SizedBox(width: 4),
+                Text(
+                  courseType,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Date & Time
+            Row(
+              children: [
+                Icon(Icons.calendar_today, size: 14, color: colors.onSurface),
+                const SizedBox(width: 4),
+                Text(
+                  dateStr,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Icon(Icons.access_time, size: 14, color: colors.onSurface),
+                const SizedBox(width: 4),
+                Text(
+                  timeStr,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+                if (durationStr.isNotEmpty) ...[
+                  const SizedBox(width: 16),
+                  Icon(Icons.timer, size: 14, color: colors.onSurface),
+                  const SizedBox(width: 4),
+                  Text(
+                    durationStr,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Participants
+            Row(
+              children: [
+                Icon(Icons.people, size: 14, color: colors.onSurface),
+                const SizedBox(width: 4),
+                Text(
+                  'Up to $maxParticipants participants',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Action Buttons
+            _buildSessionActions(
+              session,
+              status,
+              theme,
+              colors,
+              joinUrl,
+              startUrl,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSessionActions(
+    Map<String, dynamic> session,
+    String status,
+    ThemeData theme,
+    ColorScheme colors,
+    String? joinUrl,
+    String? startUrl,
+  ) {
+    final sessionId = session['id']?.toString() ?? '';
+    final title = session['title'] as String;
+
+    if (status == 'live') {
+      return Row(
+        children: [
+          Expanded(
+            child: ElevatedButton.icon(
+              onPressed: () => _joinSession(sessionId, title, joinUrl),
+              icon: const Icon(Icons.login),
+              label: const Text('Join Session'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          IconButton(
+            onPressed: () => _endSession(sessionId),
+            icon: const Icon(Icons.stop),
+            tooltip: 'End Session',
+            style: IconButton.styleFrom(
+              backgroundColor: colors.errorContainer,
+              foregroundColor: colors.onErrorContainer,
+            ),
+          ),
+        ],
+      );
+    } else if (status == 'upcoming') {
+      return Row(
+        children: [
+          Expanded(
+            child: ElevatedButton.icon(
+              onPressed: () => _startSessionNow(sessionId, title, startUrl),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Start Session'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          IconButton(
+            onPressed: () => _editSession(session),
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit Session',
+          ),
+          IconButton(
+            onPressed: () => _deleteSession(sessionId),
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete Session',
+            style: IconButton.styleFrom(
+              foregroundColor: colors.error,
+            ),
+          ),
+        ],
+      );
+    } else {
+      // Past session
+      final hasRecording = session['has_recording'] as bool? ?? false;
+      if (hasRecording) {
+        return SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Viewing recording for: $title')),
+              );
+            },
+            icon: const Icon(Icons.play_circle_outline),
+            label: const Text('View Recording'),
+          ),
+        );
+      } else {
+        return const SizedBox.shrink();
+      }
+    }
+  }
+
+  Widget _buildSessionsEmptyState(
+    ThemeData theme,
+    ColorScheme colors, {
+    required IconData icon,
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 80, color: colors.onSurface.withValues(alpha: 0.5)),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: colors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: onAction,
+            icon: const Icon(Icons.add),
+            label: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _joinSession(String sessionId, String title, String? joinUrl) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => Dialog.fullscreen(
+        child: BBBSessionViewer(
+          sessionId: sessionId,
+          sessionTitle: title,
+          joinUrl: joinUrl,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startSessionNow(String sessionId, String title, String? startUrl) async {
+    try {
+      final response = await ApiClient.post('/api/v1/bbb/sessions/$sessionId/start/');
+      if (response.statusCode == 200 && mounted) {
+        final data = response.data as Map<String, dynamic>;
+        final joinUrl = data['join_url'] as String?;
+
+        if (mounted) {
+          Navigator.pop(context); // Close any open dialogs
+          _loadAllSessions(); // Refresh sessions list
+
+          // On web, open BBB directly in new tab and show confirmation
+          if (kIsWeb && joinUrl != null) {
+            // Convert to HTTPS for web
+            final httpsJoinUrl = joinUrl.replaceFirst('http://', 'https://');
+            html.window.open(httpsJoinUrl, '_blank');
+            
+            // Show success message
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'BBB session "$title" opened in new tab!',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                duration: const Duration(seconds: 4),
+              ),
+            );
+          } else {
+            // Native platforms or fallback: show embedded viewer
+            showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => Dialog.fullscreen(
+                child: BBBSessionViewer(
+                  sessionId: sessionId,
+                  sessionTitle: title,
+                  joinUrl: joinUrl,
+                ),
+              ),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to start session: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _endSession(String sessionId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End Session'),
+        content: const Text('Are you sure you want to end this live session?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('End'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        final response = await ApiClient.post('/api/v1/bbb/sessions/$sessionId/end/');
+        if (mounted) {
+          _loadAllSessions();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Session ended successfully'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to end session: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  void _editSession(Map<String, dynamic> session) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Edit session: ${session['title']}')),
+    );
+  }
+
+  Future<void> _deleteSession(String sessionId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Session'),
+        content: const Text('Are you sure you want to delete this session?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await ApiClient.delete('/api/v1/bbb/sessions/$sessionId/');
+        if (mounted) {
+          _loadAllSessions();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Session deleted successfully'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete session: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
   }
 
   /// Build recordings page
@@ -812,7 +1868,7 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      if (student.lastMessageFromMe)
+                      if (student.lastMessageFromMe ?? false)
                         Icon(Icons.done_all, size: 16, color: colors.primary)
                       else
                         const SizedBox.shrink(),

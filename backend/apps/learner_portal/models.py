@@ -114,7 +114,7 @@ class StudentProfile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = 'learner_profiles'  # Keep DB table name for data continuity
+        db_table = 'students'  # Student profile table
         verbose_name = _("Student Profile")
         verbose_name_plural = _("Student Profiles")
 

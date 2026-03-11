@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared helpers
@@ -279,7 +278,7 @@ class _LegalModal extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: TextStyle(fontFamily: 'Poppins', 
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
                             fontSize: isSmall ? 18 : 22,
@@ -395,7 +394,7 @@ class _LegalModal extends StatelessWidget {
           ),
           child: Text(
             section.heading,
-            style: GoogleFonts.plusJakartaSans(
+            style: TextStyle(fontFamily: 'Poppins', 
               fontWeight: FontWeight.w700,
               fontSize: 14,
               color: const Color(0xFF172E3D),

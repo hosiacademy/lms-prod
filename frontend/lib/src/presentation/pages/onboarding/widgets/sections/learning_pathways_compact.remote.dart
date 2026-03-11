@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../../core/theme/app_theme.dart';
 
 class LearningPathwaysCompact extends StatelessWidget {
@@ -200,7 +199,7 @@ class _PathwayTileState extends State<_PathwayTile>
                 Flexible(
                   child: Text(
                     widget.pathway.title,
-                    style: GoogleFonts.poppins(
+                    style: TextStyle(fontFamily: 'Poppins', 
                       color: theme.colorScheme.onSurface,
                       fontWeight: FontWeight.w800,
                       fontSize: widget.isNarrow ? 14 : 15,

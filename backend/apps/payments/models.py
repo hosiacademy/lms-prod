@@ -2136,16 +2136,29 @@ class BulkEnrollment(models.Model):
 
 
 class Enrollment(models.Model):
-    enrollment_type = models.CharField(max_length=20, choices=EnrollmentType.choices, verbose_name=_("Enrollment Type"))
+    # Primary key - renamed from 'id' to 'enrollment_id' to match database
+    enrollment_id = models.BigAutoField(primary_key=True, auto_created=True)
     
+    enrollment_type = models.CharField(max_length=20, choices=EnrollmentType.choices, verbose_name=_("Enrollment Type"))
+
     # ContentType relation
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, limit_choices_to={'model__in': ('masterclass', 'learnershipprogramme', 'aicertscourse', 'offering')})
     object_id = models.PositiveIntegerField()
     content_object = GenericForeignKey('content_type', 'object_id')
-    
+
     enrollment_code = models.CharField(max_length=50, unique=True, verbose_name=_("Enrollment Code"), help_text=_("Unique enrollment reference code"))
     user = models.ForeignKey('users.User', on_delete=models.CASCADE, related_name='enrollments', verbose_name=_("Learner"))
     status = models.CharField(max_length=20, choices=EnrollmentStatus.choices, default=EnrollmentStatus.PENDING_INFO, verbose_name=_("Status"))
+
+    # Student & Instructor linkage
+    student_id = models.BigIntegerField(null=True, blank=True, verbose_name=_("Student ID"), help_text=_("Unique student identifier across all enrollment pathways"))
+    instructor_id = models.BigIntegerField(null=True, blank=True, verbose_name=_("Instructor ID"), help_text=_("Instructor teaching this course"))
+
+    # Pathway-specific foreign keys (link to specific enrollment pathway tables)
+    learnership_enrollment_id = models.IntegerField(null=True, blank=True, verbose_name=_("Learnership Enrollment ID"), help_text=_("FK to learnerships_learnershipenrollment.id"))
+    masterclass_enrollment_id = models.IntegerField(null=True, blank=True, verbose_name=_("Masterclass Enrollment ID"), help_text=_("FK to masterclasses_masterclassenrollment.id"))
+    aicerts_enrollment_id = models.IntegerField(null=True, blank=True, verbose_name=_("AICerts Enrollment ID"), help_text=_("FK to aicerts_enrollments.id"))
+    industry_enrollment_id = models.IntegerField(null=True, blank=True, verbose_name=_("Industry Enrollment ID"), help_text=_("FK to industry_based_training_industrytrainingenrollment.id"))
     
     # Learner details snapshot
     learner_full_name = models.CharField(max_length=255, verbose_name=_("Full Name"))
@@ -2206,6 +2219,12 @@ class Enrollment(models.Model):
             models.Index(fields=['enrollment_type', 'status']),
             models.Index(fields=['enrollment_code']),
             models.Index(fields=['content_type', 'object_id']),
+            models.Index(fields=['student_id']),
+            models.Index(fields=['instructor_id']),
+            models.Index(fields=['learnership_enrollment_id']),
+            models.Index(fields=['masterclass_enrollment_id']),
+            models.Index(fields=['aicerts_enrollment_id']),
+            models.Index(fields=['industry_enrollment_id']),
         ]
 
     def __str__(self):

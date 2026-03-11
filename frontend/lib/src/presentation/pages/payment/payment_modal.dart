@@ -348,32 +348,270 @@ class _PaymentModalState extends State<PaymentModal> {
 
   Widget _buildPaymentMethods() {
     if (_providers.isEmpty) {
-      return const Text('No payment methods available for your location.');
+      return Card(
+        color: Colors.orange.shade50,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Icon(Icons.info_outline, size: 48, color: Colors.orange.shade700),
+              const SizedBox(height: 16),
+              Text(
+                'No payment methods available',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.orange.shade900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Please check your internet connection or try again',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.orange.shade800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
-    return Column(
-      children: _providers.map((provider) {
-        final isSelected = _selectedProvider == provider['code'];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          color: isSelected
-              ? Theme.of(context).colorScheme.primaryContainer
-              : null,
-          child: RadioListTile<String>(
-            value: provider['code'],
-            groupValue: _selectedProvider,
-            onChanged: (value) {
-              setState(() {
-                _selectedProvider = value;
-                _selectedMethod = provider['default_method'];
-              });
-            },
-            title: Text(provider['name']),
-            subtitle: Text(provider['type'].toString().replaceAll('_', ' ').toUpperCase()),
-            secondary: _getProviderIcon(provider['type']),
+    // ✅ Group providers by category
+    final cardProviders = _providers.where((p) => 
+      p['category'] == 'aggregator' || 
+      p['category'] == 'international' ||
+      p['name'].toString().toLowerCase().contains('pay') || 
+      p['name'].toString().toLowerCase().contains('flutterwave') ||
+      p['name'].toString().toLowerCase().contains('stripe') ||
+      p['name'].toString().toLowerCase().contains('yoco') ||
+      p['methods']?.contains('card') == true
+    ).toList();
+    
+    final mobileMoneyProviders = _providers.where((p) => 
+      p['category'] == 'mobile_money' || 
+      p['name'].toString().toLowerCase().contains('mpesa') || 
+      p['name'].toString().toLowerCase().contains('ecocash') ||
+      p['name'].toString().toLowerCase().contains('mtn') ||
+      p['name'].toString().toLowerCase().contains('airtel') ||
+      p['name'].toString().toLowerCase().contains('orange')
+    ).toList();
+    
+    final eftProviders = _providers.where((p) => 
+      p['category'] == 'bank_api' || 
+      p['name'].toString().toLowerCase().contains('bank') ||
+      p['name'].toString().toLowerCase().contains('ozow') ||
+      p['name'].toString().toLowerCase().contains('eft') ||
+      p['methods']?.contains('bank_transfer') == true
+    ).toList();
+    
+    final qrProviders = _providers.where((p) => 
+      p['category'] == 'pos_qr' || 
+      p['name'].toString().toLowerCase().contains('snap') || 
+      p['name'].toString().toLowerCase().contains('zapper') ||
+      p['methods']?.contains('qr') == true
+    ).toList();
+    
+    final cashProviders = _providers.where((p) => 
+      p['code'] == 'cash'
+    ).toList();
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ✅ Card Payment Section - ALWAYS SHOWN
+          _buildSectionHeader(
+            icon: Icons.credit_card,
+            title: 'Card Payment (Credit/Debit)',
+            subtitle: 'Visa, Mastercard, American Express',
           ),
-        );
-      }).toList(),
+          if (cardProviders.isNotEmpty)
+            ...cardProviders.map((p) => _buildProviderCard(p))
+          else
+            _buildGenericCardOption(),
+          const SizedBox(height: 24),
+          
+          // ✅ Mobile Money Section (if available)
+          if (mobileMoneyProviders.isNotEmpty) ...[
+            _buildSectionHeader(
+              icon: Icons.phone_android,
+              title: 'Mobile Money',
+              subtitle: 'M-Pesa, EcoCash, MTN MoMo, etc.',
+            ),
+            ...mobileMoneyProviders.map((p) => _buildProviderCard(p)),
+            const SizedBox(height: 24),
+          ],
+          
+          // ✅ EFT/Bank Transfer Section (if available)
+          if (eftProviders.isNotEmpty) ...[
+            _buildSectionHeader(
+              icon: Icons.account_balance,
+              title: 'Bank Transfer / EFT',
+              subtitle: 'Instant Electronic Funds Transfer',
+            ),
+            ...eftProviders.map((p) => _buildProviderCard(p)),
+            const SizedBox(height: 24),
+          ],
+          
+          // ✅ QR Code Section (if available)
+          if (qrProviders.isNotEmpty) ...[
+            _buildSectionHeader(
+              icon: Icons.qr_code,
+              title: 'QR Code Payment',
+              subtitle: 'SnapScan, Zapper',
+            ),
+            ...qrProviders.map((p) => _buildProviderCard(p)),
+            const SizedBox(height: 24),
+          ],
+          
+          // ✅ Cash Payment Section (if available)
+          if (cashProviders.isNotEmpty) ...[
+            _buildSectionHeader(
+              icon: Icons.money,
+              title: 'Cash / In-Person Payment',
+              subtitle: 'Pay at office or authorized agent',
+            ),
+            ...cashProviders.map((p) => _buildProviderCard(p)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: Theme.of(context).colorScheme.onPrimaryContainer),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.grey[600],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGenericCardOption() {
+    // ✅ Generic card payment fallback (like Stripe/PayPal)
+    final isSelected = _selectedProvider == 'generic_card';
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: isSelected ? 4 : 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey.shade300,
+          width: isSelected ? 2 : 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: () => setState(() {
+          _selectedProvider = 'generic_card';
+          _selectedMethod = 'card';
+        }),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.credit_card, color: Colors.blue),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Credit/Debit Card',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          'Secure international payment',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isSelected)
+                    Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.3)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Pay Amount:',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '${widget.totalAmount.toStringAsFixed(2)} ${widget.currency}',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

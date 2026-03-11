@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/services/auth_service.dart';
 import '../onboarding/widgets/modals/forgot_password_dialog.dart';
@@ -117,7 +116,7 @@ class _LoginPageState extends State<LoginPage> {
                       children: [
                         Text(
                           'Hosi Academy Family',
-                          style: GoogleFonts.poppins(
+                          style: TextStyle(fontFamily: 'Poppins', 
                             fontSize: 48,
                             fontWeight: FontWeight.bold,
                             color: colorScheme.primary,
@@ -170,7 +169,7 @@ class _LoginPageState extends State<LoginPage> {
 
                         Text(
                           'Sign In',
-                          style: GoogleFonts.poppins(
+                          style: TextStyle(fontFamily: 'Poppins', 
                             fontSize: 32,
                             fontWeight: FontWeight.bold,
                           ),

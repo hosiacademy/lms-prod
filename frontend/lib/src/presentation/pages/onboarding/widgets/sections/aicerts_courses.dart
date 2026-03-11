@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../../core/services/aicerts_service.dart';
 import '../../../../../data/models/course.dart';
 import '../../../../../core/services/cart_service.dart';
@@ -122,7 +121,7 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
               children: [
                 Text(
                   'AICERTS COURSES OFFERED',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'Poppins', 
                     fontWeight: FontWeight.w800,
                     color: colors.onSurface,
                     fontSize: screenWidth < 768 ? 28 : 40,
@@ -353,7 +352,7 @@ class _ModernCourseCard extends StatelessWidget {
                     },
                     child: Text(
                       course.displayTitle,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(fontFamily: 'Poppins', 
                         fontWeight: FontWeight.w700,
                         fontSize: 18,
                         color: colors.onSurface,
@@ -413,7 +412,7 @@ class _ModernCourseCard extends StatelessWidget {
                             course.localPrice ??
                                 CurrencyService.instance
                                     .formatUSDAmount(course.price ?? 199),
-                            style: GoogleFonts.plusJakartaSans(
+                            style: TextStyle(fontFamily: 'Poppins', 
                               fontWeight: FontWeight.w800,
                               fontSize: 18,
                               color: const Color(0xFF2E7D32), // Success green

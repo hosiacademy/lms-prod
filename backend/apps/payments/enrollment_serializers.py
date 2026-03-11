@@ -141,6 +141,14 @@ class EnrollmentSerializer(serializers.ModelSerializer):
             'terms_accepted',
             'terms_accepted_at',
 
+            # Pathway linkage fields (read-only, set automatically)
+            'student_id',
+            'instructor_id',
+            'learnership_enrollment_id',
+            'masterclass_enrollment_id',
+            'aicerts_enrollment_id',
+            'industry_enrollment_id',
+
             # Read-only fields
             'enrolled_item_name',
             'payment_url',
@@ -148,7 +156,14 @@ class EnrollmentSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['enrollment_code', 'status', 'created_at', 'updated_at', 'terms_accepted_at', 'verified_by', 'verified_at', 'confirmed_at', 'dropped_out_at']
+        read_only_fields = [
+            'enrollment_code', 'status', 'created_at', 'updated_at',
+            'terms_accepted_at', 'verified_by', 'verified_at',
+            'confirmed_at', 'dropped_out_at',
+            'student_id', 'instructor_id',
+            'learnership_enrollment_id', 'masterclass_enrollment_id',
+            'aicerts_enrollment_id', 'industry_enrollment_id',
+        ]
 
     def get_enrolled_item_name(self, obj):
         """Get the name of the enrolled training"""

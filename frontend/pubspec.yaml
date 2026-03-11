@@ -83,8 +83,6 @@ dependencies:
   # Sharing
   share_plus: ^10.0.0
 
-  # Fonts
-  google_fonts: 6.3.0
   web: ^1.1.1
 
 dev_dependencies:

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:universal_html/html.dart' as html;
 import '../../../core/api/api_client.dart';
 
 /// Displays BigBlueButton session within the instructor portal
@@ -34,45 +35,104 @@ class _BBBSessionViewerState extends State<BBBSessionViewer> {
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb) {
-      _fetchJoinUrlAndInitialize();
-    }
+    // Initialize for both web and native platforms
+    _fetchJoinUrlAndInitialize();
   }
 
   Future<void> _fetchJoinUrlAndInitialize() async {
+    String joinUrl = '';
+    
     if (widget.joinUrl != null && widget.joinUrl!.isNotEmpty) {
-      // Join URL provided directly
-      _initializeWebView(widget.joinUrl!);
-      return;
-    }
+      joinUrl = widget.joinUrl!;
+    } else {
+      // Fetch join URL from backend API
+      try {
+        final response = await ApiClient.get(
+          '/api/v1/bbb/sessions/${widget.sessionId}/join/',
+        );
 
-    // Fetch join URL from backend API
-    try {
-      final response = await ApiClient.get(
-        '/api/v1/bbb/sessions/${widget.sessionId}/join/',
-      );
-
-      if (response.data != null && response.data['join_url'] != null) {
-        final joinUrl = response.data['join_url'] as String;
-        if (!_isDisposed && mounted) {
-          _initializeWebView(joinUrl);
+        if (response.data != null && response.data['join_url'] != null) {
+          joinUrl = response.data['join_url'] as String;
+        } else {
+          if (!_isDisposed && mounted) {
+            setState(() {
+              _hasError = true;
+              _errorMessage = 'Failed to get session join URL from server';
+              _isLoading = false;
+            });
+          }
+          return;
         }
-      } else {
+      } catch (e) {
         if (!_isDisposed && mounted) {
           setState(() {
             _hasError = true;
-            _errorMessage = 'Failed to get session join URL from server';
+            _errorMessage = 'Error connecting to session: ${e.toString()}';
             _isLoading = false;
           });
         }
+        return;
       }
-    } catch (e) {
+    }
+
+    // Convert HTTP to HTTPS for web to avoid mixed content issues
+    if (kIsWeb && joinUrl.startsWith('http://')) {
+      joinUrl = joinUrl.replaceFirst('http://', 'https://');
+    }
+
+    // On web, open BBB in a new window/tab and navigate back to sessions list
+    if (kIsWeb) {
+      // Open BBB session in new window/tab
+      html.window.open(joinUrl, '_blank');
+      
       if (!_isDisposed && mounted) {
         setState(() {
-          _hasError = true;
-          _errorMessage = 'Error connecting to session: ${e.toString()}';
           _isLoading = false;
         });
+        
+        // Get theme colors for the snackbar
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        
+        // Show success message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.check_circle, color: colors.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'BBB session opened in new tab: ${widget.sessionTitle}',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: colors.primary,
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: 'OK',
+              textColor: colors.onPrimary,
+              onPressed: () {
+                // Navigate back to sessions page
+                Navigator.of(context).pop(); // Close BBB viewer
+              },
+            ),
+          ),
+        );
+        
+        // Auto-navigate back after short delay
+        Future.delayed(const Duration(milliseconds: 1500), () {
+          if (!_isDisposed && mounted) {
+            Navigator.of(context).pop(); // Close BBB viewer and return to sessions
+          }
+        });
+      }
+    } else {
+      // Native platforms use embedded WebView
+      if (!_isDisposed && mounted) {
+        _initializeWebView(joinUrl);
       }
     }
   }

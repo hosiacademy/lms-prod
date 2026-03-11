@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/localization_service.dart';
 
@@ -135,7 +134,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                       children: [
                                         Text(
                                           g.localGreeting,
-                                          style: GoogleFonts.poppins(
+                                          style: TextStyle(fontFamily: 'Poppins', 
                                             fontSize: 20,
                                             fontWeight: FontWeight.w800,
                                             color: AppTheme.hosiPeach,
@@ -143,7 +142,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                         ),
                                         Text(
                                           '${g.officialGreeting}  ·  ${g.localLanguage}',
-                                          style: GoogleFonts.poppins(
+                                          style: TextStyle(fontFamily: 'Poppins', 
                                             fontSize: 11,
                                             color: Colors.white.withValues(alpha: 0.4),
                                           ),
@@ -182,7 +181,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                 Text(
                                   'Are you a Hosi Academy member?',
                                   textAlign: TextAlign.center,
-                                  style: GoogleFonts.poppins(
+                                  style: TextStyle(fontFamily: 'Poppins', 
                                     fontSize: isSmall ? 17 : 19,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
@@ -194,7 +193,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                 Text(
                                   'Members go straight to their portal.\nNew here? Explore our programmes first.',
                                   textAlign: TextAlign.center,
-                                  style: GoogleFonts.poppins(
+                                  style: TextStyle(fontFamily: 'Poppins', 
                                     fontSize: 13,
                                     color: Colors.white.withValues(alpha: 0.45),
                                     height: 1.5,

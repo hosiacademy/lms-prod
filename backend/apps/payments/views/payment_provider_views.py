@@ -15,7 +15,7 @@ from rest_framework import status
 from django.conf import settings
 import logging
 
-from ..models import PaymentProviderModel, ProviderPaymentMethod, CountryPaymentLandscape
+from ..models import PaymentProviderModel, ProviderPaymentMethod, CountryPaymentLandscape, ProviderCountryConfig
 from ..serializers import (
     PaymentProviderSerializer,
     ProviderPaymentMethodSerializer,
@@ -147,13 +147,19 @@ class GetAvailablePaymentProvidersView(APIView):
         country_code = request.query_params.get('country', 'ZW')
         amount = request.query_params.get('amount')
         currency = request.query_params.get('currency', 'USD')
+
+        # Get provider IDs for this country
+        provider_configs = ProviderCountryConfig.objects.filter(
+            country=country_code,
+            is_active=True
+        ).values_list('provider_id', flat=True)
         
-        # Get providers for country
+        # Get providers
         providers = PaymentProviderModel.objects.filter(
-            countries__code=country_code,
+            id__in=provider_configs,
             is_active=True
         ).distinct()
-        
+
         # Get payment methods for providers
         provider_ids = [p.id for p in providers]
         payment_methods = ProviderPaymentMethod.objects.filter(
@@ -211,6 +217,59 @@ class GetAvailablePaymentProvidersView(APIView):
             },
         }
         return sandbox_configs.get(provider_code, {})
+
+
+class GetProvidersByCategoryView(APIView):
+    """
+    Get payment providers filtered by category.
+    
+    GET /api/v1/payments/providers-by-category/?country=KE&category=card&amount=5000&currency=KES
+    
+    Categories: card, mobile_money, eft, qr, cash
+    """
+    permission_classes = [AllowAny]
+    
+    def get(self, request):
+        country_code = request.query_params.get('country', 'ZW')
+        category = request.query_params.get('category', 'card')
+        amount = request.query_params.get('amount')
+        currency = request.query_params.get('currency', 'USD')
+        
+        # Map frontend categories to backend categories
+        category_mapping = {
+            'card': ['aggregator', 'international', 'local_gateway'],
+            'mobile_money': ['mobile_money'],
+            'eft': ['bank_api'],
+            'qr': ['pos_qr'],
+            'cash': ['manual'],
+        }
+        
+        backend_categories = category_mapping.get(category, [])
+        
+        # Get provider IDs for this country
+        provider_configs = ProviderCountryConfig.objects.filter(
+            country=country_code,
+            is_active=True
+        ).values_list('provider_id', flat=True)
+        
+        # Filter providers by category
+        providers = PaymentProviderModel.objects.filter(
+            id__in=provider_configs,
+            category__in=backend_categories,
+            is_active=True
+        ).distinct()
+        
+        # Build response
+        providers_data = []
+        for provider in providers:
+            provider_data = PaymentProviderSerializer(provider).data
+            providers_data.append(provider_data)
+        
+        return Response({
+            'country': country_code,
+            'category': category,
+            'providers': providers_data,
+        })
 
 
 class PaymentSandboxConfigView(APIView):

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:frontend/src/core/theme/app_theme.dart';
 import 'package:frontend/src/core/config/environment.dart';
 import 'package:frontend/src/core/services/aicerts_service.dart';
@@ -310,7 +309,7 @@ class _MasterclassDetailModalState extends State<MasterclassDetailModal> {
                 const SizedBox(height: 8),
                 Text(
                   session.title,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'Poppins', 
                     fontSize: isMobile ? 18 : 24,
                     fontWeight: FontWeight.w900,
                     color: Colors.white,
@@ -508,7 +507,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: GoogleFonts.plusJakartaSans(
+      style: TextStyle(fontFamily: 'Poppins', 
         fontSize: 10.5,
         fontWeight: FontWeight.w800,
         color: const Color(0xFFF5A623),

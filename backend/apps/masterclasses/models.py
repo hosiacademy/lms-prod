@@ -148,6 +148,17 @@ class Masterclass(models.Model):
     max_participants = models.PositiveIntegerField(default=35)
     current_participants = models.PositiveIntegerField(default=0)
 
+    # ===== INSTRUCTOR =====
+    instructor = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='taught_masterclasses',
+        verbose_name="Assigned Instructor",
+        help_text="The instructor assigned to teach this masterclass"
+    )
+
     # ===== RELATIONSHIPS =====
     provider_courses = models.ManyToManyField(
         AiCertsCourse,

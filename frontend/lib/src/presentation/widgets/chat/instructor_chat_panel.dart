@@ -707,7 +707,7 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
 
   Widget _buildMessageBubble(
       ChatMessage message, ThemeData theme, ColorScheme colors, String roomId, bool isAdmin) {
-    final isOwnMessage = message.userId == widget.userId;
+    final isOwnMessage = message.senderId == widget.userId;
 
     return GestureDetector(
       onLongPress: () {
@@ -734,13 +734,13 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
                 children: [
                   if (!isOwnMessage)
                     Text(
-                      message.userName,
+                      message.senderName,
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colors.primary,
                       ),
                     ),
-                  Text(message.message),
+                  Text(message.content),
                   const SizedBox(height: 4),
                   Text(
                     _formatTime(message.timestamp),

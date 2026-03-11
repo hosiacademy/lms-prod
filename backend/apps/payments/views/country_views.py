@@ -192,13 +192,13 @@ class AvailableProvidersView(APIView):
 class CountryProvidersView(APIView):
     """
     Get all countries with their payment providers
-    
+
     GET /api/payments/countries/
-    
+
     Optional Query Parameters:
         - africa_only: Filter to African countries only (default: true)
         - include_providers: Include provider details (default: true)
-    
+
     Response:
     {
         "countries": [
@@ -215,19 +215,27 @@ class CountryProvidersView(APIView):
     }
     """
     permission_classes = [AllowAny]
-    
+
     def get(self, request):
         africa_only = request.query_params.get('africa_only', 'true').lower() == 'true'
         include_providers = request.query_params.get('include_providers', 'true').lower() == 'true'
-        
+
         from ..models import CountryPaymentLandscape
-        
+
         # Get all landscapes
         landscapes = CountryPaymentLandscape.objects.all()
-        
+
         # Filter to African countries if requested
+        # Use a simple list of African country codes instead of AFRICAN_IP_RANGES
         if africa_only:
-            african_codes = list(geo_location_service.AFRICAN_IP_RANGES.keys())
+            african_codes = [
+                'KE', 'ZW', 'ZA', 'NG', 'GH', 'TZ', 'UG', 'RW', 'ZM', 'MW', 'MZ',
+                'BW', 'NA', 'SZ', 'LS', 'SN', 'CI', 'ML', 'BF', 'NE', 'TG', 'BJ',
+                'CM', 'GA', 'CG', 'CD', 'CF', 'TD', 'GQ', 'ST', 'AO', 'EG', 'LY',
+                'TN', 'MA', 'DZ', 'SD', 'SS', 'ET', 'ER', 'DJ', 'SO', 'KM', 'MG',
+                'MU', 'SC', 'RE', 'YT', 'BI', 'CV', 'GM', 'GN', 'GW', 'LR', 'MR',
+                'SL', 'EH'
+            ]
             landscapes = landscapes.filter(country_code__in=african_codes)
         
         countries_data = []

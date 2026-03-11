@@ -61,10 +61,11 @@ class _LearnerDashboardState extends State<StudentDashboard> {
           _scheduledSessions.clear();
           final upcoming = response['upcoming'] as List<dynamic>? ?? [];
           for (var item in upcoming) {
+            final instructorData = item['instructor'] as Map<String, dynamic>?;
             _scheduledSessions.add({
               'id': item['id'].toString(),
               'title': item['title'] ?? 'Live Session',
-              'instructor': item['instructor_name'] ?? 'Instructor',
+              'instructor': instructorData?['full_name'] ?? instructorData?['name'] ?? item['instructor_name'] ?? 'Instructor',
               'course': item['course_title'] ?? 'Training',
               'startTime': DateTime.tryParse(item['scheduled_start'] ?? '') ?? DateTime.now(),
               'duration_minutes': item['duration_minutes'] ?? 60,

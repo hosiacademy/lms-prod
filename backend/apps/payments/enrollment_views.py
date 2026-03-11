@@ -183,12 +183,18 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
         """
         Create new enrollment.
         This is the mandatory step before payment.
+        Sets student_id, instructor_id, and pathway-specific FK columns.
         """
         try:
             serializer = self.get_serializer(data=request.data)
             serializer.is_valid(raise_exception=True)
+            
+            # Save enrollment first
             enrollment = serializer.save()
-
+            
+            # Populate pathway linkage fields
+            self._populate_enrollment_linkage(enrollment, request.data)
+            
             # Send enrollment success notifications (email + SMS)
             self._send_enrollment_notifications(enrollment, success=True)
 
@@ -223,6 +229,58 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
 
             # Re-raise the original exception
             raise
+
+    def _populate_enrollment_linkage(self, enrollment, data):
+        """
+        Populate student_id, instructor_id, and pathway-specific FK columns.
+        Links enrollment to the correct pathway table and instructor.
+        """
+        from django.contrib.contenttypes.models import ContentType
+        from apps.learnerships.models import LearnershipProgramme, LearnershipEnrollment
+        from apps.masterclasses.models import Masterclass
+        from apps.aicerts_courses.models import AiCertsCourse
+        
+        training_id = data.get('training_id')
+        enrollment_type = data.get('enrollment_type')
+        
+        if not training_id or not enrollment_type:
+            return
+        
+        # Get the course/programme to find instructor
+        course = None
+        instructor_id = None
+        
+        try:
+            if enrollment_type == 'learnership':
+                course = LearnershipProgramme.objects.get(id=training_id)
+                instructor_id = course.instructor_id
+                # Link to learnership enrollment if exists
+                learner_enroll = LearnershipEnrollment.objects.filter(
+                    programme=course, user=enrollment.user
+                ).first()
+                if learner_enroll:
+                    enrollment.learnership_enrollment_id = learner_enroll.id
+                    enrollment.student_id = learner_enroll.student_id
+                    
+            elif enrollment_type == 'masterclass':
+                course = Masterclass.objects.get(id=training_id)
+                instructor_id = course.instructor_id
+                
+            elif enrollment_type in ('industry_training', 'role_training'):
+                course = AiCertsCourse.objects.get(id=training_id)
+                instructor_id = course.instructor_id
+            
+            # Set instructor_id if found
+            if instructor_id:
+                enrollment.instructor_id = instructor_id
+                enrollment.save(update_fields=[
+                    'instructor_id', 'student_id',
+                    'learnership_enrollment_id', 'masterclass_enrollment_id',
+                    'aicerts_enrollment_id', 'industry_enrollment_id'
+                ])
+                
+        except Exception as e:
+            logger.warning(f"Failed to populate enrollment linkage: {e}")
 
     def _send_enrollment_notifications(self, enrollment, success=True, failure_reason=None):
         """Helper method to trigger enrollment notifications"""

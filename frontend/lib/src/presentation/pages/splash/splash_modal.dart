@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Afrocentric first splash modal.
@@ -166,7 +165,7 @@ class _SplashModalState extends State<SplashModal> {
                           // Afrocentric tagline
                           Text(
                             '— WELCOME TO —',
-                            style: GoogleFonts.poppins(
+                            style: TextStyle(fontFamily: 'Poppins', 
                               fontSize: 10,
                               letterSpacing: 4,
                               fontWeight: FontWeight.w700,
@@ -179,7 +178,7 @@ class _SplashModalState extends State<SplashModal> {
                           Text(
                             'Hosi Academy',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.poppins(
+                            style: TextStyle(fontFamily: 'Poppins', 
                               fontSize: isSmall ? 30 : 38,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -199,7 +198,7 @@ class _SplashModalState extends State<SplashModal> {
                           Text(
                             'The Future of Learning',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.poppins(
+                            style: TextStyle(fontFamily: 'Poppins', 
                               fontSize: 14,
                               color: Colors.white.withValues(alpha: 0.45),
                             ),
@@ -247,7 +246,7 @@ class _SplashModalState extends State<SplashModal> {
 
                           Text(
                             'Loading your learning experience...',
-                            style: GoogleFonts.poppins(
+                            style: TextStyle(fontFamily: 'Poppins', 
                               fontSize: 11,
                               color: Colors.white.withValues(alpha: 0.3),
                             ),

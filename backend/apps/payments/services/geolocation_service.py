@@ -21,13 +21,13 @@ class GeolocationService:
         """Get location from request IP using ip-api.com"""
         try:
             ip = GeolocationService.get_client_ip(request)
-            
+
             # Use ip-api.com (free, accurate, no API key required)
             response = requests.get(
                 f'http://ip-api.com/json/{ip}',
                 timeout=5
             )
-            
+
             if response.status_code == 200:
                 data = response.json()
                 if data.get('status') == 'success':
@@ -35,10 +35,10 @@ class GeolocationService:
                     country_name = data.get('country', 'South Africa')
                     city = data.get('city', '')
                     region = data.get('regionName', '')
-                    
+
                     # Get currency for country
                     currency = GeolocationService.get_currency_from_country(country_code)
-                    
+
                     return {
                         'country_code': country_code.upper(),
                         'country_name': country_name,
@@ -49,7 +49,7 @@ class GeolocationService:
                     }
         except Exception as e:
             logger.error(f"ip-api.com lookup failed: {e}")
-        
+
         # Fallback to South Africa (ZAR)
         return {
             'country_code': 'ZA',
@@ -59,6 +59,25 @@ class GeolocationService:
             'currency': 'ZAR',
             'timezone': 'Africa/Johannesburg',
         }
+
+    @staticmethod
+    def get_country_from_ip(ip: str) -> str:
+        """Get country code from IP address using ip-api.com"""
+        try:
+            response = requests.get(
+                f'http://ip-api.com/json/{ip}',
+                timeout=5
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                if data.get('status') == 'success':
+                    return data.get('countryCode', 'ZA').upper()
+        except Exception as e:
+            logger.error(f"ip-api.com lookup failed for IP {ip}: {e}")
+
+        # Fallback to South Africa
+        return 'ZA'
 
     @staticmethod
     def get_client_ip(request) -> str:
