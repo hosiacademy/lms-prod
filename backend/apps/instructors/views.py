@@ -157,6 +157,20 @@ class InstructorViewSet(viewsets.ModelViewSet):
             active=True
         )
 
+        # ALSO get learnerships from sessions where this user is the instructor
+        # (for cases where sessions exist but learnership.instructor is not set)
+        session_course_ids = LiveSession.objects.filter(
+            instructor=request.user,
+            course_type='learnership'
+        ).values_list('course_id', flat=True).distinct()
+        
+        if session_course_ids:
+            learnerships_from_sessions = LearnershipProgramme.objects.filter(
+                id__in=session_course_ids,
+                active=True
+            ).exclude(id__in=learnerships.values_list('id', flat=True))
+            learnerships = learnerships | learnerships_from_sessions
+
         # Get students enrolled in instructor's learnerships
         learnership_ids = list(learnerships.values_list('id', flat=True))
 
@@ -166,11 +180,34 @@ class InstructorViewSet(viewsets.ModelViewSet):
         course_categories = {}
 
         for lp in learnerships:
-            # Get enrollment count
-            enrollment_count = LearnershipEnrollment.objects.filter(
+            # Get enrollment count from ALL 4 pathways
+            # 1. LearnershipEnrollment
+            learnership_enrollments = LearnershipEnrollment.objects.filter(
                 programme=lp,
                 active=True
             ).count()
+            
+            # 2. ProvisionalEnrollments
+            from apps.enrollments.models import ProvisionalEnrollment
+            provisional_enrollments = ProvisionalEnrollment.objects.filter(
+                programme=lp,
+                status__in=['confirmed', 'provisional', 'cash_pending']
+            ).count()
+            
+            # 3. Payment Enrollments (from enrollments table)
+            from apps.payments.models import Enrollment as PaymentEnrollment
+            payment_enrollments = PaymentEnrollment.objects.filter(
+                object_id=lp.id,
+                enrollment_type='learnership',
+                status__in=['active', 'completed', 'pending_info']
+            ).count()
+            
+            # 4. Industry/AICerts enrollments (if applicable)
+            industry_enrollments = 0
+            # Note: IndustryTrainingEnrollment model may not exist in all deployments
+            
+            # Total unique students across all pathways
+            enrollment_count = learnership_enrollments + provisional_enrollments + payment_enrollments + industry_enrollments
             total_enrolled_students += enrollment_count
 
             # Track categories (default to "AI" if not set)
@@ -217,11 +254,12 @@ class InstructorViewSet(viewsets.ModelViewSet):
                 'completion_rate': 0,  # Will be calculated from completions
             })
 
-        # Get ONLY students enrolled in instructor's courses with full details
+        # Get ALL students from ALL 4 enrollment pathways
         enrolled_student_ids = set()
         student_details = {}
 
         if learnership_ids:
+            # 1. LearnershipEnrollment pathway
             enrollments = LearnershipEnrollment.objects.filter(
                 programme_id__in=learnership_ids,
                 active=True
@@ -235,13 +273,84 @@ class InstructorViewSet(viewsets.ModelViewSet):
                             'programmes': [],
                             'enrollment_date': enrollment.enrolled_at,
                             'status': enrollment.status,
+                            'pathways': ['learnership'],
                         }
+                    else:
+                        if 'learnership' not in student_details[enrollment.user_id]['pathways']:
+                            student_details[enrollment.user_id]['pathways'].append('learnership')
                     student_details[enrollment.user_id]['programmes'].append({
                         'id': enrollment.programme.id,
                         'title': enrollment.programme.title,
                         'enrollment_date': enrollment.enrolled_at.isoformat(),
                         'status': enrollment.status,
+                        'pathway': 'learnership',
                     })
+
+            # 2. ProvisionalEnrollment pathway
+            from apps.enrollments.models import ProvisionalEnrollment
+            prov_enrollments = ProvisionalEnrollment.objects.filter(
+                programme_id__in=learnership_ids,
+                status__in=['confirmed', 'provisional', 'cash_pending']
+            ).select_related('user', 'programme')
+
+            for enrollment in prov_enrollments:
+                if enrollment.user_id:
+                    enrolled_student_ids.add(enrollment.user_id)
+                    if enrollment.user_id not in student_details:
+                        student_details[enrollment.user_id] = {
+                            'programmes': [],
+                            'enrollment_date': enrollment.created_at,
+                            'status': enrollment.status,
+                            'pathways': ['provisional'],
+                        }
+                    else:
+                        if 'provisional' not in student_details[enrollment.user_id]['pathways']:
+                            student_details[enrollment.user_id]['pathways'].append('provisional')
+                    student_details[enrollment.user_id]['programmes'].append({
+                        'id': enrollment.programme.id,
+                        'title': enrollment.programme.title,
+                        'enrollment_date': enrollment.created_at.isoformat(),
+                        'status': enrollment.status,
+                        'pathway': 'provisional',
+                    })
+
+            # 3. Payment Enrollment pathway (from enrollments table)
+            from apps.payments.models import Enrollment as PaymentEnrollment
+            payment_enrollments = PaymentEnrollment.objects.filter(
+                object_id__in=learnership_ids,
+                enrollment_type='learnership',
+                status__in=['active', 'completed', 'pending_info']
+            ).select_related('user')
+
+            for enrollment in payment_enrollments:
+                if enrollment.user_id:
+                    enrolled_student_ids.add(enrollment.user_id)
+                    if enrollment.user_id not in student_details:
+                        student_details[enrollment.user_id] = {
+                            'programmes': [],
+                            'enrollment_date': enrollment.enrolled_at or enrollment.created_at,
+                            'status': enrollment.status,
+                            'pathways': ['payment'],
+                        }
+                    else:
+                        if 'payment' not in student_details[enrollment.user_id]['pathways']:
+                            student_details[enrollment.user_id]['pathways'].append('payment')
+                    # Get course title from GenericForeignKey
+                    course_title = 'Course'
+                    try:
+                        course_title = enrollment.content_object.title if enrollment.content_object else 'Course'
+                    except:
+                        pass
+                    student_details[enrollment.user_id]['programmes'].append({
+                        'id': enrollment.object_id,
+                        'title': course_title,
+                        'enrollment_date': (enrollment.enrolled_at or enrollment.created_at).isoformat(),
+                        'status': enrollment.status,
+                        'pathway': 'payment',
+                    })
+
+            # 4. Industry/AICerts enrollments - Not implemented (model doesn't exist)
+            # Skip for now
 
         # Get students with chat data
         students_data = []
@@ -291,6 +400,7 @@ class InstructorViewSet(viewsets.ModelViewSet):
                 'last_message_from_me': last_msg.sender_id == request.user.id if last_msg else False,
                 'is_enrolled_student': True,
                 'programmes': student_info.get('programmes', []),
+                'pathways': student_info.get('pathways', []),
                 'enrollment_date': student_info.get('enrollment_date', '').isoformat() if student_info.get('enrollment_date') else None,
                 'enrollment_status': student_info.get('status', 'active'),
             })

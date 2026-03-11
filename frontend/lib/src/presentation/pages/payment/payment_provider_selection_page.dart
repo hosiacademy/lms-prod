@@ -180,20 +180,18 @@ class _PaymentProviderSelectionPageState
   }
 
   Future<void> _initiatePayment() async {
-    if (_selectedProviderCode == null || _selectedMethod == null) {
+    if (_selectedProviderCode == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select a provider and payment method'),
+          content: Text('Please select a payment provider'),
           backgroundColor: Colors.orange,
         ),
       );
       return;
     }
 
-    // ✅ FIXED: Only trigger cash payment for EXPLICIT 'cash' provider or 'cash' method
-    // Bank transfer and EFT should NOT go to cash payment
-    if (_selectedProviderCode == 'cash' || 
-        (_selectedMethod != null && _selectedMethod!.toLowerCase().trim() == 'cash')) {
+    // ✅ FIXED: Only trigger cash payment for EXPLICIT 'cash' provider
+    if (_selectedProviderCode == 'cash') {
       await _handleCashPayment();
       return;
     }
@@ -212,7 +210,8 @@ class _PaymentProviderSelectionPageState
         metadata: widget.paymentMetadata ?? {},
       );
 
-      final checkoutUrl = result['payment_url'] as String?;
+      // Backend returns 'checkout_url' for the payment page
+      final checkoutUrl = result['checkout_url'] as String?;
 
       if (checkoutUrl != null && checkoutUrl.isNotEmpty) {
         // Redirect flow → open WebView
@@ -584,7 +583,6 @@ class _PaymentProviderSelectionPageState
           _buildProvidersForSelectedCategory(theme, colorScheme),
         ],
       ),
-      bottomNavigationBar: _buildBottomBar(colorScheme),
     );
   }
 
@@ -1108,10 +1106,7 @@ class _PaymentProviderSelectionPageState
             width: 2),
       ),
       child: InkWell(
-        onTap: () => setState(() {
-          _selectedProviderCode = code;
-          _selectedMethod = null;
-        }),
+        onTap: () => _selectProviderAndPay(code, methods),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -1147,29 +1142,28 @@ class _PaymentProviderSelectionPageState
                       ],
                     ),
                   ),
-                  if (isSelected)
-                    Icon(Icons.check_circle, color: colorScheme.primary),
+                  Icon(Icons.arrow_forward_ios, 
+                      size: 18, color: colorScheme.primary),
                 ],
               ),
-              if (isSelected && methods.isNotEmpty) ...[
-                const SizedBox(height: 16),
+              if (methods.isNotEmpty) ...[
+                const SizedBox(height: 12),
                 const Divider(),
                 const SizedBox(height: 8),
-                Text('Select Payment Method:',
+                Text('Payment Methods:',
                     style: theme.textTheme.titleSmall
                         ?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: methods.map((method) {
-                    final isMethodSelected = _selectedMethod == method;
-                    return ChoiceChip(
-                      label: Text(_formatMethodName(method)),
-                      selected: isMethodSelected,
-                      onSelected: (selected) => setState(
-                          () => _selectedMethod = selected ? method : null),
-                      avatar: Icon(_getMethodIcon(method), size: 18),
+                    return Chip(
+                      label: Text(_formatMethodName(method), 
+                          style: const TextStyle(fontSize: 11)),
+                      avatar: Icon(_getMethodIcon(method), size: 16),
+                      padding: EdgeInsets.zero,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     );
                   }).toList(),
                 ),
@@ -1179,6 +1173,17 @@ class _PaymentProviderSelectionPageState
         ),
       ),
     );
+  }
+
+  Future<void> _selectProviderAndPay(String providerCode, List<String> methods) async {
+    setState(() {
+      _selectedProviderCode = providerCode;
+      // Auto-select first method if available, otherwise null is fine
+      _selectedMethod = methods.isNotEmpty ? methods.first : null;
+    });
+
+    // Immediately initiate payment
+    await _initiatePayment();
   }
 
   Future<void> _launchPaymentUrl(String url) async {
@@ -1313,40 +1318,6 @@ class _PaymentProviderSelectionPageState
         );
       }
     }
-  }
-
-  Widget _buildBottomBar(ColorScheme colorScheme) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 8,
-              offset: const Offset(0, -2))
-        ],
-      ),
-      child: SafeArea(
-        child: FilledButton(
-          onPressed: _isProcessing ||
-                  _selectedProviderCode == null ||
-                  _selectedMethod == null
-              ? null
-              : _initiatePayment,
-          style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16)),
-          child: _isProcessing
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white))
-              : const Text('Continue to Payment',
-                  style: TextStyle(fontSize: 16)),
-        ),
-      ),
-    );
   }
 
   String _getFeeText(Map<String, dynamic> fees) {

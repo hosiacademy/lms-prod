@@ -31,3 +31,5 @@ uvicorn==0.27.1
 python-socketio==5.11.0
 stripe==11.5.0
 geoip2==4.8.0
+reportlab==4.3.1
+qrcode[pil]==8.0
