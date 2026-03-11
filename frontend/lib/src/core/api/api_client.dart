@@ -30,8 +30,8 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           // Skip auth header for login and token refresh endpoints
-          if (!options.path.contains('/auth/login') && 
-              !options.path.contains('/auth/token/refresh')) {
+          if (!options.path.contains('/auth/login') &&
+              !options.path.contains('/auth/refresh')) {
             final token = await AuthService.getAccessToken();
             if (token != null && token.isNotEmpty) {
               options.headers['Authorization'] = 'Bearer $token';
@@ -43,19 +43,19 @@ class ApiClient {
           // Handle 401/403 errors by attempting token refresh
           if (error.response?.statusCode == 401 || error.response?.statusCode == 403) {
             final errorCode = error.response?.data?['code'];
-            final isTokenNotValid = errorCode == 'token_not_valid' || 
+            final isTokenNotValid = errorCode == 'token_not_valid' ||
                                     errorCode == 'token_expired' ||
                                     (error.response?.data?['detail']?.contains('expired') ?? false);
-            
+
             if (isTokenNotValid) {
               try {
                 print('🔄 Token expired, attempting refresh...');
                 final refreshToken = await AuthService.getRefreshToken();
-                
+
                 if (refreshToken != null && refreshToken.isNotEmpty) {
                   // Call token refresh endpoint
                   final refreshResponse = await _dio.post(
-                    '/api/v1/auth/token/refresh/',
+                    '/api/v1/auth/refresh/',
                     data: {'refresh': refreshToken},
                   );
                   
