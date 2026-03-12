@@ -1004,110 +1004,183 @@ class _PaymentProviderSelectionPageState
 
   /// 🏦 Bank Selection Dropdown for EFT
   Widget _buildBankSelectionDropdown(ThemeData theme, ColorScheme colorScheme) {
-    final countryBanks = AfricanBanksData.getBanksByCountry(widget.country);
-    
-    if (countryBanks == null || countryBanks.banks.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _loadBanksFromApi(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colorScheme.outline.withOpacity(0.3)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.account_balance, color: colorScheme.primary, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  'Select Your Bank',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: _selectedBankCode,
-              decoration: InputDecoration(
-                hintText: 'Choose your bank',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                prefixIcon: const Icon(Icons.account_balance),
-                filled: true,
-                fillColor: colorScheme.surfaceContainerHighest,
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'Failed to load banks. Please try again.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.red),
               ),
-              items: countryBanks.banks.map((bank) {
-                return DropdownMenuItem(
-                  value: bank.code,
-                  child: Text(bank.name, style: const TextStyle(fontSize: 13)),
-                );
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedBankCode = value;
-                  _selectedBank = countryBanks.banks.firstWhere((b) => b.code == value);
-                });
-              },
-              isExpanded: true,
             ),
-            if (_selectedBank != null) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: colorScheme.primary.withOpacity(0.3)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          );
+        }
+
+        final data = snapshot.data!;
+        final banks = List<Map<String, dynamic>>.from(data['banks'] ?? []);
+        
+        if (banks.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: colorScheme.outline.withOpacity(0.3)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
+                    Icon(Icons.account_balance, color: colorScheme.primary, size: 20),
+                    const SizedBox(width: 8),
                     Text(
-                      'Bank Details for Transfer:',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
+                      'Select Your Bank',
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${banks.length} banks',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    _buildBankDetailRow('Bank', _selectedBank!.name, theme, colorScheme),
-                    if (_selectedBank!.swiftCode != null)
-                      _buildBankDetailRow('SWIFT Code', _selectedBank!.swiftCode!, theme, colorScheme),
-                    _buildBankDetailRow('Account Name', 'Hosi Academy', theme, colorScheme),
-                    _buildBankDetailRow('Account Number', '1234567890', theme, colorScheme),
-                    _buildBankDetailRow('Reference', widget.reference, theme, colorScheme),
-                    _buildBankDetailRow('Amount', '${widget.currency} ${widget.amount.toStringAsFixed(2)}', theme, colorScheme),
                   ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    // TODO: Show proof of payment upload dialog
-                  },
-                  icon: const Icon(Icons.upload_file),
-                  label: const Text('Upload Proof of Payment'),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: _selectedBankCode,
+                  decoration: InputDecoration(
+                    hintText: 'Choose your bank',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    prefixIcon: const Icon(Icons.account_balance),
+                    filled: true,
+                    fillColor: colorScheme.surfaceContainerHighest,
                   ),
+                  items: banks.map((bank) {
+                    final isRecommended = bank['is_recommended'] as bool? ?? false;
+                    return DropdownMenuItem(
+                      value: bank['code'] as String,
+                      child: Row(
+                        children: [
+                          if (isRecommended) ...[
+                            Icon(Icons.star, size: 16, color: Colors.amber),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              bank['name'] as String,
+                              style: const TextStyle(fontSize: 13),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedBankCode = value;
+                      final selectedBank = banks.firstWhere((b) => b['code'] == value);
+                      _selectedBank = AfricanBank(
+                        code: selectedBank['code'] as String,
+                        name: selectedBank['name'] as String,
+                        swiftCode: selectedBank['swift_code'] as String?,
+                      );
+                    });
+                  },
+                  isExpanded: true,
                 ),
-              ),
-            ],
-          ],
-        ),
-      ),
+                if (_selectedBank != null) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: colorScheme.primary.withOpacity(0.3)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bank Details for Transfer:',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _buildBankDetailRow('Bank', _selectedBank!.name, theme, colorScheme),
+                        if (_selectedBank!.swiftCode != null && _selectedBank!.swiftCode!.isNotEmpty)
+                          _buildBankDetailRow('SWIFT Code', _selectedBank!.swiftCode!, theme, colorScheme),
+                        _buildBankDetailRow('Account Name', 'Hosi Academy', theme, colorScheme),
+                        _buildBankDetailRow('Account Number', '1234567890', theme, colorScheme),
+                        _buildBankDetailRow('Reference', widget.reference, theme, colorScheme),
+                        _buildBankDetailRow('Amount', '${widget.currency} ${widget.amount.toStringAsFixed(2)}', theme, colorScheme),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        // TODO: Show proof of payment upload dialog
+                      },
+                      icon: const Icon(Icons.upload_file),
+                      label: const Text('Upload Proof of Payment'),
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
+  }
+
+  Future<Map<String, dynamic>> _loadBanksFromApi() async {
+    try {
+      final response = await ApiClient.get(
+        '/api/v1/payments/african-banks/',
+        queryParameters: {'country': widget.country},
+      );
+      return response.data as Map<String, dynamic>;
+    } catch (e) {
+      print('Error loading banks: $e');
+      rethrow;
+    }
   }
 
   Widget _buildBankDetailRow(String label, String value, ThemeData theme, ColorScheme? colorScheme) {

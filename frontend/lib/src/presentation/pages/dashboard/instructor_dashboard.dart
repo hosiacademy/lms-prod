@@ -502,19 +502,24 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _buildQuickAction(theme, colors, Icons.video_call, 'New Session',
-                  () => _openNewSessionModal()),
-              _buildQuickAction(theme, colors, Icons.school, 'My Courses',
-                  () => DefaultTabController.of(context).animateTo(1)),
-              _buildQuickAction(theme, colors, Icons.school_outlined, 'AICERTs',
-                  () => DefaultTabController.of(context).animateTo(8)),
-              _buildQuickAction(theme, colors, Icons.payments_outlined,
-                  'Earnings', () => DefaultTabController.of(context).animateTo(9)),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isMobile = constraints.maxWidth < 600;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildQuickAction(theme, colors, Icons.video_call, 'New Session',
+                      () => _openNewSessionModal()),
+                  _buildQuickAction(theme, colors, Icons.school, 'My Courses',
+                      () => DefaultTabController.of(context).animateTo(1)),
+                  _buildQuickAction(theme, colors, Icons.school_outlined, 'AICERTs',
+                      () => DefaultTabController.of(context).animateTo(8)),
+                  _buildQuickAction(theme, colors, Icons.payments_outlined,
+                      'Earnings', () => DefaultTabController.of(context).animateTo(9)),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -526,38 +531,57 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
     final stats = _dashboardData?.stats;
     final statsCards = [
       _StatCard(
-        Icons.school, 
-        'Courses', 
-        stats?.coursesCount.toString() ?? '—', 
+        Icons.school,
+        'Courses',
+        stats?.coursesCount.toString() ?? '—',
         colors.primary
       ),
       _StatCard(
-        Icons.people, 
-        'Students', 
-        stats?.studentsCount.toString() ?? '—', 
+        Icons.people,
+        'Students',
+        stats?.studentsCount.toString() ?? '—',
         Colors.green
       ),
       _StatCard(
-        Icons.ondemand_video, 
-        'Sessions', 
-        stats?.sessionsCount.toString() ?? '—', 
+        Icons.ondemand_video,
+        'Sessions',
+        stats?.sessionsCount.toString() ?? '—',
         Colors.orange
       ),
       _StatCard(
-        Icons.payments, 
-        'Earnings', 
+        Icons.payments,
+        'Earnings',
         '—', // TODO: Add earnings from backend
         Colors.purple
       ),
     ];
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 2.5,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      children: statsCards.map((s) => _buildStatCard(theme, colors, s)).toList(),
+    
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 768;
+    
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        int crossAxisCount;
+        if (constraints.maxWidth < 400) {
+          crossAxisCount = 1;
+        } else if (constraints.maxWidth < 768) {
+          crossAxisCount = 2;
+        } else if (constraints.maxWidth < 1024) {
+          crossAxisCount = 2;
+        } else {
+          crossAxisCount = 4;
+        }
+        
+        return GridView.count(
+          crossAxisCount: crossAxisCount,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: isMobile ? 2.0 : 2.5,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          children: statsCards.map((s) => _buildStatCard(theme, colors, s)).toList(),
+        );
+      },
     );
   }
 

@@ -593,6 +593,9 @@ class _LearnerDashboardState extends State<StudentDashboard> {
   }
 
   Widget _buildEnrolledCoursesSection(ThemeData theme, ColorScheme colors) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 768;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -604,6 +607,7 @@ class _LearnerDashboardState extends State<StudentDashboard> {
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colors.onSurface,
+                fontSize: isMobile ? 18 : null,
               ),
             ),
             TextButton.icon(
@@ -618,97 +622,137 @@ class _LearnerDashboardState extends State<StudentDashboard> {
           ],
         ),
         const SizedBox(height: 16),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _enrolledCourses.length,
-          itemBuilder: (context, index) {
-            final course = _enrolledCourses[index];
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                leading: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(Icons.school, color: colors.primary, size: 32),
-                ),
-                title: Text(
-                  course['title'],
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 8),
-                    Text('Instructor: ${course['instructor']}'),
-                    const SizedBox(height: 4),
-                    Text('Next: ${course['nextLesson']}'),
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: course['progress'],
-                      backgroundColor: colors.surfaceContainerHighest,
-                      color: colors.primary,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${(course['progress'] * 100).toInt()}% complete',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-                trailing: ElevatedButton.icon(
-                  onPressed: () {
-                    // Check if it's an AICERTS course
-                    if (course['isAICERTS'] == true) {
-                      // Launch course using SSO URL
-                      final ssoUrl = course['ssoUrl'] as String?;
-                      if (ssoUrl != null && ssoUrl.isNotEmpty) {
-                        // Open AICERTS LMS in external browser
-                        launchUrl(Uri.parse(ssoUrl), mode: LaunchMode.externalApplication);
-                      } else {
-                        // No SSO URL available - show error
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Course access not available. Please contact support.'),
-                            backgroundColor: Colors.orange,
-                          ),
-                        );
-                      }
-                    } else {
-                      // Regular HOSI course - show coming soon
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('HOSI native courses coming soon'),
-                        ),
-                      );
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: course['isAICERTS'] == true
-                        ? colors.primary
-                        : colors.secondary,
-                    foregroundColor: colors.onPrimary,
-                  ),
-                  icon: Icon(
-                    course['isAICERTS'] == true
-                        ? Icons.open_in_new
-                        : Icons.school,
-                    size: 18,
-                  ),
-                  label: Text(
-                    course['isAICERTS'] == true
-                        ? 'Launch Course'
-                        : 'Continue',
-                  ),
-                ),
+        // Responsive grid for enrolled courses
+        LayoutBuilder(
+          builder: (context, constraints) {
+            int crossAxisCount;
+            if (constraints.maxWidth < 600) {
+              crossAxisCount = 1; // Mobile: single column
+            } else if (constraints.maxWidth < 900) {
+              crossAxisCount = 2; // Tablet: 2 columns
+            } else {
+              crossAxisCount = 3; // Desktop: 3 columns
+            }
+
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                mainAxisExtent: isMobile ? 280 : 240,
               ),
+              itemCount: _enrolledCourses.length,
+              itemBuilder: (context, index) {
+                final course = _enrolledCourses[index];
+                return Card(
+                  elevation: 2,
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Course icon
+                        Container(
+                          width: double.infinity,
+                          height: isMobile ? 100 : 80,
+                          decoration: BoxDecoration(
+                            color: colors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(Icons.school, color: colors.primary, size: 48),
+                        ),
+                        const SizedBox(height: 12),
+                        // Course title
+                        Expanded(
+                          child: Text(
+                            course['title'],
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              fontSize: isMobile ? 14 : 15,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        // Instructor
+                        Text(
+                          'Instructor: ${course['instructor']}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurface.withValues(alpha: 0.7),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        // Next lesson
+                        Text(
+                          'Next: ${course['nextLesson']}',
+                          style: theme.textTheme.bodySmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 8),
+                        // Progress bar
+                        LinearProgressIndicator(
+                          value: course['progress'],
+                          backgroundColor: colors.surfaceContainerHighest,
+                          color: colors.primary,
+                          minHeight: 6,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${(course['progress'] * 100).toInt()}% complete',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                        // Action button
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              if (course['isAICERTS'] == true) {
+                                final ssoUrl = course['ssoUrl'] as String?;
+                                if (ssoUrl != null && ssoUrl.isNotEmpty) {
+                                  launchUrl(Uri.parse(ssoUrl), mode: LaunchMode.externalApplication);
+                                } else {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Course access not available. Please contact support.'),
+                                      backgroundColor: Colors.orange,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: course['isAICERTS'] == true
+                                  ? colors.primary
+                                  : colors.secondary,
+                              foregroundColor: colors.onPrimary,
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                            ),
+                            icon: Icon(
+                              course['isAICERTS'] == true
+                                  ? Icons.open_in_new
+                                  : Icons.school,
+                              size: 16,
+                            ),
+                            label: Text(
+                              course['isAICERTS'] == true
+                                  ? 'Launch'
+                                  : 'Continue',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             );
           },
         ),
@@ -719,6 +763,7 @@ class _LearnerDashboardState extends State<StudentDashboard> {
   Widget _buildDashboardStats(ThemeData theme, ColorScheme colors) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
+    final isTablet = screenWidth >= 768 && screenWidth < 1024;
 
     final double avgProgress = _enrolledCourses.isEmpty
         ? 0.0
@@ -737,46 +782,30 @@ class _LearnerDashboardState extends State<StudentDashboard> {
           ),
         ),
         const SizedBox(height: 16),
-        // Responsive layout: Column on mobile (1 card), Row on desktop/tablet (3 cards horizontal)
-        if (isMobile)
-          // Mobile: Stack cards vertically
-          Column(
-            children: [
-              _buildStatCard(
-                icon: Icons.school,
-                label: 'Active Courses',
-                value: '${_enrolledCourses.length}',
-                color: colors.primary,
-                theme: theme,
-                colors: colors,
-              ),
-              const SizedBox(height: 12),
-              _buildStatCard(
-                icon: Icons.assignment,
-                label: 'Pending Tasks',
-                value: '0', // TODO: Load from assignments API
-                color: colors.error,
-                theme: theme,
-                colors: colors,
-              ),
-              const SizedBox(height: 12),
-              _buildStatCard(
-                icon: Icons.trending_up,
-                label: 'Avg Progress',
-                value: '${(avgProgress * 100).toInt()}%',
-                color: colors.tertiary,
-                theme: theme,
-                colors: colors,
-              ),
-            ],
-          )
-        else
-          // Desktop/Tablet: Horizontal row with equal-width cards
-          Row(
-            children: [
-              Flexible(
-                flex: 1,
-                child: _buildStatCard(
+        // Responsive grid layout for all screen sizes
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Calculate optimal cross axis count based on width
+            int crossAxisCount;
+            if (constraints.maxWidth < 400) {
+              crossAxisCount = 1; // Very small mobile
+            } else if (constraints.maxWidth < 768) {
+              crossAxisCount = 2; // Mobile
+            } else if (constraints.maxWidth < 1024) {
+              crossAxisCount = 3; // Tablet
+            } else {
+              crossAxisCount = 4; // Desktop
+            }
+
+            return GridView.count(
+              crossAxisCount: crossAxisCount,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: isMobile ? 2.0 : 2.5,
+              children: [
+                _buildStatCard(
                   icon: Icons.school,
                   label: 'Active Courses',
                   value: '${_enrolledCourses.length}',
@@ -784,33 +813,38 @@ class _LearnerDashboardState extends State<StudentDashboard> {
                   theme: theme,
                   colors: colors,
                 ),
-              ),
-              const SizedBox(width: 16),
-              Flexible(
-                flex: 1,
-                child: _buildStatCard(
-                  icon: Icons.assignment,
-                  label: 'Pending Tasks',
-                  value: '0', // TODO: Load from assignments API
-                  color: colors.error,
-                  theme: theme,
-                  colors: colors,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Flexible(
-                flex: 1,
-                child: _buildStatCard(
+                _buildStatCard(
                   icon: Icons.trending_up,
                   label: 'Avg Progress',
                   value: '${(avgProgress * 100).toInt()}%',
-                  color: colors.tertiary,
+                  color: Colors.green,
                   theme: theme,
                   colors: colors,
                 ),
-              ),
-            ],
-          ),
+                _buildStatCard(
+                  icon: Icons.assignment,
+                  label: 'Assignments',
+                  value: '3',
+                  color: Colors.orange,
+                  theme: theme,
+                  colors: colors,
+                ),
+                if (!isMobile)
+                  _buildStatCard(
+                    icon: Icons.video_call,
+                    label: 'Live Sessions',
+                    value: _scheduledSessions
+                        .where((s) => s['isLive'] == true)
+                        .length
+                        .toString(),
+                    color: Colors.purple,
+                    theme: theme,
+                    colors: colors,
+                  ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }

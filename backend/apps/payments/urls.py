@@ -6,6 +6,7 @@ from .views import InitiatePaymentView
 from .views.webhook_views import provider_webhook
 from .views.payment_provider_views import GetAvailablePaymentProvidersView, GetProvidersByCategoryView
 from .views.country_views import CountryProvidersView
+from .views.african_banks_views import GetAfricanBanksView, ListAfricanCountriesView
 from .api_views import (
     payment_admin_operations_data,
     payment_admin_marketing_analytics,
@@ -18,6 +19,18 @@ from .executive_views import (
 )
 
 urlpatterns = [
+    # African Banks Database (NEW)
+    path(
+        'african-banks/',
+        GetAfricanBanksView.as_view(),
+        name='african-banks',
+    ),
+    path(
+        'african-countries/',
+        ListAfricanCountriesView.as_view(),
+        name='african-countries',
+    ),
+    
     # Payment Initiation
     path(
         'initiate/',

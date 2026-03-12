@@ -2295,7 +2295,17 @@ class AfricanBank(models.Model):
     is_active = models.BooleanField(default=True)
     is_recommended = models.BooleanField(default=False, help_text="Show as recommended option")
     priority = models.IntegerField(default=0, help_text="Sort order within country")
-    
+
+    # Category and Type (for payment providers)
+    category = models.CharField(max_length=50, default='commercial_bank', help_text="Bank category (commercial_bank, payment_gateway, mobile_money, etc.)")
+    provider_type = models.CharField(max_length=50, default='bank', help_text="Type: bank or payment_provider")
+    api_integration_code = models.CharField(max_length=50, blank=True, help_text="API integration code for payment provider")
+    supports_card = models.BooleanField(default=False)
+    supports_mobile_money = models.BooleanField(default=False)
+    supports_eft = models.BooleanField(default=False)
+    supports_qr = models.BooleanField(default=False)
+    logo_url = models.URLField(blank=True, help_text="Logo URL for the bank/provider")
+
     # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
