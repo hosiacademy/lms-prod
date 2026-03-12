@@ -142,14 +142,12 @@ class _LearnerDashboardState extends State<StudentDashboard> {
     final isTablet = screenWidth >= 768 && screenWidth < 1024;
 
     return Scaffold(
-      drawer: isMobile
-          ? Drawer(
-              child: Container(
-                color: colors.surface,
-                child: _buildLeftSidebar(theme, colors),
-              ),
-            )
-          : null,
+      drawer: Drawer(
+        child: Container(
+          color: colors.surface,
+          child: _buildLeftSidebar(theme, colors),
+        ),
+      ),
       body: Column(
         children: [
           // Header with welcome message (ONLY HERE)
@@ -160,7 +158,7 @@ class _LearnerDashboardState extends State<StudentDashboard> {
             userImageUrl: null,
             isAdmin: false,
             notificationCount: 3,
-            showMenuButton: isMobile,
+            showMenuButton: true, // Always show menu button for navigation
             onNotificationsTap: () {},
             onProfileTap: () {
               ScaffoldMessenger.of(context).showSnackBar(

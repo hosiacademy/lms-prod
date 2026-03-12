@@ -158,18 +158,20 @@ class _DashboardHeaderState extends State<DashboardHeader> {
           children: [
             // Hamburger Menu (mobile only)
             if (widget.showMenuButton) ...[
-              IconButton(
-                icon: Icon(
-                  Icons.menu,
-                  color: colors.primary,
-                  size: 28,
-                ),
-                onPressed: () {
-                  Scaffold.of(context).openDrawer();
-                },
-                style: IconButton.styleFrom(
-                  backgroundColor:
-                      colors.primaryContainer.withValues(alpha: 0.3),
+              Builder(
+                builder: (context) => IconButton(
+                  icon: Icon(
+                    Icons.menu,
+                    color: colors.primary,
+                    size: 28,
+                  ),
+                  onPressed: () {
+                    Scaffold.of(context).openDrawer();
+                  },
+                  style: IconButton.styleFrom(
+                    backgroundColor:
+                        colors.primaryContainer.withValues(alpha: 0.3),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),

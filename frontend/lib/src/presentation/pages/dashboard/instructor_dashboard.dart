@@ -154,27 +154,34 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
 
   Future<void> _loadAllSessions() async {
     try {
+      print('📺 [BBB] Loading all sessions...');
       setState(() {
         _isLoadingAllSessions = true;
       });
 
       final response = await ApiClient.get('/api/v1/bbb/sessions/my_sessions/');
-      
+      print('📺 [BBB] Response status: ${response.statusCode}');
+      print('📺 [BBB] Response data type: ${response.data.runtimeType}');
+      print('📺 [BBB] Response data: $response.data');
+
       if (!_isDisposed && mounted && response.data != null) {
+        final upcoming = response.data['upcoming'] as List? ?? [];
+        final live = response.data['live'] as List? ?? [];
+        final past = response.data['past'] as List? ?? [];
+        
+        print('📺 [BBB] Parsed - Upcoming: ${upcoming.length}, Live: ${live.length}, Past: ${past.length}');
+        
         setState(() {
-          _allUpcomingSessions = List<Map<String, dynamic>>.from(
-            response.data['upcoming'] ?? []
-          );
-          _allLiveSessions = List<Map<String, dynamic>>.from(
-            response.data['live'] ?? []
-          );
-          _allPastSessions = List<Map<String, dynamic>>.from(
-            response.data['past'] ?? []
-          );
+          _allUpcomingSessions = List<Map<String, dynamic>>.from(upcoming);
+          _allLiveSessions = List<Map<String, dynamic>>.from(live);
+          _allPastSessions = List<Map<String, dynamic>>.from(past);
           _isLoadingAllSessions = false;
         });
+        print('📺 [BBB] State updated! Live sessions: ${_allLiveSessions.length}');
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('📺 [BBB] ERROR: $e');
+      print('📺 [BBB] Stack: $stackTrace');
       if (!_isDisposed && mounted) {
         setState(() {
           _allSessionsError = e.toString();
@@ -212,14 +219,12 @@ class _InstructorDashboardState extends State<InstructorDashboard> {
     return DefaultTabController(
       length: 10,
       child: Scaffold(
-        drawer: isMobile
-            ? Drawer(
-                child: Container(
-                  color: colors.surface,
-                  child: _buildLeftSidebar(theme, colors),
-                ),
-              )
-            : null,
+        drawer: Drawer(
+          child: Container(
+            color: colors.surface,
+            child: _buildLeftSidebar(theme, colors),
+          ),
+        ),
         appBar: isMobile
             ? AppBar(
                 title: Text('Instructor',

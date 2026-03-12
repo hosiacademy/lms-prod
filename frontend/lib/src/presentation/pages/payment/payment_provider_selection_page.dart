@@ -1351,16 +1351,28 @@ class _PaymentProviderSelectionPageState
       final checkoutUrl = result['checkout_url'] as String?;
 
       if (checkoutUrl != null && checkoutUrl.isNotEmpty) {
-        // Redirect to payment gateway's secure page
+        // Show redirecting dialog with security messaging
+        if (mounted) {
+          _showRedirectingDialog(autoProvider);
+        }
+
+        // Small delay to show the dialog
+        await Future.delayed(const Duration(milliseconds: 800));
+
+        // Redirect to payment gateway
         final uri = Uri.parse(checkoutUrl);
         if (await canLaunchUrl(uri)) {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
           if (mounted) {
+            Navigator.pop(context); // Close redirecting dialog
             _showVerificationDialog();
             _startPolling();
           }
         } else {
-          throw Exception('Could not open payment page');
+          if (mounted) {
+            Navigator.pop(context); // Close redirecting dialog
+            throw Exception('Could not open payment page');
+          }
         }
       } else {
         throw Exception('No payment URL received');
@@ -1376,6 +1388,112 @@ class _PaymentProviderSelectionPageState
         );
       }
     }
+  }
+
+  void _showRedirectingDialog(String providerCode) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final providerInfo = {
+      'payfast': {'name': 'PayFast', 'color': Colors.blue},
+      'yoco': {'name': 'Yoco', 'color': Colors.purple},
+      'peach': {'name': 'Peach Payments', 'color': Colors.orange},
+      'flutterwave': {'name': 'Flutterwave', 'color': Colors.blue},
+      'paystack': {'name': 'Paystack', 'color': Colors.teal},
+      'pesapal': {'name': 'Pesapal', 'color': Colors.green},
+    };
+
+    final info = providerInfo[providerCode] ?? {'name': 'Payment Gateway', 'color': colorScheme.primary};
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Security badge
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: (info['color'] as Color).withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.lock_outline,
+                  size: 48,
+                  color: info['color'] as Color,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Redirecting to Secure Payment',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'You are being redirected to ${info['name']} to complete your payment securely.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: Colors.grey[600],
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              // Payment method icons
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.network('https://img.icons8.com/color/48/visa.png', width: 40, height: 40, errorBuilder: (_, __, ___) => Icon(Icons.credit_card, size: 40, color: Colors.grey[400])),
+                  const SizedBox(width: 8),
+                  Image.network('https://img.icons8.com/color/48/mastercard.png', width: 40, height: 40, errorBuilder: (_, __, ___) => Icon(Icons.credit_card, size: 40, color: Colors.grey[400])),
+                  const SizedBox(width: 8),
+                  Image.network('https://img.icons8.com/color/48/amex.png', width: 40, height: 40, errorBuilder: (_, __, ___) => Icon(Icons.credit_card, size: 40, color: Colors.grey[400])),
+                ],
+              ),
+              const SizedBox(height: 24),
+              // Loading indicator
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                'Please wait...',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: Colors.grey[600],
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Security notice
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.green.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.security, size: 16, color: Colors.green[700]),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Your card details are secure and encrypted',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.green[700],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildProviderCard(
