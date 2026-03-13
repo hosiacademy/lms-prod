@@ -46,12 +46,23 @@ class Environment {
     if (envUrl.isNotEmpty) return envUrl;
 
     // On web, backend is served from the same origin via nginx proxy
+    // This ensures API calls use the same protocol (HTTP/HTTPS) as the frontend
     try {
       final origin = html.window.location.origin;
-      if (origin != null && origin.isNotEmpty) return origin;
+      if (origin != null && origin.isNotEmpty) {
+        return origin; // Always use same origin, nginx will proxy
+      }
     } catch (_) {}
 
-    return 'http://127.0.0.1:8000';
+    // Fallback based on environment
+    if (isProduction) {
+      return 'http://154.66.211.3:7000'; // Frontend port
+    } else if (isStaging) {
+      return 'http://154.66.211.3:7000';
+    }
+    
+    // Development fallback
+    return 'http://localhost:7000';
   }
 
   /// API timeout in seconds
@@ -112,12 +123,23 @@ class Environment {
     if (envUrl.isNotEmpty) return envUrl;
 
     // On web, socket.io is proxied through the same origin via nginx
+    // This ensures WebSocket connections use the same protocol as the frontend
     try {
       final origin = html.window.location.origin;
-      if (origin != null && origin.isNotEmpty) return origin;
+      if (origin != null && origin.isNotEmpty) {
+        return origin; // Same origin, nginx proxy handles /socket.io/
+      }
     } catch (_) {}
 
-    return 'http://127.0.0.1:8001';
+    // Fallback based on environment
+    if (isProduction) {
+      return 'http://154.66.211.3:7000'; // Frontend port
+    } else if (isStaging) {
+      return 'http://154.66.211.3:7000';
+    }
+    
+    // Development fallback
+    return 'http://localhost:7000';
   }
 
   static int get socketTimeout {
