@@ -1,7 +1,12 @@
 # backend/apps/payments/urls.py
 
-from django.urls import path
-from .views.payment_views import DetectLocationView, ExchangeRatesView
+from django.urls import path, include
+from .views.payment_views import (
+    DetectLocationView,
+    ExchangeRatesView,
+    VerifyPaymentView,
+    PaymentCallbackView,
+)
 from .views import InitiatePaymentView
 from .views.webhook_views import provider_webhook
 from .views.payment_provider_views import GetAvailablePaymentProvidersView, GetProvidersByCategoryView
@@ -19,6 +24,28 @@ from .executive_views import (
 )
 
 urlpatterns = [
+    # Payment Verification (FIX: Add missing verify endpoint)
+    path(
+        'verify/<str:transaction_id>/',
+        VerifyPaymentView.as_view(),
+        name='verify-payment',
+    ),
+
+    # Payment Callback
+    path(
+        'callback/<str:transaction_id>/',
+        PaymentCallbackView.as_view(),
+        name='payment-callback',
+    ),
+
+    # Enrollments endpoint (FIX: Include at root so /api/v1/payments/enrollments/ works)
+    # The router in enrollment_urls.py registers 'enrollments/', so including at '' makes it
+    # accessible at /api/v1/payments/enrollments/
+    path(
+        '',
+        include('apps.payments.enrollment_urls'),
+    ),
+
     # African Banks Database (NEW)
     path(
         'african-banks/',
@@ -30,7 +57,7 @@ urlpatterns = [
         ListAfricanCountriesView.as_view(),
         name='african-countries',
     ),
-    
+
     # Payment Initiation
     path(
         'initiate/',

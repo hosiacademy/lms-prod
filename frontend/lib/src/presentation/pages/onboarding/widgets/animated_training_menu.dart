@@ -65,7 +65,7 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
                     : colorScheme.primary)
                 : (widget.isCybersecurity
                     ? Colors.red.shade900
-                    : colorScheme.primaryContainer),
+                    : colorScheme.primary.withValues(alpha: 0.8)),
             borderRadius: BorderRadius.circular(25),
             boxShadow: widget.isHovered
                 ? [

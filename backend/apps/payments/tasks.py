@@ -1,6 +1,6 @@
 """
-Celery Tasks for Payment Notifications
-Handles async email and SMS delivery
+Celery Tasks for Payment Notifications and Provisioning
+Handles async email, SMS delivery, and enrollment provisioning
 """
 import logging
 from celery import shared_task
@@ -14,6 +14,93 @@ import requests
 from apps.payments.services.sentry_service import sentry_monitor
 
 logger = logging.getLogger(__name__)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def provision_enrollment_async(self, transaction_id: str):
+    """
+    Async task to provision enrollment after successful payment.
+    
+    This decouples the financial transaction (payment success) from fulfillment (enrollment).
+    If external APIs (AICerts, Moodle, email) fail, the payment remains successful,
+    and this task retries automatically.
+    
+    Args:
+        transaction_id: UUID of the payment transaction
+        
+    Retries: 3 times with 5-minute delay. After max retries, logs error for manual review.
+    """
+    from apps.payments.models import PaymentTransaction, PaymentStatus
+    from apps.payments.services.payment_service import payment_service
+    
+    try:
+        # Get transaction with select_for_update to prevent race conditions
+        transaction = PaymentTransaction.objects.select_for_update().get(id=transaction_id)
+        
+        # Idempotency check: Skip if already provisioned
+        if transaction.metadata.get('provisioning_completed'):
+            logger.info(f"Provisioning already completed for transaction {transaction_id}")
+            return {'success': True, 'skipped': True, 'reason': 'Already provisioned'}
+        
+        # Check if payment is actually successful
+        if transaction.status != PaymentStatus.SUCCESSFUL:
+            logger.warning(f"Payment not successful for transaction {transaction_id}, status={transaction.status}")
+            return {'success': False, 'error': 'Payment not successful'}
+        
+        # Provision enrollment
+        enrollment_type = transaction.enrollment_type or transaction.metadata.get('enrollment_type')
+        program_id = transaction.metadata.get('program_id')
+        
+        has_content = program_id or (
+            enrollment_type == 'custom_selection' and 
+            transaction.metadata.get('course_ids', [])
+        )
+        
+        if enrollment_type and has_content:
+            payment_service._provision_enrollment(
+                user=transaction.user,
+                enrollment_type=enrollment_type,
+                program_id=program_id,
+                transaction=transaction
+            )
+            
+            # Mark provisioning as completed
+            transaction.metadata['provisioning_completed'] = True
+            transaction.metadata['provisioning_completed_at'] = timezone.now().isoformat()
+            transaction.save(update_fields=['metadata'])
+            
+            logger.info(
+                f"Enrollment provisioned successfully for transaction {transaction_id}",
+                extra={
+                    'user_email': transaction.user.email if transaction.user else 'unknown',
+                    'enrollment_type': enrollment_type,
+                }
+            )
+            
+            # Track in Sentry
+            sentry_monitor.track_webhook_processed(
+                transaction_id=str(transaction_id),
+                success=True
+            )
+            
+            return {'success': True, 'enrollment_type': enrollment_type}
+        else:
+            logger.warning(f"No enrollment data for transaction {transaction_id}")
+            return {'success': False, 'error': 'No enrollment data'}
+            
+    except Exception as e:
+        error_msg = f"Provisioning failed for transaction {transaction_id}: {str(e)}"
+        logger.error(error_msg, exc_info=True)
+        
+        # Track failure in Sentry
+        sentry_monitor.track_webhook_processed(
+            transaction_id=str(transaction_id),
+            success=False,
+            error=str(e)
+        )
+        
+        # Retry on failure (Celery will handle retries based on decorator)
+        raise self.retry(exc=e, countdown=self.request.retries * 300)
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=300)

@@ -637,17 +637,25 @@ class _ConciergeButtonState extends State<_ConciergeButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.support_agent_rounded,
-                  color: Colors.white, size: 18),
-              if (!widget.isMobile) ...[
+              Icon(
+                  (widget.isMobile && !_hovered)
+                      ? Icons.psychology_rounded
+                      : Icons.support_agent_rounded,
+                  color: Colors.white,
+                  size: 18),
+              if (!widget.isMobile || _hovered) ...[
                 const SizedBox(width: 8),
-                Text(
-                  widget.isNarrow ? 'Concierge' : 'Ask Academy Concierge',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
+                Flexible(
+                  child: Text(
+                    'Ask Academy Concierge',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ),
               ],

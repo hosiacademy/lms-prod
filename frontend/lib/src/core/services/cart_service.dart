@@ -9,7 +9,7 @@ import '../services/auth_service.dart';
 import '../../data/models/course.dart';
 import '../../data/models/learnership.dart';
 
-/// Shopping Cart Service - Manages cart items across the Student Portal
+/// Course Cart Service - Manages cart items across the Student Portal
 /// Syndicated with backend via ApiClient
 class CartService {
   static final CartService _instance = CartService._private();

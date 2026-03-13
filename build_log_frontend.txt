@@ -1,43 +1,157 @@
---progress is a global compose flag, better use `docker compose --progress xx build ...
-time="2026-03-09T05:04:23Z" level=warning msg="/home/tk/lms-prod/docker-compose.override.yml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion"
-time="2026-03-09T05:04:23Z" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
-#0 building with "default" instance using docker driver
+==========================================
+Flutter Web Build for Production
+==========================================
 
-#1 [frontend internal] load build definition from Dockerfile
-#1 transferring dockerfile: 234B done
-#1 DONE 0.1s
+API URL: http://154.66.211.3:7001
+Socket URL: http://154.66.211.3:7001
+Environment: production
 
-#2 [frontend internal] load metadata for docker.io/library/nginx:alpine
-#2 DONE 0.0s
+Building Flutter web...
+Downloading Web SDK...                                              5.8s
+Resolving dependencies...
+Downloading packages...
+  async 2.11.0 (2.13.0 available)
+  bloc 8.1.4 (9.2.0 available)
+  boolean_selector 2.1.1 (2.1.2 available)
+  cross_file 0.3.4+2 (0.3.5+2 available)
+  dbus 0.7.11 (0.7.12 available)
+  device_info_plus 10.1.2 (12.3.0 available)
+  device_info_plus_platform_interface 7.0.2 (7.0.3 available)
+  dio 5.9.0 (5.9.2 available)
+  dio_web_adapter 2.1.1 (2.1.2 available)
+  dlibphonenumber 1.1.48 (1.1.58 available)
+  ffi 2.1.3 (2.2.0 available)
+  file_picker 8.3.7 (10.3.10 available)
+  fl_chart 0.68.0 (1.1.1 available)
+  flutter_bloc 8.1.6 (9.1.1 available)
+  flutter_lints 4.0.0 (6.0.0 available)
+  flutter_plugin_android_lifecycle 2.0.26 (2.0.33 available)
+  flutter_secure_storage 9.2.4 (10.0.0 available)
+  flutter_secure_storage_linux 1.2.3 (3.0.0 available)
+  flutter_secure_storage_macos 3.1.3 (4.0.0 available)
+  flutter_secure_storage_platform_interface 1.1.2 (2.0.1 available)
+  flutter_secure_storage_web 1.2.1 (2.1.0 available)
+  flutter_secure_storage_windows 3.1.2 (4.1.0 available)
+  flutter_svg 2.1.0 (2.2.4 available)
+  flutter_widget_from_html_core 0.15.2 (0.17.0 available)
+  go_router 14.8.1 (17.1.0 available)
+  http_parser 4.0.2 (4.1.2 available)
+  intl 0.19.0 (0.20.2 available)
+  js 0.6.7 (0.7.2 available)
+  json_annotation 4.9.0 (4.11.0 available)
+  lints 4.0.0 (6.1.0 available)
+> matcher 0.12.19 (was 0.12.18)
+  meta 1.17.0 (1.18.1 available)
+  path_provider_android 2.2.15 (2.2.22 available)
+  path_provider_foundation 2.4.1 (2.6.0 available)
+  permission_handler 11.4.0 (12.0.1 available)
+  permission_handler_android 12.1.0 (13.0.1 available)
+  petitparser 6.0.2 (7.0.2 available)
+  protobuf 4.0.0 (6.0.0 available)
+  share_plus 10.1.4 (12.0.1 available)
+  share_plus_platform_interface 5.0.2 (6.1.0 available)
+  shared_preferences 2.5.3 (2.5.4 available)
+  shared_preferences_android 2.4.7 (2.4.21 available)
+  shared_preferences_foundation 2.5.4 (2.5.6 available)
+  socket_io_client 2.0.3+1 (3.1.4 available)
+  socket_io_common 2.0.3 (3.1.1 available)
+  source_span 1.10.0 (1.10.2 available)
+  sqflite 2.4.1 (2.4.2 available)
+  sqflite_android 2.4.0 (2.4.2+3 available)
+  sqflite_common 2.5.4+6 (2.5.6 available)
+  sqflite_darwin 2.4.1+1 (2.4.2 available)
+  string_scanner 1.3.0 (1.4.1 available)
+  syncfusion_flutter_core 27.2.5 (32.2.9 available)
+  syncfusion_flutter_pdf 27.2.5 (32.2.9 available)
+  syncfusion_flutter_pdfviewer 27.2.5 (32.2.9 available)
+  syncfusion_flutter_signaturepad 27.2.5 (32.2.9 available)
+  syncfusion_pdfviewer_macos 27.2.5 (32.2.9 available)
+  syncfusion_pdfviewer_platform_interface 27.2.5 (32.2.9 available)
+  syncfusion_pdfviewer_web 27.2.5 (32.2.9 available)
+  syncfusion_pdfviewer_windows 27.2.5 (32.2.9 available)
+  synchronized 3.3.0+3 (3.4.0 available)
+  table_calendar 3.1.3 (3.2.0 available)
+  term_glyph 1.2.1 (1.2.2 available)
+> test_api 0.7.10 (was 0.7.9)
+  universal_html 2.2.4 (2.3.0 available)
+  universal_io 2.2.2 (2.3.1 available)
+  url_launcher 6.3.1 (6.3.2 available)
+  url_launcher_android 6.3.14 (6.3.28 available)
+  url_launcher_ios 6.3.3 (6.4.1 available)
+  url_launcher_linux 3.2.1 (3.2.2 available)
+  url_launcher_macos 3.2.2 (3.2.5 available)
+  url_launcher_web 2.3.3 (2.4.2 available)
+  url_launcher_windows 3.1.4 (3.1.5 available)
+  uuid 4.5.2 (4.5.3 available)
+  vector_graphics 1.1.18 (1.1.20 available)
+  vector_graphics_compiler 1.1.16 (1.2.0 available)
+  video_player 2.9.5 (2.11.1 available)
+  video_player_android 2.7.16 (2.9.4 available)
+  video_player_avfoundation 2.7.1 (2.9.4 available)
+  video_player_platform_interface 6.3.0 (6.6.0 available)
+  video_player_web 2.3.5 (2.4.0 available)
+  vm_service 14.3.0 (15.0.2 available)
+  wakelock_plus 1.4.0 (1.5.0 available)
+  wakelock_plus_platform_interface 1.3.0 (1.4.0 available)
+  webview_flutter 4.9.0 (4.13.1 available)
+  webview_flutter_android 3.16.9 (4.10.13 available)
+  webview_flutter_platform_interface 2.13.0 (2.14.0 available)
+  webview_flutter_wkwebview 3.22.0 (3.24.0 available)
+  win32 5.10.1 (6.0.0 available)
+  win32_registry 1.1.5 (3.0.2 available)
+  xml 6.5.0 (6.6.1 available)
+Changed 2 dependencies!
+88 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Compiling lib/main.dart for the Web...                          
+Wasm dry run findings:
+Found incompatibilities with WebAssembly.
 
-#3 [frontend internal] load .dockerignore
-#3 transferring context:
-#3 transferring context: 308B done
-#3 DONE 0.1s
+package:flutter_secure_storage_web/flutter_secure_storage_web.dart 5:1 - dart:html unsupported (0)
+package:flutter_secure_storage_web/flutter_secure_storage_web.dart 6:1 - dart:js_util unsupported (15)
+package:syncfusion_pdfviewer_web/pdfviewer_web.dart 2:1 - dart:html unsupported (0)
+package:syncfusion_pdfviewer_web/pdfviewer_web.dart 3:1 - dart:js_util unsupported (15)
+package:syncfusion_pdfviewer_web/pdfviewer_web.dart 4:1 - dart:js unsupported (1)
+package:frontend/src/core/config/environment.dart 18:1 - dart:html unsupported (0)
+package:flutter_secure_storage_web/src/subtle.dart 21:1 - dart:html unsupported (0)
+package:flutter_secure_storage_web/src/subtle.dart 22:1 - dart:js_util unsupported (15)
+package:flutter_secure_storage_web/src/subtle.dart 26:1 - package:js/js.dart unsupported (14)
+package:syncfusion_pdfviewer_web/src/pdfjs.dart 4:1 - dart:html unsupported (0)
+package:syncfusion_pdfviewer_web/src/pdfjs.dart 7:1 - package:js/js.dart unsupported (14)
+package:frontend/src/presentation/pages/onboarding/widgets/onboarding_header.dart 10:1 - dart:html unsupported (0)
+package:frontend/src/core/services/concierge_manager.dart 4:1 - dart:html unsupported (0)
+package:universal_html/src/_sdk/html.dart 32:1 - dart:html unsupported (0)
+package:universal_html/src/_sdk_html_additions.dart 16:1 - dart:html unsupported (0)
+file:///root/.pub-cache/hosted/pub.dev/flutter_tts-4.2.5/lib/flutter_tts_web.dart 104:23 - invalid_runtime_check_with_js_interop_types lint violation: Cast from 'JSAny?' to 'int' casts a JS interop value to a Dart type, which might not be platform-consistent. (8)
+file:///root/.pub-cache/hosted/pub.dev/flutter_tts-4.2.5/lib/flutter_tts_web.dart 105:21 - invalid_runtime_check_with_js_interop_types lint violation: Cast from 'JSAny?' to 'String' casts a JS interop value to a Dart type, which might not be platform-consistent. (8)
+file:///root/.pub-cache/hosted/pub.dev/flutter_tts-4.2.5/lib/flutter_tts_web.dart 107:21 - invalid_runtime_check_with_js_interop_types lint violation: Cast from 'JSAny?' to 'String' casts a JS interop value to a Dart type, which might not be platform-consistent. (8)
 
-#4 [frontend 1/4] FROM docker.io/library/nginx:alpine
-#4 DONE 0.0s
+Consider addressing these issues to enable wasm builds. See docs for more info: https://docs.flutter.dev/platform-integration/web/wasm
 
-#5 [frontend internal] load build context
-#5 transferring context: 54.88MB 0.7s done
-#5 DONE 0.8s
+Use --no-wasm-dry-run to disable these warnings.
+Font asset "CupertinoIcons.ttf" was tree-shaken, reducing it from 257628 to 1472 bytes (99.4% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 53584 bytes (96.7% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Compiling lib/main.dart for the Web...                            105.0s
+✓ Built build/web
 
-#6 [frontend 3/4] COPY nginx.conf /etc/nginx/conf.d/default.conf
-#6 CACHED
+==========================================
+✅ Build Complete!
+==========================================
 
-#7 [frontend 2/4] COPY prebuilt_web /usr/share/nginx/html
-#7 CACHED
+Built files: /home/tk/lms-prod/frontend/build/web
 
-#8 [frontend 4/4] RUN chmod -R a+r /usr/share/nginx/html
-#8 CACHED
+Updating prebuilt_web directory...
+✅ prebuilt_web updated
 
-#9 [frontend] exporting to image
-#9 exporting layers done
-#9 writing image sha256:85978a3a52a9809c1baf4441bf857361631af88b4680c38236e02ee69290997c 0.1s done
-#9 naming to docker.io/library/lms-prod-frontend
-#9 naming to docker.io/library/lms-prod-frontend 0.0s done
-#9 DONE 0.2s
+Restarting frontend container...
+lms-prod-frontend-1
 
-#10 [frontend] resolving provenance for metadata file
-#10 DONE 0.0s
- frontend  Built
+==========================================
+✅ DEPLOYMENT COMPLETE!
+==========================================
+
+Frontend URL: http://154.66.211.3:7000
+Backend API: http://154.66.211.3:7001
+
+Please refresh your browser (Ctrl+Shift+R) to clear cache
+

@@ -269,22 +269,26 @@ def register_socket_events(sio):
     """Register all Socket.IO event handlers"""
     
     @sio.event
-    async def connect(sid, environ):
+    async def connect(sid, environ, auth=None):
         """Handle new Socket.IO connections with Django authentication"""
         try:
-            # Extract authentication headers
-            auth_header = environ.get('HTTP_AUTHORIZATION', '')
-            user_id = environ.get('HTTP_USER_ID', '')
+            # Extract authentication headers or from auth dict
+            token = None
             client_type = environ.get('HTTP_CLIENT_TYPE', 'unknown')
             
-            logger.info(f'Connection attempt from {sid}: user_id={user_id}, client={client_type}')
+            if auth and isinstance(auth, dict) and auth.get('token'):
+                token = auth.get('token')
+            else:
+                auth_header = environ.get('HTTP_AUTHORIZATION', '')
+                if auth_header.startswith('Bearer '):
+                    token = auth_header.split('Bearer ')[1]
             
-            if not auth_header.startswith('Bearer '):
-                logger.warning(f'No Bearer token for {sid}')
+            logger.info(f'Connection attempt from {sid}: client={client_type}')
+            
+            if not token:
+                logger.warning(f'No token provided for {sid}')
                 await sio.disconnect(sid)
                 return False
-            
-            token = auth_header.split('Bearer ')[1]
             
             # Verify JWT token
             try:

@@ -535,37 +535,51 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             onTap: () => showOverlay('trainers'),
                             child: MouseRegion(
                               cursor: SystemMouseCursors.click,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF1A1A2E), Color(0xFF8C4928)],
-                                  ),
-                                  borderRadius: BorderRadius.circular(30),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.3),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 4),
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final screenWidth = MediaQuery.of(context).size.width;
+                                  final isMobile = screenWidth < 600;
+                                  final scale = 0.7; // 30% smaller
+                                  return Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: (isMobile ? 20 : 28) * scale,
+                                      vertical: (isMobile ? 12 : 16) * scale,
                                     ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.people_rounded, color: Colors.white, size: 24),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      'Meet Our Expert Trainers',
-                                      style: TextStyle(fontFamily: 'Poppins', 
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.5,
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFF1A1A2E), Color(0xFF8C4928)],
                                       ),
+                                      borderRadius: BorderRadius.circular(30),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.3),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.people_rounded, color: Colors.white, size: 24 * scale),
+                                        SizedBox(width: 12 * scale),
+                                        Flexible(
+                                          child: Text(
+                                            'Meet Our Trainers',
+                                            style: TextStyle(fontFamily: 'Poppins', 
+                                              color: Colors.white,
+                                              fontSize: (isMobile ? 14 : 16) * scale,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.5,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                            maxLines: 1,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                           ),
@@ -589,7 +603,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         CtaSection(
                           theme: theme,
                           colorScheme: colorScheme,
-                          onPressed: _toggleLoginSheet,
+                          onPressed: () {
+                            if (_pathwaysSectionKey.currentContext != null) {
+                              Scrollable.ensureVisible(
+                                _pathwaysSectionKey.currentContext!,
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeInOut,
+                              );
+                            }
+                          },
                         ),
 
                         // ── Payment methods strip ──

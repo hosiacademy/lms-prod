@@ -36,7 +36,7 @@ services:
       retries: 5
     restart: unless-stopped
 
-  # Django Backend with Gunicorn
+  # Django Backend with Uvicorn (ASGI for WebSocket support)
   backend:
     image: lms-prod-backend
     build:
@@ -56,6 +56,8 @@ services:
       - DB_HOST=db
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - SOCKETIO_ENABLED=True
+      - SOCKETIO_REDIS_URL=redis://redis:6379/1
     depends_on:
       db:
         condition: service_healthy
@@ -64,7 +66,7 @@ services:
     command: >
       sh -c "python manage.py migrate &&
              python manage.py collectstatic --noinput &&
-             gunicorn --config gunicorn.conf.py lms_project.wsgi:application"
+             uvicorn lms_project.asgi:application --host 0.0.0.0 --port 8000 --workers 4"
     restart: unless-stopped
 
   # Celery Worker
@@ -112,30 +114,6 @@ services:
       - db
       - backend
     command: celery -A lms_project beat --loglevel=info
-    restart: unless-stopped
-
-  # SocketIO Server
-  socketio:
-    image: lms-prod-socketio
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: lms_socketio
-    ports:
-      - "7002:8001"
-    volumes:
-      - ./backend:/app
-    env_file:
-      - ./backend/.env
-    environment:
-      - DEBUG=${DEBUG:-False}
-      - DB_HOST=db
-      - REDIS_HOST=redis
-      - SOCKETIO_PORT=8001
-    depends_on:
-      - redis
-      - db
-    command: python manage.py run_socketio --host 0.0.0.0 --port 8001
     restart: unless-stopped
 
   # Celery Flower (Task Monitor)

@@ -1037,7 +1037,7 @@ class ApiClient {
 
   /// Get course options for BBB session creation (with enrolled students)
   static Future<List<CourseOption>> getBBBCourseOptions() async {
-    final response = await get('/api/bbb/sessions/course_options/');
+    final response = await get('/api/v1/bbb/sessions/course_options/');
     final data = response.data as Map<String, dynamic>;
     
     final options = <CourseOption>[];
@@ -1076,7 +1076,7 @@ class ApiClient {
     int maxParticipants = 100,
   }) async {
     final response = await post(
-      '/api/bbb/sessions/',
+      '/api/v1/bbb/sessions/',
       data: {
         'course_id': courseId,
         'course_type': courseType,
@@ -1094,7 +1094,7 @@ class ApiClient {
 
   /// Auto-invite enrolled students to a session
   static Future<void> autoInviteStudentsToSession(int sessionId) async {
-    await post('/api/bbb/sessions/$sessionId/auto_invite/');
+    await post('/api/v1/bbb/sessions/$sessionId/auto_invite/');
   }
 
   /// Get instructor's BBB sessions from backend

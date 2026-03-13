@@ -393,10 +393,10 @@ class _DashboardHeaderState extends State<DashboardHeader> {
               const SizedBox(width: 12),
             ],
 
-            // Shopping Cart with Drag & Drop
+            // Course Cart with Drag & Drop
             if (widget.showCart) ...[
               Tooltip(
-                message: 'Shopping Cart (Drag items here)',
+                message: 'Course Cart (Drag items here)',
                 child: DragTarget<Object>(
                   onWillAcceptWithDetails: (details) {
                     return details.data is Course ||
@@ -826,7 +826,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
   void _showCartPanel(BuildContext context) {
     SlideInPanel.show(
       context,
-      title: 'Shopping Cart',
+      title: 'Course Cart',
       child: const CartPanel(),
     );
   }

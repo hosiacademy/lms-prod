@@ -122,7 +122,8 @@ class LearningPathwaysCompact extends StatelessWidget {
                     duration: const Duration(milliseconds: 200),
                     constraints: BoxConstraints(
                       minWidth: cardMinWidth,
-                      maxWidth: cardWidth ?? cardMinWidth + 40,
+                      maxWidth: cardWidth ?? cardMinWidth, // Force exactly this width instead of +40 to keep dimensions equal
+                      minHeight: isVeryNarrow ? 100 : (isMobile ? 120 : 150),
                     ),
                     padding: EdgeInsets.all(isVeryNarrow ? 10 : 12),
                     decoration: BoxDecoration(

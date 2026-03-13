@@ -1,8 +1,9 @@
 """
-SMS Service for Payment Notifications
-Uses Twilio for SMS delivery
+SMS/WhatsApp Service for Payment Notifications
+Uses Twilio WhatsApp API with Content Templates for delivery
 """
 import logging
+import json
 from typing import Dict, Optional
 from django.conf import settings
 from twilio.rest import Client
@@ -12,41 +13,45 @@ logger = logging.getLogger(__name__)
 
 
 class TwilioSMSService:
-    """Twilio SMS service for payment notifications"""
+    """Twilio WhatsApp service for payment and enrollment notifications"""
 
     def __init__(self):
         """Initialize Twilio client"""
         self.account_sid = getattr(settings, 'TWILIO_ACCOUNT_SID', None)
         self.auth_token = getattr(settings, 'TWILIO_AUTH_TOKEN', None)
-        self.from_number = getattr(settings, 'TWILIO_PHONE_NUMBER', None)
+        self.from_number = getattr(settings, 'TWILIO_WHATSAPP_NUMBER', None) or getattr(settings, 'TWILIO_PHONE_NUMBER', None)
+        self.content_sid = getattr(settings, 'TWILIO_CONTENT_SID', None)
 
         if self.account_sid and self.auth_token:
             try:
                 self.client = Client(self.account_sid, self.auth_token)
                 self.enabled = True
+                logger.info(f"Twilio WhatsApp initialized for {self.from_number}")
             except Exception as e:
                 logger.error(f"Failed to initialize Twilio client: {str(e)}")
                 self.enabled = False
         else:
             self.enabled = False
-            logger.warning("Twilio credentials not configured - SMS disabled")
+            logger.warning("Twilio credentials not configured - WhatsApp disabled")
 
-    def send_sms(self, to_number: str, message: str) -> Dict:
+    def send_whatsapp_template(self, to_number: str, content_sid: str = None, content_variables: Dict = None, body: str = None) -> Dict:
         """
-        Send SMS via Twilio
+        Send WhatsApp message using Twilio Content Template
 
         Args:
             to_number: Recipient phone number (E.164 format: +27123456789)
-            message: SMS message content
+            content_sid: Twilio Content SID (e.g., HXb5b62575e6e4ff6129ad7c8efe1f983e)
+            content_variables: Dict with template variables (e.g., {"1":"12/1","2":"3pm"})
+            body: Optional plain text body (if not using template)
 
         Returns:
             dict: {'success': bool, 'message_sid': str, 'error': str}
         """
         if not self.enabled:
-            logger.warning("SMS service disabled - skipping SMS")
+            logger.warning("WhatsApp service disabled - skipping message")
             return {
                 'success': False,
-                'error': 'SMS service not configured',
+                'error': 'WhatsApp service not configured',
                 'message_sid': None
             }
 
@@ -67,17 +72,37 @@ class TwilioSMSService:
             }
 
         try:
-            # Send SMS
-            message_obj = self.client.messages.create(
-                body=message,
-                from_=self.from_number,
-                to=to_number
-            )
+            # Format numbers for WhatsApp
+            to_whatsapp = f"whatsapp:{to_number}"
+            from_whatsapp = self.from_number
+            if not from_whatsapp.startswith('whatsapp:'):
+                from_whatsapp = f"whatsapp:{from_whatsapp}"
+
+            # Build message parameters
+            message_params = {
+                'from_': from_whatsapp,
+                'to': to_whatsapp,
+            }
+
+            # Use content template if provided
+            use_content_sid = content_sid or self.content_sid
+            if use_content_sid:
+                message_params['content_sid'] = use_content_sid
+                if content_variables:
+                    message_params['content_variables'] = json.dumps(content_variables)
+            
+            # Add body if provided (fallback or plain text)
+            if body:
+                message_params['body'] = body
+
+            # Send WhatsApp message
+            message_obj = self.client.messages.create(**message_params)
 
             logger.info(
-                f"SMS sent successfully to {to_number}",
+                f"WhatsApp sent successfully to {to_number}",
                 extra={
                     'message_sid': message_obj.sid,
+                    'content_sid': use_content_sid,
                     'to_number': to_number,
                     'status': message_obj.status
                 }
@@ -92,7 +117,7 @@ class TwilioSMSService:
 
         except TwilioRestException as e:
             logger.error(
-                f"Twilio API error sending SMS to {to_number}: {str(e)}",
+                f"Twilio WhatsApp error to {to_number}: {str(e)}",
                 extra={
                     'error_code': e.code,
                     'error_message': e.msg,
@@ -101,68 +126,78 @@ class TwilioSMSService:
             )
             return {
                 'success': False,
-                'error': f"Twilio error: {e.msg}",
+                'error': f"WhatsApp error: {e.msg}",
                 'message_sid': None
             }
 
         except Exception as e:
-            logger.error(f"Unexpected error sending SMS: {str(e)}")
+            logger.error(f"Unexpected error sending WhatsApp: {str(e)}")
             return {
                 'success': False,
                 'error': str(e),
                 'message_sid': None
             }
 
-    def send_whatsapp(self, to_number: str, message: str) -> Dict:
+    def send_sms(self, to_number: str, message: str) -> Dict:
         """
-        Send WhatsApp message via Twilio
+        Send WhatsApp message (alias for send_whatsapp_template with plain body)
+        Maintains backward compatibility with existing code
+        Always includes the Hosi Academy app link
 
         Args:
             to_number: Recipient phone number (E.164 format: +27123456789)
-            message: WhatsApp message content
+            message: WhatsApp message content (plain text)
 
         Returns:
             dict: {'success': bool, 'message_sid': str, 'error': str}
         """
-        if not self.enabled:
-            return {
-                'success': False,
-                'error': 'WhatsApp service not configured',
-                'message_sid': None
-            }
+        # Append app link to message
+        app_link = "\n\n🌐 Access your dashboard: https://www.hosiacademy.africa/"
+        full_message = message + app_link
+        
+        # Send as plain WhatsApp message with body
+        return self.send_whatsapp_template(to_number=to_number, body=full_message)
 
-        whatsapp_number = getattr(settings, 'TWILIO_WHATSAPP_NUMBER', None)
-        if not whatsapp_number:
-            return {
-                'success': False,
-                'error': 'WhatsApp number not configured',
-                'message_sid': None
-            }
+    def send_payment_success_whatsapp(self, to_number: str, amount: float, currency: str, reference: str, description: str = None) -> Dict:
+        """
+        Send payment success WhatsApp using content template
 
-        try:
-            # Send WhatsApp message
-            message_obj = self.client.messages.create(
-                body=message,
-                from_=whatsapp_number,
-                to=f"whatsapp:{to_number}"
-            )
+        Template variables:
+        1: Reference/Date
+        2: Amount
+        """
+        content_vars = {
+            "1": reference,
+            "2": f"{currency} {amount:,.2f}"
+        }
+        
+        if description:
+            content_vars["3"] = description[:20]
 
-            logger.info(f"WhatsApp sent successfully to {to_number}")
+        return self.send_whatsapp_template(
+            to_number=to_number,
+            content_variables=content_vars
+        )
 
-            return {
-                'success': True,
-                'message_sid': message_obj.sid,
-                'status': message_obj.status,
-                'error': None
-            }
+    def send_enrollment_whatsapp(self, to_number: str, student_name: str, program_name: str, enrollment_code: str) -> Dict:
+        """
+        Send enrollment confirmation WhatsApp using content template
 
-        except Exception as e:
-            logger.error(f"Error sending WhatsApp: {str(e)}")
-            return {
-                'success': False,
-                'error': str(e),
-                'message_sid': None
-            }
+        Template variables:
+        1: Student name
+        2: Program name
+        3: Enrollment code
+        """
+        content_vars = {
+            "1": student_name,
+            "2": program_name,
+            "3": enrollment_code
+        }
+
+        return self.send_whatsapp_template(
+            to_number=to_number,
+            content_variables=content_vars
+        )
 
 
 class SMSTemplateService:

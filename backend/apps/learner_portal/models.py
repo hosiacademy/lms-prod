@@ -434,9 +434,13 @@ class CourseCart(models.Model):
 
     def recalculate_totals(self):
         """Recalculate cart totals from items"""
+        from decimal import Decimal
         items = self.items.all()
         self.total_courses = items.count()
-        self.total_amount = sum(item.price for item in items)
+        # Safely sum prices, handling empty querysets and None values
+        self.total_amount = sum(
+            (item.price or Decimal('0.00')) for item in items
+        ) or Decimal('0.00')
         self.save()
 
     def start_checkout(self):

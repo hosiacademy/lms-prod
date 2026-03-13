@@ -11,7 +11,7 @@ import '../../../data/models/course.dart';
 import '../../../data/models/learnership.dart';
 import 'enhanced_enrollment_panel.dart';
 
-/// Shopping Cart Panel — Displays items added to cart.
+/// Course Cart Panel — Displays items added to cart.
 /// Opened as a side drawer from the student portal header.
 class CartPanel extends StatefulWidget {
   const CartPanel({super.key});
@@ -120,7 +120,7 @@ class _CartPanelState extends State<CartPanel> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Shopping Cart',
+                    'Course Cart',
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: colors.onPrimary,
                       fontWeight: FontWeight.bold,

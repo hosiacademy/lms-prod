@@ -115,21 +115,27 @@ class CourseCartItemSerializer(serializers.ModelSerializer):
 
     def get_course_title(self, obj):
         """Get the title from the generic course"""
-        if obj.course:
-            return getattr(obj.course, 'title', str(obj.course))
+        try:
+            if obj.course:
+                return getattr(obj.course, 'title', str(obj.course))
+        except Exception:
+            pass
         return 'Unknown Course'
 
     def get_course_details(self, obj):
         """Get course details for display"""
-        if obj.course:
-            return {
-                'id': obj.object_id,
-                'type': obj.content_type.model,
-                'title': getattr(obj.course, 'title', ''),
-                'description': getattr(obj.course, 'description', ''),
-                'duration': getattr(obj.course, 'duration', ''),
-                'prerequisites': getattr(obj.course, 'prerequisites', []),
-            }
+        try:
+            if obj.course:
+                return {
+                    'id': obj.object_id,
+                    'type': obj.content_type.model,
+                    'title': getattr(obj.course, 'title', ''),
+                    'description': getattr(obj.course, 'description', ''),
+                    'duration': getattr(obj.course, 'duration', ''),
+                    'prerequisites': getattr(obj.course, 'prerequisites', []) or [],
+                }
+        except Exception:
+            pass
         return None
 
 

@@ -97,7 +97,7 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
     final secondHalf = _allCourses.sublist(midIndex);
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 64),
+      padding: const EdgeInsets.only(top: 49, bottom: 64),
       decoration: BoxDecoration(
         color: theme.brightness == Brightness.dark
             ? colors.surface

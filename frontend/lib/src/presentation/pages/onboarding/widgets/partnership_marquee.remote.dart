@@ -207,43 +207,33 @@ class _PartnershipMarqueeState extends State<PartnershipMarquee> {
             onTap: widget.onEnrollTap,
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppTheme.hosiBrown
-                      : theme.colorScheme.primaryContainer
-                          .withValues(alpha: 0.5),
-                  border: Border(
-                      right: BorderSide(
-                          color: isDark
-                              ? AppTheme.hosiPeach
-                              : theme.colorScheme.primary
-                                  .withValues(alpha: 0.2),
-                          width: 1)),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.calendar_month_rounded,
-                      color: isDark ? Colors.white : theme.colorScheme.primary,
-                      size: 18,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'MASTERCLASSES\nSCHEDULE',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color:
-                            isDark ? Colors.white : theme.colorScheme.primary,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
-                        fontSize: 8,
-                        height: 1.4,
+              child: Tooltip(
+                message: 'masterclasses schedule',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppTheme.hosiBrown
+                        : theme.colorScheme.primaryContainer
+                            .withValues(alpha: 0.5),
+                    border: Border(
+                        right: BorderSide(
+                            color: isDark
+                                ? AppTheme.hosiPeach
+                                : theme.colorScheme.primary
+                                    .withValues(alpha: 0.2),
+                            width: 1)),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.calendar_month_rounded,
+                        color: isDark ? Colors.white : theme.colorScheme.primary,
+                        size: 24,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

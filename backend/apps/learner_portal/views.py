@@ -1,4 +1,5 @@
 # apps/learner_portal/views.py
+import logging
 from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
@@ -241,13 +242,21 @@ class CourseCartViewSet(viewsets.ModelViewSet):
                 'is_guest': True
             })
 
-        cart, created = CourseCart.objects.get_or_create(
-            user=request.user,
-            status='active',
-            defaults={'total_courses': 0, 'total_amount': 0}
-        )
-        serializer = self.get_serializer(cart)
-        return Response(serializer.data)
+        try:
+            cart, created = CourseCart.objects.get_or_create(
+                user=request.user,
+                status='active',
+                defaults={'total_courses': 0, 'total_amount': 0}
+            )
+            serializer = self.get_serializer(cart)
+            return Response(serializer.data)
+        except Exception as e:
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error getting active cart: {str(e)}", exc_info=True)
+            return Response(
+                {'error': 'Failed to retrieve cart', 'details': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     @action(detail=True, methods=['post'])
     def add_item(self, request, pk=None):

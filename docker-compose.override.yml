@@ -6,17 +6,19 @@ version: '3.8'
 
 services:
   backend:
-    # Use development server instead of Gunicorn
+    # Use Uvicorn ASGI server for WebSocket support
     command: >
       sh -c "python manage.py migrate &&
              python manage.py collectstatic --noinput &&
-             python manage.py runserver 0.0.0.0:8000"
+             uvicorn lms_project.asgi:application --host 0.0.0.0 --port 8000 --reload"
     # Expose backend directly for easier debugging
     ports:
       - "7001:8000"
     environment:
       - DEBUG=True
       - PYTHONDONTWRITEBYTECODE=1
+      - SOCKETIO_ENABLED=True
+      - SOCKETIO_REDIS_URL=redis://redis:6379/1
     # Enable hot-reload by mounting code as volume
     volumes:
       - ./backend:/app

@@ -139,8 +139,8 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                 bottom: false,
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: isNarrowScreen ? 12 : 32,
-                    vertical: 12,
+                    horizontal: isMobile ? 8 : (isNarrowScreen ? 12 : 32),
+                    vertical: isMobile ? 8 : 12,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -150,7 +150,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                         children: [
                           Image.asset(
                             'assets/images/logo.png',
-                            height: isMobile ? 36 : 50,
+                            height: isMobile ? 32 : 50,
                             fit: BoxFit.contain,
                             errorBuilder: (context, error, stackTrace) =>
                                 const Icon(
@@ -159,16 +159,18 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                               color: Color(0xFFF79150),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Image.asset(
-                            'assets/images/onboarding/africa_map.png',
-                            height: isMobile ? 30 : 45,
-                            fit: BoxFit.contain,
-                          ),
-                          const SizedBox(width: 16),
+                          if (!isMobile) ...[
+                            const SizedBox(width: 12),
+                            Image.asset(
+                              'assets/images/onboarding/africa_map.png',
+                              height: 45,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(width: 16),
+                          ],
 
                           // Academy Concierge — direct toggle, 30px from logo
-                          const SizedBox(width: 14),
+                          SizedBox(width: isMobile ? 8 : 14),
                           SizedBox(
                             key: _buttonKey,
                             child: _ConciergeButton(
@@ -186,7 +188,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              const SizedBox(width: 8),
+                              SizedBox(width: isMobile ? 2 : 8),
                               // Cart Icon with badge for mobile
                               if (_cartCount > 0)
                                 Stack(
@@ -231,7 +233,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                                   onPressed: widget.onCartPressed,
                                   tooltip: 'View Cart',
                                 ),
-                              const SizedBox(width: 4),
+                              SizedBox(width: isMobile ? 2 : 4),
                               if (isMobile)
                                 IconButton(
                                   icon: const Icon(Icons.login),
@@ -254,7 +256,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                                             BorderRadius.circular(20)),
                                   ),
                                 ),
-                              const SizedBox(width: 12),
+                              SizedBox(width: isMobile ? 4 : 12),
                               IconButton(
                                 icon: const Icon(Icons.menu_rounded,
                                     color: Color(0xFFF79150), size: 32),
@@ -828,21 +830,25 @@ class _ConciergeButtonState extends State<_ConciergeButton> {
               Icon(
                 widget.isOpen
                     ? Icons.close_rounded
-                    : Icons.support_agent_rounded,
+                    : ((widget.isMobile && !_hovered) ? Icons.psychology_rounded : Icons.support_agent_rounded),
                 color: Colors.white,
                 size: 18,
               ),
-              if (!widget.isMobile) ...[
+              if (!widget.isMobile || _hovered) ...[
                 const SizedBox(width: 8),
-                Text(
-                  widget.isOpen
-                      ? 'Close Concierge'
-                      : (widget.isNarrow ? 'Concierge' : 'Ask Academy Concierge'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
+                Flexible(
+                  child: Text(
+                    widget.isOpen
+                        ? 'Close Concierge'
+                        : 'Ask Academy Concierge',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ),
               ],

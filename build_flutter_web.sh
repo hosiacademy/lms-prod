@@ -6,7 +6,7 @@ cd /home/tk/lms-prod/frontend
 docker run --rm \
   -v /home/tk/lms-prod/frontend:/app \
   -w /app \
-  ghcr.io/flutter/flutter:stable \
+  ghcr.io/cirruslabs/flutter:stable \
   sh -c "flutter pub get && flutter build web --release"
 
 echo "Build complete!"

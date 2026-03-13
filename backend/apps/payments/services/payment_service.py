@@ -260,16 +260,22 @@ class PaymentService:
             )
             raise PaymentError(f"Payment initiation failed: {str(e)}")
     
-    def handle_webhook(self, provider_code: str, payload: Dict[str, Any], 
-                      headers: Dict[str, str]) -> PaymentTransaction:
+    def handle_webhook(self, provider_code: str, payload: Dict[str, Any],
+                      headers: Dict[str, str], raw_body: bytes = None) -> PaymentTransaction:
         """
         Handle incoming webhook from payment provider
         
+        CRITICAL FIXES APPLIED:
+        1. Idempotency: Checks if order already successful before processing
+        2. Row locking: Uses select_for_update() to prevent race conditions
+        3. Raw body: Accepts raw body for proper signature verification
+
         Args:
             provider_code: Provider code
             payload: Webhook payload
             headers: Webhook headers
-            
+            raw_body: Raw request body (bytes) for signature verification
+
         Returns:
             Updated payment transaction
         """
@@ -284,37 +290,61 @@ class PaymentService:
             # Get adapter without config first for signature verification
             adapter = self.get_adapter_for_provider(provider_code)
 
-            # Verify webhook signature
-            if not adapter.verify_webhook_signature(
-                json.dumps(payload, sort_keys=True).encode('utf-8'),  # <-- json is now imported
-                headers
-            ):
-                raise SignatureVerificationError("Invalid webhook signature")  # <-- SignatureVerificationError is now imported
+            # CRITICAL FIX #4: Verify signature using RAW body if provided
+            # This prevents signature verification failures due to JSON serialization differences
+            body_for_verification = raw_body if raw_body else json.dumps(payload, sort_keys=True).encode('utf-8')
+            
+            if not adapter.verify_webhook_signature(body_for_verification, headers):
+                raise SignatureVerificationError("Invalid webhook signature")
 
             # Parse webhook data
             webhook_data = adapter.parse_webhook(payload)
             reference = webhook_data.get('reference')
-            
+
             if not reference:
                 raise PaymentError("No reference found in webhook")
-            
-            # Find transaction
-            try:
-                transaction = PaymentTransaction.objects.get(
-                    provider_reference=reference,
-                    provider=provider_code,
-                )
-            except PaymentTransaction.DoesNotExist:
-                # Try to find by checkout ID or other reference
-                transaction = PaymentTransaction.objects.filter(
-                    metadata__contains={'checkout_id': reference}
-                ).first()
-                
-                if not transaction:
-                    raise PaymentError(f"Transaction not found for reference: {reference}")
-            
-            # Update transaction based on webhook
+
+            # CRITICAL FIX #3: Use select_for_update() to prevent race conditions
+            # This ensures only one webhook/process can update the transaction at a time
             with db_transaction.atomic():
+                try:
+                    transaction = PaymentTransaction.objects.select_for_update().get(
+                        provider_reference=reference,
+                        provider=provider_code,
+                    )
+                except PaymentTransaction.DoesNotExist:
+                    # Try to find by checkout ID or other reference
+                    transaction = PaymentTransaction.objects.select_for_update().filter(
+                        metadata__contains={'checkout_id': reference}
+                    ).first()
+
+                    if not transaction:
+                        raise PaymentError(f"Transaction not found for reference: {reference}")
+
+                # CRITICAL FIX #2: IDEMPOTENCY CHECK
+                # If transaction is already successful, skip processing but return OK
+                # This handles webhook retries from payment gateways
+                if transaction.status == PaymentStatus.SUCCESSFUL:
+                    logger.info(
+                        f"Webhook idempotency: Transaction {reference} already successful, skipping",
+                        extra={
+                            'transaction_id': str(transaction.id),
+                            'provider': provider_code,
+                        }
+                    )
+                    # Still update webhook metadata for audit trail
+                    transaction.metadata['webhook_received'] = {
+                        'payload': payload,
+                        'headers': headers,
+                        'parsed_data': webhook_data,
+                        'received_at': timezone.now().isoformat(),
+                    }
+                    transaction.webhook_received = True
+                    transaction.webhook_processed_at = timezone.now()
+                    transaction.save(update_fields=['metadata', 'webhook_received', 'webhook_processed_at'])
+                    return transaction
+
+                # Update transaction based on webhook
                 transaction.metadata['webhook_received'] = {
                     'payload': payload,
                     'headers': headers,
@@ -323,11 +353,11 @@ class PaymentService:
                 }
                 transaction.webhook_received = True
                 transaction.webhook_processed_at = timezone.now()
-                
+
                 # Update status based on webhook event
                 event = webhook_data.get('event', '')
                 status = webhook_data.get('status', '')
-                
+
                 if 'success' in event.lower() or 'success' in status.lower():
                     transaction.status = PaymentStatus.SUCCESSFUL
                     transaction.completed_at = timezone.now()
@@ -335,7 +365,7 @@ class PaymentService:
                     # Track success in Sentry
                     sentry_monitor.track_payment_success(transaction)
 
-                    # Trigger post-payment actions
+                    # Trigger post-payment actions (now async)
                     self._handle_successful_payment(transaction)
 
                 elif 'fail' in event.lower() or 'fail' in status.lower():
@@ -344,15 +374,15 @@ class PaymentService:
                     # Track failure in Sentry
                     error_message = webhook_data.get('error_message', status)
                     sentry_monitor.track_payment_failure(transaction, error_message)
-                    
+
                 elif 'cancel' in event.lower():
                     transaction.status = PaymentStatus.CANCELLED
-                    
+
                 elif 'refund' in event.lower():
                     transaction.status = PaymentStatus.REFUNDED
-                
+
                 transaction.save()
-                
+
                 # Log webhook processing
                 logger.info(
                     f"Webhook processed: {reference} -> {transaction.status}",
@@ -363,9 +393,9 @@ class PaymentService:
                         'status': transaction.status,
                     }
                 )
-                
+
                 return transaction
-                
+
         except Exception as e:
             logger.error(
                 f"Webhook processing failed: {str(e)}",
@@ -511,27 +541,38 @@ class PaymentService:
     
     def _handle_successful_payment(self, transaction: PaymentTransaction):
         """
-        Handle post-payment actions. 
-        Creates User account for guests and enrolls them.
+        Handle post-payment actions.
+        CRITICAL: Only updates financial state. Provisioning is done async via Celery.
+        
+        This ensures:
+        1. Payment is marked SUCCESSFUL even if external APIs fail
+        2. External API calls (AICerts, Moodle, email) are retried automatically
+        3. No database rollback due to external service failures
         """
+        from apps.payments.tasks import (
+            provision_enrollment_async,
+            send_payment_confirmation_email,
+            send_payment_confirmation_sms,
+        )
+        
         # === 1. GUEST USER CREATION ===
         user = transaction.user
         if not user:
             # Create user from transaction details
             from django.contrib.auth import get_user_model
             User = get_user_model()
-            
+
             # Try to get email from transaction fields or metadata
-            email = (transaction.individual_email or 
-                     transaction.company_email or 
+            email = (transaction.individual_email or
+                     transaction.company_email or
                      transaction.metadata.get('individual_details', {}).get('email') or
                      transaction.metadata.get('corporate_details', {}).get('contact_email') or
                      transaction.metadata.get('email'))
-                
+
             if not email:
                 logger.error(f"Cannot create user for transaction {transaction.id}: No email found")
                 return # Can't proceed without email
-                
+
             try:
                 user = User.objects.get(email=email)
             except User.DoesNotExist:
@@ -542,7 +583,7 @@ class PaymentService:
                 while User.objects.filter(username=username).exists():
                     username = f"{base_username}{counter}"
                     counter += 1
-                
+
                 # Determine name
                 full_name = transaction.individual_name or transaction.company_name or ""
                 first_name = ""
@@ -552,9 +593,9 @@ class PaymentService:
                     first_name = parts[0]
                     if len(parts) > 1:
                         last_name = ' '.join(parts[1:])
-                
+
                 user = User.objects.create_user(
-                    username=username, 
+                    username=username,
                     email=email,
                     first_name=first_name,
                     last_name=last_name
@@ -582,26 +623,45 @@ class PaymentService:
             order.save()
             logger.info(f"Order {order.tracking} marked as completed for user {user.email}")
 
-        # === 3. ENROLLMENT PROVISIONING ===
+        # === 3. ASYNC ENROLLMENT PROVISIONING ===
+        # Trigger Celery task instead of synchronous provisioning
+        # This decouples financial success from fulfillment
         enrollment_type = transaction.enrollment_type or transaction.metadata.get('enrollment_type')
         program_id = transaction.metadata.get('program_id')
         course_ids = transaction.metadata.get('course_ids', [])
 
-        # custom_selection uses course_ids (not program_id), all other types use program_id
         has_content = program_id or (enrollment_type == 'custom_selection' and course_ids)
 
         if enrollment_type and has_content:
-            try:
-                self._provision_enrollment(user, enrollment_type, program_id, transaction)
-            except Exception as e:
-                logger.error(f"Failed to provision enrollment: {str(e)}")
+            # Queue async provisioning task with automatic retries
+            provision_enrollment_async.delay(str(transaction.id))
+            logger.info(
+                f"Queued async provisioning for transaction {transaction.id}",
+                extra={
+                    'user_email': user.email if user else 'unknown',
+                    'enrollment_type': enrollment_type,
+                }
+            )
+        else:
+            logger.warning(
+                f"No enrollment data for transaction {transaction.id}, skipping provisioning",
+                extra={'enrollment_type': enrollment_type}
+            )
 
-        # Send async notifications (email + SMS)
-        self._send_payment_notifications(transaction)
+        # === 4. ASYNC NOTIFICATIONS ===
+        # Send email and SMS notifications in parallel via Celery
+        try:
+            send_payment_confirmation_email.delay(str(transaction.id))
+            send_payment_confirmation_sms.delay(str(transaction.id))
+            logger.info(f"Queued payment notifications for transaction {transaction.id}")
+        except Exception as e:
+            logger.error(f"Failed to queue notifications: {str(e)}")
+            # Don't fail - notifications are not critical
 
-        # Update instructor revenue
+        # === 5. UPDATE INSTRUCTOR REVENUE ===
+        # This is internal, can remain synchronous
         self._update_instructor_revenue(transaction)
-    
+
     def _provision_enrollment(self, user, enrollment_type, program_id, transaction):
         """
         Provision enrollment based on type.

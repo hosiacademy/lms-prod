@@ -219,7 +219,14 @@ class LiveSessionViewSet(viewsets.ModelViewSet):
         Get all sessions for the current instructor
         Organized by status
         """
-        if request.user.role_id != 2:  # Must be instructor
+        # Check if user is an instructor (has instructor_id or has sessions)
+        # Using instructor_id check as role_id is shared among all instructors
+        instructor_id = getattr(request.user, 'instructor_id', None)
+        
+        # Also check if user has any sessions assigned to them
+        has_sessions = LiveSession.objects.filter(instructor=request.user).exists()
+        
+        if not instructor_id and not has_sessions:
             return Response(
                 {'error': 'This endpoint is for instructors only'},
                 status=status.HTTP_403_FORBIDDEN
@@ -715,32 +722,55 @@ class StudentBBBViewSet(viewsets.ViewSet):
         Get all upcoming and past sessions for the current student
         """
         user_email = request.user.email
-        
+
         # Get sessions student was invited to
         invited_session_ids = SessionInvitation.objects.filter(
             email=user_email,
             status__in=['sent', 'opened', 'joined']
         ).values_list('session_id', flat=True)
-        
+
         # Get sessions student attended
         attended_session_ids = SessionAttendance.objects.filter(
             user=request.user
         ).values_list('session_id', flat=True)
-        
+
         session_ids = set(invited_session_ids) | set(attended_session_ids)
-        
+
+        # Get all enrolled courses for the student to auto-include their sessions
+        from apps.payments.models import Enrollment
+        from django.db.models import Q
+
+        enrolled_courses = Enrollment.objects.filter(
+            user=request.user,
+            status__in=['enrolled', 'completed']
+        ).values('content_type__model', 'object_id')
+
+        enrollment_q = Q(id__in=session_ids)
+
+        for enr in enrolled_courses:
+            model_name = enr['content_type__model']
+            # Map content type model to course_type in LiveSession
+            c_type = 'course'
+            if model_name == 'masterclass':
+                c_type = 'masterclass'
+            elif model_name == 'learnershipprogramme':
+                c_type = 'learnership'
+            elif model_name == 'aicertscourse':
+                c_type = 'course'
+
+            enrollment_q |= Q(course_type=c_type, course_id=enr['object_id'])
+
         # Get sessions
         upcoming = LiveSession.objects.filter(
-            id__in=session_ids,
+            enrollment_q,
             status='scheduled',
             scheduled_start__gte=timezone.now()
-        ).select_related('instructor').order_by('scheduled_start')
-        
+        ).select_related('instructor').order_by('scheduled_start').distinct()
+
         past = LiveSession.objects.filter(
-            id__in=session_ids,
+            enrollment_q,
             status__in=['live', 'ended']
-        ).select_related('instructor').order_by('-scheduled_start')[:20]
-        
+        ).select_related('instructor').order_by('-scheduled_start').distinct()[:20]        
         return Response({
             'upcoming': LiveSessionSerializer(upcoming, many=True).data,
             'past': LiveSessionSerializer(past, many=True).data,

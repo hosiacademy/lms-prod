@@ -6,6 +6,12 @@ URL routing for BBB API endpoints
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import LiveSessionViewSet, SessionRecordingViewSet, StudentBBBViewSet
+from .dashboard_views import (
+    InstructorSessionViewSet,
+    StudentSessionViewSet,
+    get_upcoming_sessions,
+    join_session,
+)
 
 # Create API router
 router = DefaultRouter()
@@ -15,9 +21,17 @@ router.register(r'sessions', LiveSessionViewSet, basename='livesession')
 router.register(r'recordings', SessionRecordingViewSet, basename='sessionrecording')
 router.register(r'student', StudentBBBViewSet, basename='student-bbb')
 
+# Dashboard ViewSets
+dashboard_router = DefaultRouter()
+dashboard_router.register(r'instructor/sessions', InstructorSessionViewSet, basename='instructor-sessions')
+dashboard_router.register(r'learner/sessions', StudentSessionViewSet, basename='learner-sessions')
+
 # URL patterns
 urlpatterns = [
     path('', include(router.urls)),
+    path('', include(dashboard_router.urls)),
+    path('sessions/upcoming/', get_upcoming_sessions, name='upcoming-sessions'),
+    path('sessions/<int:session_id>/join/', join_session, name='join-session'),
 ]
 
 # Available endpoints:

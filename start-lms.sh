@@ -6,7 +6,7 @@ echo "  Starting LMS Application"
 echo "=========================================="
 
 # Navigate to backend directory
-cd /home/takawira/lms-monorepo/backend
+cd /home/tk/lms-prod/backend
 
 # Activate virtual environment
 source venv/bin/activate
@@ -21,11 +21,12 @@ fi
 # echo "Running migrations..."
 # python manage.py migrate
 
-# Start the server
-echo "Starting Django development server..."
+# Start the server with Uvicorn (ASGI server for WebSocket support)
+echo "Starting Django ASGI server with Uvicorn..."
 echo "Access the app at: http://localhost:8000"
 echo "Admin panel at: http://localhost:8000/admin"
+echo "Socket.IO WebSocket server running on same port"
 echo "Press CTRL+C to stop the server"
 echo "=========================================="
 
-python manage.py runserver
+uvicorn lms_project.asgi:application --host 0.0.0.0 --port 8000 --reload

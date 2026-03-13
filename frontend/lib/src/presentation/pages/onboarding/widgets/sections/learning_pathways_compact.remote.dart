@@ -166,9 +166,7 @@ class _PathwayTileState extends State<_PathwayTile>
             width: widget.isNarrow
                 ? double.infinity
                 : null, // Let Expanded control width on desktop
-            height: widget.isNarrow
-                ? null
-                : 140, // Fixed height on desktop for perfect alignment
+            height: widget.isNarrow ? 120 : 140, // Fixed height on desktop and mobile for perfect alignment
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.transparent,

@@ -59,7 +59,13 @@ class _HeroCarouselSectionState extends State<HeroCarouselSection> {
   void _startAutoPlay() {
     _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
       if (_pageController.hasClients && widget.courses.isNotEmpty) {
-        final nextPage = (_currentPage + 1) % widget.courses.length;
+        final maxPages = widget.courses.isNotEmpty ? widget.courses.length * 10 : 80;
+        if (_currentPage >= maxPages - 1) {
+          _pageController.jumpToPage(0);
+          _currentPage = 0;
+          return;
+        }
+        final nextPage = _currentPage + 1;
         _pageController.animateToPage(
           nextPage,
           duration: const Duration(milliseconds: 800),

@@ -52,6 +52,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   String? _activeOverlay;
   final TextEditingController _searchController = TextEditingController();
+  final GlobalKey _pathwaysSectionKey = GlobalKey();
   bool _showLoginSheet = false;
   bool _showSplashModal = false;
   bool _isTrainingMenuVisible = false;
@@ -420,8 +421,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           ),
                         ),
                         const SizedBox(height: 32),
-                        LearningPathwaysCompact(
-                            onPathSelected: _navigateToEnrollment),
+                        KeyedSubtree(
+                          key: _pathwaysSectionKey,
+                          child: LearningPathwaysCompact(
+                              onPathSelected: _navigateToEnrollment),
+                        ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Text(
@@ -440,7 +444,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         CtaSection(
                           theme: theme,
                           colorScheme: colorScheme,
-                          onPressed: _toggleLoginSheet,
+                          onPressed: () {
+                            if (_pathwaysSectionKey.currentContext != null) {
+                              Scrollable.ensureVisible(
+                                _pathwaysSectionKey.currentContext!,
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeInOut,
+                              );
+                            }
+                          },
                         ),
 
                         /// ── FOOTER ─────────────────────────────────────────────────
