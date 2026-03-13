@@ -4,12 +4,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/config/payment_config.dart';
 import '../../../core/config/payment_sandbox_data.dart';
 import '../../../core/config/african_banks.dart';
 import 'payment_result_pages.dart';
+import 'payment_result_page.dart' as result_page;
 import 'cash_payment_instructions_page.dart';
+import '../../widgets/payment/credit_card_payment_form.dart';
+import '../../widgets/payment/mobile_money_form.dart';
+import '../../widgets/payment/qr_payment_widget.dart';
+import '../../widgets/payment/eft_payment_widget.dart';
 
 class PaymentProviderSelectionPage extends StatefulWidget {
   final String reference; // from initiatePayment
@@ -743,6 +749,15 @@ class _PaymentProviderSelectionPageState
       );
     }
 
+    // SPECIAL CASES: Show form widgets directly for card and EFT
+    if (_selectedPaymentCategory == 'card') {
+      return _buildCardForm(theme, colorScheme);
+    }
+    
+    if (_selectedPaymentCategory == 'eft') {
+      return _buildEftForm(theme, colorScheme);
+    }
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -797,7 +812,7 @@ class _PaymentProviderSelectionPageState
       );
     }
 
-    // Show providers for selected category
+    // Show providers for other categories (mobile_money, qr, cash)
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -809,6 +824,100 @@ class _PaymentProviderSelectionPageState
         ),
         const SizedBox(height: 16),
         ..._providers.map((p) => _buildProviderCard(p, theme, colorScheme)),
+      ],
+    );
+  }
+
+  /// 💳 Build Card Payment Form Widget
+  Widget _buildCardForm(ThemeData theme, ColorScheme colorScheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(
+          theme,
+          colorScheme,
+          icon: Icons.credit_card,
+          title: 'Card Payment (Credit/Debit)',
+          subtitle: 'Visa, Mastercard, American Express, Discover',
+        ),
+        const SizedBox(height: 16),
+        CreditCardPaymentForm(
+          amount: widget.amount,
+          currency: widget.currency,
+          programId: widget.programId,
+          programType: widget.programType,
+          reference: widget.reference,
+          country: widget.country,
+          enrollmentPayload: widget.enrollmentPayload,
+          onPaymentSuccess: () {
+            Navigator.pop(context);
+            result_page.PaymentResultPage.show(
+              context,
+              reference: widget.reference,
+              programId: widget.programId,
+              programType: widget.programType,
+              amount: widget.amount,
+              currency: widget.currency,
+            );
+          },
+          onPaymentError: (error) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Payment failed: $error'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  /// 🏦 Build EFT Payment Form Widget
+  Widget _buildEftForm(ThemeData theme, ColorScheme colorScheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(
+          theme,
+          colorScheme,
+          icon: Icons.account_balance,
+          title: 'EFT / Bank Transfer',
+          subtitle: 'Direct bank transfer, 24-72 hour verification',
+        ),
+        const SizedBox(height: 16),
+        EftPaymentWidget(
+          amount: widget.amount,
+          currency: widget.currency,
+          programId: widget.programId,
+          programType: widget.programType,
+          reference: widget.reference,
+          country: widget.country,
+          enrollmentPayload: widget.enrollmentPayload,
+          onPaymentSuccess: () {
+            Navigator.pop(context);
+            // Navigate to EFT-specific result page for pending verification
+            context.push(
+              '/eft-payment-result',
+              extra: {
+                'reference': widget.reference,
+                'programId': widget.programId,
+                'programType': widget.programType,
+                'amount': widget.amount,
+                'currency': widget.currency,
+                'programTitle': widget.paymentMetadata?['program_title'] as String? ?? 'Selected Program',
+              },
+            );
+          },
+          onPaymentError: (error) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('EFT initiation failed: $error'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          },
+        ),
       ],
     );
   }
@@ -886,18 +995,43 @@ class _PaymentProviderSelectionPageState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ✅ Card Payment Section - ALWAYS SHOWN
+        // ✅ Card Payment Section - ALWAYS SHOWN with Generic Form
         _buildSectionHeader(
           theme,
           colorScheme,
           icon: Icons.credit_card,
           title: 'Card Payment (Credit/Debit)',
-          subtitle: 'Visa, Mastercard, American Express',
+          subtitle: 'Visa, Mastercard, American Express, Discover',
         ),
-        if (cardProviders.isNotEmpty)
-          ...cardProviders.map((p) => _buildProviderCard(p, theme, colorScheme))
-        else
-          _buildGenericCardOption(theme, colorScheme),
+        // Show generic card payment form instead of individual providers
+        CreditCardPaymentForm(
+          amount: widget.amount,
+          currency: widget.currency,
+          programId: widget.programId,
+          programType: widget.programType,
+          reference: widget.reference,
+          country: widget.country,
+          enrollmentPayload: widget.enrollmentPayload,
+          onPaymentSuccess: () {
+            Navigator.pop(context);
+            result_page.PaymentResultPage.show(
+              context,
+              reference: widget.reference,
+              programId: widget.programId,
+              programType: widget.programType,
+              amount: widget.amount,
+              currency: widget.currency,
+            );
+          },
+          onPaymentError: (error) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Payment failed: $error'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          },
+        ),
         const SizedBox(height: 24),
         
         // ✅ Mobile Money Section (if available)
@@ -907,28 +1041,83 @@ class _PaymentProviderSelectionPageState
             colorScheme,
             icon: Icons.phone_android,
             title: 'Mobile Money',
-            subtitle: 'M-Pesa, EcoCash, MTN MoMo, etc.',
+            subtitle: 'M-Pesa, EcoCash, MTN MoMo, Airtel, Orange',
           ),
-          ...mobileMoneyProviders.map((p) => _buildProviderCard(p, theme, colorScheme)),
+          // Show mobile money form instead of individual providers
+          MobileMoneyForm(
+            amount: widget.amount,
+            currency: widget.currency,
+            programId: widget.programId,
+            programType: widget.programType,
+            reference: widget.reference,
+            country: widget.country,
+            enrollmentPayload: widget.enrollmentPayload,
+            onPaymentSuccess: () {
+              Navigator.pop(context);
+              result_page.PaymentResultPage.show(
+                context,
+                reference: widget.reference,
+                programType: widget.programType,
+                programId: widget.programId,
+                amount: widget.amount,
+                currency: widget.currency,
+                
+              );
+            },
+            onPaymentError: (error) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Payment failed: $error'),
+                  backgroundColor: Colors.red,
+                ),
+              );
+            },
+          ),
           const SizedBox(height: 24),
         ],
         
-        // ✅ EFT/Bank Transfer Section (if available)
-        if (eftProviders.isNotEmpty) ...[
-          _buildSectionHeader(
-            theme,
-            colorScheme,
-            icon: Icons.account_balance,
-            title: 'Bank Transfer / EFT',
-            subtitle: 'Select your bank for instant transfer',
-          ),
-          ...eftProviders.map((p) => _buildProviderCard(p, theme, colorScheme)),
-          const SizedBox(height: 16),
-          // Bank Selection Dropdown
-          _buildBankSelectionDropdown(theme, colorScheme),
-          const SizedBox(height: 24),
-        ],
-        
+        // ✅ EFT/Bank Transfer Section - Show EFT Widget
+        _buildSectionHeader(
+          theme,
+          colorScheme,
+          icon: Icons.account_balance,
+          title: 'EFT / Bank Transfer',
+          subtitle: 'Direct bank transfer, 24-72 hour verification',
+        ),
+        EftPaymentWidget(
+          amount: widget.amount,
+          currency: widget.currency,
+          programId: widget.programId,
+          programType: widget.programType,
+          reference: widget.reference,
+          country: widget.country,
+          enrollmentPayload: widget.enrollmentPayload,
+          onPaymentSuccess: () {
+            Navigator.pop(context);
+            // Navigate to EFT-specific result page for pending verification
+            context.push(
+              '/eft-payment-result',
+              extra: {
+                'reference': widget.reference,
+                'programId': widget.programId,
+                'programType': widget.programType,
+                'amount': widget.amount,
+                'currency': widget.currency,
+                'programTitle': widget.paymentMetadata?['program_title'] as String? ?? 'Selected Program',
+              },
+            );
+          },
+          onPaymentError: (error) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('EFT initiation failed: $error'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 24),
+
         // ✅ QR Code Section (if available)
         if (qrProviders.isNotEmpty) ...[
           _buildSectionHeader(
@@ -936,9 +1125,36 @@ class _PaymentProviderSelectionPageState
             colorScheme,
             icon: Icons.qr_code,
             title: 'QR Code Payment',
-            subtitle: 'SnapScan, Zapper',
+            subtitle: 'SnapScan, Zapper, PayFast, M-Pesa QR',
           ),
-          ...qrProviders.map((p) => _buildProviderCard(p, theme, colorScheme)),
+          // Show QR payment widget
+          QRPaymentWidget(
+            amount: widget.amount,
+            currency: widget.currency,
+            programId: widget.programId,
+            programType: widget.programType,
+            reference: widget.reference,
+            onPaymentSuccess: () {
+              Navigator.pop(context);
+              result_page.PaymentResultPage.show(
+                context,
+                reference: widget.reference,
+                programType: widget.programType,
+                programId: widget.programId,
+                amount: widget.amount,
+                currency: widget.currency,
+                
+              );
+            },
+            onPaymentError: (error) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Payment failed: $error'),
+                  backgroundColor: Colors.red,
+                ),
+              );
+            },
+          ),
           const SizedBox(height: 24),
         ],
         
