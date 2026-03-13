@@ -309,6 +309,23 @@ class ApiClient {
     return response.data;
   }
 
+  static Future<void> submitBankDetails({
+    required String reference,
+    required String bankName,
+    required String accountNumber,
+    required String accountHolder,
+    required String branchCode,
+  }) async {
+    final payload = {
+      'reference': reference,
+      'bank_name': bankName,
+      'account_number': accountNumber,
+      'account_holder': accountHolder,
+      'branch_code': branchCode,
+    };
+    await post('/api/v1/payments/eft/submit-bank-details/', data: payload);
+  }
+
   static Future<Map<String, dynamic>> initiatePaystackPayment({
     required double amount,
     required String email,
@@ -489,7 +506,7 @@ class ApiClient {
     return response.data as Map<String, dynamic>;
   }
 
-  /// Retrieves details of a provisional learnership enrollment
+   /// Retrieves details of a provisional learnership enrollment
   static Future<Map<String, dynamic>> getProvisionalLearnershipEnrollment(
     int provisionalId,
   ) async {
@@ -497,6 +514,52 @@ class ApiClient {
       '/api/v1/enrollments/provisional/$provisionalId/',
     );
 
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Calculate learnership payment plan breakdown
+  static Future<Map<String, dynamic>> calculateLearnershipPaymentPlan({
+    required int programmeId,
+    String paymentOption = 'upfront',
+    bool isCorporate = false,
+    int learnerCount = 1,
+    String currency = 'USD',
+  }) async {
+    final payload = {
+      'programme_id': programmeId,
+      'payment_option': paymentOption,
+      'is_corporate': isCorporate,
+      'learner_count': learnerCount,
+      'currency': currency,
+    };
+
+    final response = await post(
+      '/api/v1/payments/calculate-learnership-plan/',
+      data: payload,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Validate learnership payment details before initiating payment
+  static Future<Map<String, dynamic>> validateLearnershipPayment({
+    required int programmeId,
+    required String paymentOption,
+    required double paymentAmount,
+    bool isCorporate = false,
+    int learnerCount = 1,
+  }) async {
+    final payload = {
+      'programme_id': programmeId,
+      'payment_option': paymentOption,
+      'payment_amount': paymentAmount,
+      'is_corporate': isCorporate,
+      'learner_count': learnerCount,
+    };
+
+    final response = await post(
+      '/api/v1/payments/validate-learnership-payment/',
+      data: payload,
+    );
     return response.data as Map<String, dynamic>;
   }
 
@@ -725,6 +788,55 @@ class ApiClient {
   static Future<Map<String, dynamic>> getInstructorPayrollData() async {
     final response =
         await get('/api/v1/payments/admin/hr/payroll/instructors/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  // ==================== FAILED PROVISIONING ADMIN APIs ====================
+
+  /// Get failed provisioning data for admin review
+  static Future<Map<String, dynamic>> getFailedProvisioningData({
+    String status = 'all',  // all, pending_review, retry_failed, resolved
+    String days = '30',    // 7, 30, 90, all
+  }) async {
+    final response = await get(
+      '/api/v1/payments/admin/failed-provisioning/',
+      queryParameters: {
+        'status': status,
+        'days': days,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Retry provisioning for a failed transaction
+  static Future<Map<String, dynamic>> retryProvisioning({
+    required String transactionId,
+    String? notes,
+  }) async {
+    final payload = {
+      if (notes != null) 'notes': notes,
+    };
+
+    final response = await post(
+      '/api/v1/payments/admin/failed-provisioning/$transactionId/retry/',
+      data: payload,
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Mark provisioning as resolved manually
+  static Future<Map<String, dynamic>> markProvisioningResolved({
+    required String transactionId,
+    String? notes,
+  }) async {
+    final payload = {
+      if (notes != null) 'notes': notes,
+    };
+
+    final response = await post(
+      '/api/v1/payments/admin/failed-provisioning/$transactionId/mark-resolved/',
+      data: payload,
+    );
     return response.data as Map<String, dynamic>;
   }
 

@@ -8,6 +8,7 @@ from .views.payment_views import (
     PaymentCallbackView,
 )
 from .views import InitiatePaymentView
+from .views.learnership_payment_views import CalculateLearnershipPaymentPlanView, ValidateLearnershipPaymentView
 from .views.webhook_views import provider_webhook
 from .views.payment_provider_views import GetAvailablePaymentProvidersView, GetProvidersByCategoryView
 from .views.country_views import CountryProvidersView
@@ -17,10 +18,28 @@ from .api_views import (
     payment_admin_marketing_analytics,
     payment_admin_sales_analytics,
 )
+from .admin_views import (
+    get_failed_provisioning_data,
+    retry_provisioning,
+    mark_provisioning_resolved,
+    get_eft_verification_dashboard,
+    admin_verify_eft_payment,
+    admin_reject_eft_payment,
+)
 from .executive_views import (
     executive_dashboard_analytics,
     executive_financial_insights,
     executive_country_comparison,
+)
+from .views.eft_views import (
+    initiate_eft_payment,
+    submit_bank_details,
+    check_eft_status,
+    upload_proof_of_payment,
+    get_pending_eft_payments,
+    verify_eft_payment,
+    reject_eft_payment,
+    get_eft_statistics,
 )
 
 urlpatterns = [
@@ -140,4 +159,95 @@ urlpatterns = [
         executive_country_comparison,
         name='executive-country-comparison',
     ),
+
+    # Failed Provisioning Admin APIs
+    path(
+        'admin/failed-provisioning/',
+        get_failed_provisioning_data,
+        name='failed-provisioning-data',
+    ),
+    path(
+        'admin/failed-provisioning/<str:transaction_id>/retry/',
+        retry_provisioning,
+        name='retry-provisioning',
+    ),
+    path(
+        'admin/failed-provisioning/<str:transaction_id>/mark-resolved/',
+        mark_provisioning_resolved,
+        name='mark-provisioning-resolved',
+    ),
+
+    # EFT/Bank Transfer Endpoints
+    path(
+        'eft/initiate/',
+        initiate_eft_payment,
+        name='initiate-eft-payment',
+    ),
+    path(
+        'eft/submit-bank-details/',
+        submit_bank_details,
+        name='submit-bank-details',
+    ),
+    path(
+        'eft/status/<str:reference>/',
+        check_eft_status,
+        name='check-eft-status',
+    ),
+    path(
+        'eft/upload-pop/<str:reference>/',
+        upload_proof_of_payment,
+        name='upload-proof-of-payment',
+    ),
+    
+    # EFT Admin Endpoints
+    path(
+        'eft/admin/pending/',
+        get_pending_eft_payments,
+        name='get-pending-eft-payments',
+    ),
+    path(
+        'eft/admin/verify/',
+        verify_eft_payment,
+        name='verify-eft-payment',
+    ),
+    path(
+        'eft/admin/reject/',
+        reject_eft_payment,
+        name='reject-eft-payment',
+    ),
+    path(
+        'eft/admin/statistics/',
+        get_eft_statistics,
+        name='get-eft-statistics',
+    ),
+    
+    # EFT Admin Verification (Admin Views)
+    path(
+        'admin/eft/dashboard/',
+        get_eft_verification_dashboard,
+        name='eft-verification-dashboard',
+    ),
+    path(
+        'admin/eft/verify/<str:reference>/',
+        admin_verify_eft_payment,
+        name='admin-verify-eft',
+    ),
+    path(
+        'admin/eft/reject/<str:reference>/',
+        admin_reject_eft_payment,
+        name='admin-reject-eft',
+    ),
+    
+    # Learnership Payment Calculation
+    path(
+        'calculate-learnership-plan/',
+        CalculateLearnershipPaymentPlanView.as_view(),
+        name='calculate-learnership-payment-plan',
+    ),
+    path(
+        'validate-learnership-payment/',
+        ValidateLearnershipPaymentView.as_view(),
+        name='validate-learnership-payment',
+    ),
 ]
+

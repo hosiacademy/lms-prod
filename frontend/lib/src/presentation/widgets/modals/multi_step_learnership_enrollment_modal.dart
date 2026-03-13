@@ -30,6 +30,7 @@ import '../../blocs/student_portal/location_bloc.dart';
 import '../../widgets/student_portal/cascading_location_dropdowns.dart';
 import '../../widgets/enrollment/company_enrollment_form.dart';
 import '../../../data/models/location.dart' as location_models;
+import '../../pages/payment/payment_provider_selection_page.dart';
 
 class MultiStepLearnershipEnrollmentModal extends StatefulWidget {
   final Learnership learnership;
@@ -1400,6 +1401,8 @@ class _MultiStepLearnershipEnrollmentModalState
         ),
         const SizedBox(height: 24),
         _buildLearnershipInfoCard(colors),
+        const SizedBox(height: 16),
+        _buildCertificationTrackBreakdown(theme, colors),
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(16),
@@ -1547,6 +1550,277 @@ class _MultiStepLearnershipEnrollmentModalState
     );
   }
 
+  Widget _buildCertificationTrackBreakdown(ThemeData theme, ColorScheme colors) {
+    final track = widget.learnership.certificationTrack;
+    if (track == null) return const SizedBox.shrink();
+
+    final currencyService = CurrencyService.instance;
+    
+    return Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.school, color: colors.primary, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Certification Pathway',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                      Text(
+                        track.name,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onPrimaryContainer.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          
+          // Phase breakdown
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildPhaseSection(
+                  theme,
+                  colors,
+                  currencyService,
+                  'Phase 1 – Foundation',
+                  'phase_1_foundation',
+                  track,
+                ),
+                const SizedBox(height: 16),
+                _buildPhaseSection(
+                  theme,
+                  colors,
+                  currencyService,
+                  'Phase 2 – Vendor Spec',
+                  'phase_2_vendor_spec',
+                  track,
+                ),
+                const SizedBox(height: 16),
+                _buildPhaseSection(
+                  theme,
+                  colors,
+                  currencyService,
+                  'Phase 3 – Practical/Readiness',
+                  'phase_3_practical',
+                  track,
+                ),
+              ],
+            ),
+          ),
+          
+          // Cost summary
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer.withValues(alpha: 0.3),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+              border: Border(
+                top: BorderSide(color: colors.outlineVariant),
+              ),
+            ),
+            child: Column(
+              children: [
+                _buildCostRow(
+                  theme,
+                  colors,
+                  'Total Certification Cost',
+                  track.formattedTotalCertCost ??
+                      currencyService.formatUSDAmount(track.totalCertCost),
+                ),
+                const SizedBox(height: 8),
+                _buildCostRow(
+                  theme,
+                  colors,
+                  'Platform Access (12 months)',
+                  track.formattedPlatformCost ??
+                      currencyService.formatUSDAmount(track.platformCost),
+                ),
+                _buildCostRow(
+                  theme,
+                  colors,
+                  'Instructor Support (12 months)',
+                  track.formattedInstructorCost ??
+                      currencyService.formatUSDAmount(track.instructorCost),
+                ),
+                const Divider(height: 24),
+                _buildCostRow(
+                  theme,
+                  colors,
+                  'Total Cost (50% markup)',
+                  track.formattedSalesPrice ??
+                      currencyService.formatUSDAmount(track.salesPrice),
+                  isTotal: true,
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.secondaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Monthly Payment:',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.onSecondaryContainer,
+                        ),
+                      ),
+                      Text(
+                        track.formattedMonthlyPrice ??
+                            currencyService.formatUSDAmount(track.monthlyPrice),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhaseSection(
+    ThemeData theme,
+    ColorScheme colors,
+    CurrencyService currencyService,
+    String phaseTitle,
+    String phaseKey,
+    CertificationTrack track,
+  ) {
+    final items = track.getPhaseItems(phaseKey);
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final phaseTotal = track.getPhaseTotal(phaseKey);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              phaseTitle,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colors.primary,
+              ),
+            ),
+            Text(
+              currencyService.formatUSDAmount(phaseTotal),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colors.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ...items.map((item) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (item.description.isNotEmpty)
+                      Text(
+                        item.description,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurface.withValues(alpha: 0.6),
+                          fontSize: 11,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Text(
+                item.formattedCertCost ??
+                    currencyService.formatUSDAmount(item.certCost),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        )),
+      ],
+    );
+  }
+
+  Widget _buildCostRow(
+    ThemeData theme,
+    ColorScheme colors,
+    String label,
+    String amount, {
+    bool isTotal = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
+              color: isTotal ? colors.primary : colors.onSurface,
+            ),
+          ),
+          Text(
+            amount,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
+              color: isTotal ? colors.primary : colors.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildReviewRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1635,7 +1909,7 @@ class _MultiStepLearnershipEnrollmentModalState
                   )
                 : Icon(isLastStep ? Icons.check : Icons.arrow_forward),
             label: Text(
-              isLastStep ? 'Submit Enrollment' : 'Next',
+              isLastStep ? 'Proceed to Payment' : 'Next',
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.primary,
@@ -1778,38 +2052,71 @@ class _MultiStepLearnershipEnrollmentModalState
         };
       }).toList();
 
-      // Create corporate enrollment
+      // Calculate payment amounts (corporate always uses installments)
+      final totalAmount = _calculateTotalAmount();
+      final depositAmount = _calculateDeposit();
+      final adminFee = depositAmount * 0.05; // 5% admin fee on deposit
+      final paymentAmount = depositAmount + adminFee; // Initial payment
+
+      // Build corporate enrollment data for payment metadata
       final enrollmentData = {
         'enrollment_type': 'learnership',
-        'training_id': widget.learnership.id,
+        'programme_id': widget.learnership.id,
         'is_corporate': true,
         'company': _companyData,
         'learners': learnersData,
         'payment_option': 'installments', // Corporate always uses installments
-        'deposit_amount': _calculateDeposit(),
+        'payment_plan_type': 'deposit_debit',
+        'payment_status': 'partial_paid',
+        'total_amount': totalAmount,
+        'deposit_amount': depositAmount,
+        'admin_fee': adminFee,
+        'monthly_installment': _calculateMonthlyInstallment(),
+        'installments_remaining': widget.learnership.durationMonths,
         'currency': widget.learnership.currency ?? 'USD',
       };
 
-      // Submit to backend
-      final response = await ApiClient.post(
-        '/api/v1/learnerships/enrollments/corporate/',
-        data: enrollmentData,
+      // Build metadata for payment initiation
+      final metadata = {
+        'programme_id': widget.learnership.id.toString(),
+        'programme_title': widget.learnership.title,
+        'programme_role': widget.learnership.role ?? 'SOC Analyst',
+        'enrollment_data': enrollmentData,
+        'payment_option': 'installments',
+        'is_corporate': true,
+        'learner_count': _corporateLearners.length,
+        'currency': widget.learnership.currency ?? 'USD',
+      };
+
+      // Initiate payment flow
+      final response = await ApiClient.initiatePayment(
+        programId: widget.learnership.id.toString(),
+        type: 'learnership',
+        amount: paymentAmount,
+        metadata: metadata,
       );
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Corporate enrollment submitted! Invitation emails will be sent to learners.'),
-          backgroundColor: Colors.green,
-        ),
+      // Navigate to payment selection page
+      await PaymentProviderSelectionPage.show(
+        context,
+        reference: response['reference'] as String,
+        amount: paymentAmount,
+        currency: widget.learnership.currency ?? 'USD',
+        country: 'ZA', // Default, could be from company country
+        programId: widget.learnership.id.toString(),
+        programType: 'learnership',
+        paymentMetadata: {'programme_id': widget.learnership.id.toString()},
+        enrollmentPayload: metadata,
       );
 
+      // Close modal after payment flow starts
       Navigator.of(context).pop();
       widget.onEnrollmentComplete?.call();
     } catch (e) {
       if (!mounted) return;
-      _showError('Failed to submit enrollment: $e');
+      _showError('Failed to start payment: $e');
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -1865,10 +2172,10 @@ class _MultiStepLearnershipEnrollmentModalState
           amountPaid = totalAmount;
       }
 
-      // Create individual enrollment payload matching backend Enrollment model
+      // Build enrollment data for payment metadata
       final enrollmentData = {
-        'enrollment_type': 'individual',  // Fixed: 'individual' not 'learnership'
-        'programme': widget.learnership.id,  // Fixed: use 'programme' not 'training_id' for learnerships
+        'enrollment_type': 'individual',
+        'programme': widget.learnership.id,
         'is_corporate': false,
         'payment_plan_type': paymentPlanType,
         'payment_option': _paymentOption,
@@ -1973,35 +2280,55 @@ class _MultiStepLearnershipEnrollmentModalState
         'evidence': evidenceData,
       };
 
-      // Submit to backend
-      final response = await ApiClient.post(
-        '/api/v1/learnerships/enrollments/',
-        data: enrollmentData,
+      // Calculate payment amount based on option
+      double paymentAmount = 0.0;
+      if (_paymentOption == 'upfront') {
+        paymentAmount = totalAmount;
+      } else if (_paymentOption == 'installments') {
+        paymentAmount = depositAmount + adminFee; // Deposit + admin fee
+      }
+      // Cash: paymentAmount remains 0
+
+      // Build metadata for payment initiation
+      final metadata = {
+        'programme_id': widget.learnership.id.toString(),
+        'programme_title': widget.learnership.title,
+        'programme_role': widget.learnership.role ?? 'SOC Analyst',
+        'enrollment_data': enrollmentData,
+        'payment_option': _paymentOption,
+        'is_corporate': false,
+        'currency': widget.learnership.currency ?? 'USD',
+      };
+
+      // Initiate payment flow
+      final response = await ApiClient.initiatePayment(
+        programId: widget.learnership.id.toString(),
+        type: 'learnership',
+        amount: paymentAmount,
+        metadata: metadata,
       );
 
       if (!mounted) return;
 
-      String successMessage;
-      if (_paymentOption == 'cash') {
-        successMessage = 'Enrollment submitted! Please make payment at our office within 14 days. You can upload prerequisites while payment is pending.';
-      } else if (_paymentOption == 'installments') {
-        successMessage = 'Enrollment submitted! Debit order will be set up. You can upload prerequisites while payment is being processed.';
-      } else {
-        successMessage = 'Enrollment submitted! Your prerequisites will be reviewed once payment is confirmed.';
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(successMessage),
-          backgroundColor: Colors.green,
-        ),
+      // Navigate to payment selection page
+      await PaymentProviderSelectionPage.show(
+        context,
+        reference: response['reference'] as String,
+        amount: paymentAmount,
+        currency: widget.learnership.currency ?? 'USD',
+        country: _individualLearnerData.selectedCountry?.code ?? 'ZA',
+        programId: widget.learnership.id.toString(),
+        programType: 'learnership',
+        paymentMetadata: {'programme_id': widget.learnership.id.toString()},
+        enrollmentPayload: metadata,
       );
 
+      // Close modal after payment flow starts
       Navigator.of(context).pop();
       widget.onEnrollmentComplete?.call();
     } catch (e) {
       if (!mounted) return;
-      _showError('Failed to submit enrollment: $e');
+      _showError('Failed to start payment: $e');
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
