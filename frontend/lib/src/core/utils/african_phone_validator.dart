@@ -66,6 +66,11 @@ class AfricanPhoneValidator {
     return africanPhoneInfo[countryCode.toUpperCase()];
   }
 
+  // List of supported country codes
+  static List<String> get supportedCountries {
+    return africanPhoneInfo.keys.toList();
+  }
+
   // Get phone number pattern for validation - SIMPLE VERSION
   static String? getPhonePattern(String countryCode) {
     final info = getInfoForCountry(countryCode);

@@ -513,3 +513,393 @@ def send_payment_notifications(transaction_id: str, include_sms: bool = True):
         f"Payment notifications queued for transaction {transaction_id}",
         extra={'include_sms': include_sms}
     )
+
+
+# ============================================================================
+# EFT PAYMENT NOTIFICATION TASKS
+# ============================================================================
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def send_eft_initiated_email(self, transaction_id: str):
+    """
+    Send email notification when EFT payment is initiated.
+    Includes bank details and payment instructions.
+
+    Args:
+        transaction_id: UUID of the payment transaction
+    """
+    try:
+        from apps.payments.models import PaymentTransaction
+        from django.core.mail import EmailMultiAlternatives
+        from django.template.loader import render_to_string
+        from django.utils.html import strip_tags
+
+        # Get transaction
+        transaction = PaymentTransaction.objects.get(id=transaction_id)
+
+        # Get user details
+        user_email = transaction.individual_email or (transaction.user.email if transaction.user else None)
+        user_name = transaction.individual_name or (transaction.user.get_full_name() if transaction.user else 'Valued Customer')
+
+        if not user_email:
+            logger.warning(f"No email for transaction {transaction_id} - skipping EFT initiated email")
+            return {'success': False, 'error': 'No email address'}
+
+        # Get bank details from settings
+        bank_details = {
+            'bank_name': getattr(settings, 'COMPANY_BANK_NAME', 'FNB Business'),
+            'account_number': getattr(settings, 'COMPANY_ACCOUNT_NUMBER', '123456789'),
+            'account_name': getattr(settings, 'COMPANY_ACCOUNT_NAME', 'HosiTech LMS (Pty) Ltd'),
+            'branch_code': getattr(settings, 'COMPANY_BRANCH_CODE', '250655'),
+            'account_type': getattr(settings, 'COMPANY_ACCOUNT_TYPE', 'Current Account'),
+            'reference': transaction.provider_reference,
+        }
+
+        # Prepare email context
+        context = {
+            'user_name': user_name,
+            'reference': transaction.provider_reference,
+            'amount': float(transaction.amount),
+            'currency': transaction.currency,
+            'bank_details': bank_details,
+            'program_type': transaction.metadata.get('program_type', 'Program'),
+            'program_title': transaction.metadata.get('program_title', 'Selected Program'),
+            'expires_at': timezone.now() + timedelta(hours=72),
+            'support_email': settings.DEFAULT_FROM_EMAIL,
+            'support_phone': getattr(settings, 'SUPPORT_PHONE', '+27 11 234 5678'),
+        }
+
+        # Render email template
+        html_content = render_to_string(
+            'notifications/emails/eft_initiated.html',
+            context
+        )
+        text_content = strip_tags(html_content)
+
+        # Create email
+        subject = f"EFT Payment Instructions - Reference: {transaction.provider_reference}"
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user_email],
+        )
+        email.attach_alternative(html_content, "text/html")
+        email.send(fail_silently=False)
+
+        logger.info(
+            f"EFT initiated email sent to {user_email}",
+            extra={
+                'transaction_id': str(transaction_id),
+                'reference': transaction.provider_reference,
+            }
+        )
+
+        return {'success': True, 'email': user_email}
+
+    except PaymentTransaction.DoesNotExist:
+        logger.error(f"Transaction {transaction_id} not found")
+        return {'success': False, 'error': 'Transaction not found'}
+
+    except Exception as e:
+        logger.error(f"Failed to send EFT initiated email: {str(e)}", exc_info=True)
+        try:
+            raise self.retry(exc=e)
+        except self.MaxRetriesExceededError:
+            logger.error(f"Max retries exceeded for EFT email {transaction_id}")
+            return {'success': False, 'error': str(e)}
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def send_eft_initiated_sms(self, transaction_id: str):
+    """
+    Send SMS notification when EFT payment is initiated.
+
+    Args:
+        transaction_id: UUID of the payment transaction
+    """
+    try:
+        from apps.payments.models import PaymentTransaction
+        from apps.payments.services.sms_service import sms_service
+
+        # Get transaction
+        transaction = PaymentTransaction.objects.get(id=transaction_id)
+
+        # Get phone number
+        phone_number = transaction.individual_phone or (getattr(transaction.user, 'phone_number', None) if transaction.user else None)
+
+        if not phone_number:
+            logger.warning(f"No phone number for transaction {transaction_id} - skipping SMS")
+            return {'success': False, 'error': 'No phone number'}
+
+        # Prepare SMS message
+        message = (
+            f"Hosi Academy: EFT Payment initiated. "
+            f"Ref: {transaction.provider_reference}. "
+            f"Amount: {transaction.currency} {float(transaction.amount):.2f}. "
+            f"Bank details sent to your email. "
+            f"Payment due within 72 hours. "
+            f"Questions? Call +27 11 234 5678"
+        )
+
+        # Send SMS
+        result = sms_service.send_sms(to_number=phone_number, message=message)
+
+        if result['success']:
+            logger.info(
+                f"EFT initiated SMS sent to {phone_number}",
+                extra={
+                    'transaction_id': str(transaction_id),
+                    'reference': transaction.provider_reference,
+                }
+            )
+        else:
+            logger.warning(f"Failed to send EFT SMS: {result['error']}")
+
+        return result
+
+    except PaymentTransaction.DoesNotExist:
+        logger.error(f"Transaction {transaction_id} not found")
+        return {'success': False, 'error': 'Transaction not found'}
+
+    except Exception as e:
+        logger.error(f"Failed to send EFT initiated SMS: {str(e)}", exc_info=True)
+        try:
+            raise self.retry(exc=e)
+        except self.MaxRetriesExceededError:
+            logger.error(f"Max retries exceeded for EFT SMS {transaction_id}")
+            return {'success': False, 'error': str(e)}
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def send_eft_verified_email(self, transaction_id: str):
+    """
+    Send email notification when EFT payment is verified.
+
+    Args:
+        transaction_id: UUID of the payment transaction
+    """
+    try:
+        from apps.payments.models import PaymentTransaction
+        from django.core.mail import EmailMultiAlternatives
+        from django.template.loader import render_to_string
+        from django.utils.html import strip_tags
+
+        transaction = PaymentTransaction.objects.get(id=transaction_id)
+
+        user_email = transaction.individual_email or (transaction.user.email if transaction.user else None)
+        user_name = transaction.individual_name or (transaction.user.get_full_name() if transaction.user else 'Valued Customer')
+
+        if not user_email:
+            return {'success': False, 'error': 'No email address'}
+
+        context = {
+            'user_name': user_name,
+            'reference': transaction.provider_reference,
+            'amount': float(transaction.amount),
+            'currency': transaction.currency,
+            'verified_at': transaction.completed_at,
+            'program_type': transaction.metadata.get('program_type', 'Program'),
+            'program_title': transaction.metadata.get('program_title', 'Selected Program'),
+            'support_email': settings.DEFAULT_FROM_EMAIL,
+        }
+
+        html_content = render_to_string(
+            'notifications/emails/eft_verified.html',
+            context
+        )
+        text_content = strip_tags(html_content)
+
+        subject = f"✅ Payment Verified - {transaction.provider_reference}"
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user_email],
+        )
+        email.attach_alternative(html_content, "text/html")
+        email.send(fail_silently=False)
+
+        logger.info(f"EFT verified email sent to {user_email}", extra={'transaction_id': str(transaction_id)})
+        return {'success': True, 'email': user_email}
+
+    except Exception as e:
+        logger.error(f"Failed to send EFT verified email: {str(e)}", exc_info=True)
+        try:
+            raise self.retry(exc=e)
+        except self.MaxRetriesExceededError:
+            return {'success': False, 'error': str(e)}
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def send_eft_verified_sms(self, transaction_id: str):
+    """
+    Send SMS notification when EFT payment is verified.
+
+    Args:
+        transaction_id: UUID of the payment transaction
+    """
+    try:
+        from apps.payments.models import PaymentTransaction
+        from apps.payments.services.sms_service import sms_service
+
+        transaction = PaymentTransaction.objects.get(id=transaction_id)
+        phone_number = transaction.individual_phone or (getattr(transaction.user, 'phone_number', None) if transaction.user else None)
+
+        if not phone_number:
+            return {'success': False, 'error': 'No phone number'}
+
+        message = (
+            f"Hosi Academy: Payment verified! "
+            f"Ref: {transaction.provider_reference}. "
+            f"Amount: {transaction.currency} {float(transaction.amount):.2f}. "
+            f"Your enrollment is now confirmed. "
+            f"Access your course at portal.hosiacademy.africa"
+        )
+
+        result = sms_service.send_sms(to_number=phone_number, message=message)
+
+        if result['success']:
+            logger.info(f"EFT verified SMS sent to {phone_number}", extra={'transaction_id': str(transaction_id)})
+
+        return result
+
+    except Exception as e:
+        logger.error(f"Failed to send EFT verified SMS: {str(e)}", exc_info=True)
+        try:
+            raise self.retry(exc=e)
+        except self.MaxRetriesExceededError:
+            return {'success': False, 'error': str(e)}
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def send_eft_rejected_email(self, transaction_id: str, rejection_reason: str):
+    """
+    Send email notification when EFT payment is rejected.
+
+    Args:
+        transaction_id: UUID of the payment transaction
+        rejection_reason: Reason for rejection
+    """
+    try:
+        from apps.payments.models import PaymentTransaction
+        from django.core.mail import EmailMultiAlternatives
+        from django.template.loader import render_to_string
+        from django.utils.html import strip_tags
+
+        transaction = PaymentTransaction.objects.get(id=transaction_id)
+
+        user_email = transaction.individual_email or (transaction.user.email if transaction.user else None)
+        user_name = transaction.individual_name or (transaction.user.get_full_name() if transaction.user else 'Valued Customer')
+
+        if not user_email:
+            return {'success': False, 'error': 'No email address'}
+
+        context = {
+            'user_name': user_name,
+            'reference': transaction.provider_reference,
+            'amount': float(transaction.amount),
+            'currency': transaction.currency,
+            'rejection_reason': rejection_reason,
+            'support_email': settings.DEFAULT_FROM_EMAIL,
+            'support_phone': getattr(settings, 'SUPPORT_PHONE', '+27 11 234 5678'),
+        }
+
+        html_content = render_to_string(
+            'notifications/emails/eft_rejected.html',
+            context
+        )
+        text_content = strip_tags(html_content)
+
+        subject = f"⚠️ Payment Issue - {transaction.provider_reference}"
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user_email],
+        )
+        email.attach_alternative(html_content, "text/html")
+        email.send(fail_silently=False)
+
+        logger.info(f"EFT rejected email sent to {user_email}", extra={'transaction_id': str(transaction_id)})
+        return {'success': True, 'email': user_email}
+
+    except Exception as e:
+        logger.error(f"Failed to send EFT rejected email: {str(e)}", exc_info=True)
+        try:
+            raise self.retry(exc=e)
+        except self.MaxRetriesExceededError:
+            return {'success': False, 'error': str(e)}
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def send_eft_rejected_sms(self, transaction_id: str, rejection_reason: str):
+    """
+    Send SMS notification when EFT payment is rejected.
+
+    Args:
+        transaction_id: UUID of the payment transaction
+        rejection_reason: Reason for rejection
+    """
+    try:
+        from apps.payments.models import PaymentTransaction
+        from apps.payments.services.sms_service import sms_service
+
+        transaction = PaymentTransaction.objects.get(id=transaction_id)
+        phone_number = transaction.individual_phone or (getattr(transaction.user, 'phone_number', None) if transaction.user else None)
+
+        if not phone_number:
+            return {'success': False, 'error': 'No phone number'}
+
+        message = (
+            f"Hosi Academy: Payment issue. "
+            f"Ref: {transaction.provider_reference}. "
+            f"Reason: {rejection_reason[:50]}. "
+            f"Please contact support: +27 11 234 5678"
+        )
+
+        result = sms_service.send_sms(to_number=phone_number, message=message)
+
+        if result['success']:
+            logger.info(f"EFT rejected SMS sent to {phone_number}", extra={'transaction_id': str(transaction_id)})
+
+        return result
+
+    except Exception as e:
+        logger.error(f"Failed to send EFT rejected SMS: {str(e)}", exc_info=True)
+        try:
+            raise self.retry(exc=e)
+        except self.MaxRetriesExceededError:
+            return {'success': False, 'error': str(e)}
+
+
+@shared_task
+def send_eft_notifications(transaction_id: str, notification_type: str, rejection_reason: str = None):
+    """
+    Send EFT notifications (email + SMS) based on notification type.
+
+    Args:
+        transaction_id: UUID of the payment transaction
+        notification_type: One of 'initiated', 'verified', 'rejected'
+        rejection_reason: Required if notification_type is 'rejected'
+    """
+    if notification_type == 'initiated':
+        send_eft_initiated_email.delay(transaction_id)
+        send_eft_initiated_sms.delay(transaction_id)
+    elif notification_type == 'verified':
+        send_eft_verified_email.delay(transaction_id)
+        send_eft_verified_sms.delay(transaction_id)
+    elif notification_type == 'rejected':
+        if not rejection_reason:
+            logger.error(f"Rejection reason required for rejected notification {transaction_id}")
+            return
+        send_eft_rejected_email.delay(transaction_id, rejection_reason)
+        send_eft_rejected_sms.delay(transaction_id, rejection_reason)
+    else:
+        logger.error(f"Unknown notification type: {notification_type}")
+
+    logger.info(
+        f"EFT notifications queued for transaction {transaction_id}",
+        extra={'notification_type': notification_type}
+    )
+

@@ -348,47 +348,6 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                       ),
                       const SizedBox(height: 20),
 
-                      // Academy Concierge
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pop(context);
-                          _toggleConcierge();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [
-                                AppTheme.hosiMidnight,
-                                AppTheme.hosiBrown
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.support_agent_rounded,
-                                  color: Colors.white, size: 24),
-                              const SizedBox(width: 12),
-                              Text(
-                                'Ask Academy Concierge',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
-                                    ?.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700),
-                              ),
-                              const Spacer(),
-                              const Icon(Icons.arrow_forward_ios_rounded,
-                                  color: Colors.white70, size: 16),
-                            ],
-                          ),
-                        ),
-                      ).animate().fadeIn(delay: 100.ms).slideY(begin: -0.1),
-                      const SizedBox(height: 16),
-
                       // Theme toggle
                       Consumer<ThemeService>(
                         builder: (context, themeService, child) {

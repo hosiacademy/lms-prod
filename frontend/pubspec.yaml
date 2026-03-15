@@ -64,6 +64,14 @@ dependencies:
   # URL launching
   url_launcher: ^6.3.0
 
+  # Card input formatting
+  mask_text_input_formatter: ^2.9.0
+
+  # QR Code support
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^3.5.5
+  image_gallery_saver: ^2.0.3
+
   # Voice & permissions
   speech_to_text: ^7.0.0
   flutter_tts: ^4.2.5
@@ -84,6 +92,9 @@ dependencies:
   share_plus: ^10.0.0
 
   web: ^1.1.1
+
+  # Error tracking & monitoring
+  sentry_flutter: ^8.3.0
 
 dev_dependencies:
   flutter_test:

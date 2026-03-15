@@ -197,7 +197,7 @@ class _PathwayTileState extends State<_PathwayTile>
                 Flexible(
                   child: Text(
                     widget.pathway.title,
-                    style: TextStyle(fontFamily: 'Poppins', 
+                    style: TextStyle( 
                       color: theme.colorScheme.onSurface,
                       fontWeight: FontWeight.w800,
                       fontSize: widget.isNarrow ? 14 : 15,

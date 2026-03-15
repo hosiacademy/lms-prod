@@ -40,6 +40,7 @@ class LearnershipProgramme(models.Model):
     is_funded = models.BooleanField(default=False)
     is_featured = models.BooleanField(default=False)
     active = models.BooleanField(default=True)
+    is_offered = models.BooleanField(default=True, help_text="Whether this learnership is currently offered to the public. If False, hidden from frontend but still selectable in backend.")
     image_url = models.URLField(blank=True, null=True)
     skills = models.JSONField(default=list, blank=True)
     modules = models.JSONField(default=list, blank=True)

@@ -260,7 +260,6 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
                         'Welcome Back!',
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w700,
-                          fontFamily: 'Poppins',
                           color: colorScheme.onSurface,
                         ),
                       ),

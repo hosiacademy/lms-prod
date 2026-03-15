@@ -111,7 +111,7 @@ class _AICERTSEnrollmentOverlayState extends State<AICERTSEnrollmentOverlay> {
                     children: [
                       Text(
                         'AICERTS Enrollment Cart',
-                        style: TextStyle(fontFamily: 'Poppins', 
+                        style: TextStyle( 
                           fontWeight: FontWeight.w800,
                           fontSize: 18,
                           color: colors.onSurface,
@@ -223,7 +223,7 @@ class _AICERTSEnrollmentOverlayState extends State<AICERTSEnrollmentOverlay> {
                       ),
                       child: Text(
                         'Proceed to Enrollment',
-                        style: TextStyle(fontFamily: 'Poppins', 
+                        style: TextStyle( 
                             fontWeight: FontWeight.w700, fontSize: 16),
                       ),
                     ),

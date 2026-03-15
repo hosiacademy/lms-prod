@@ -22,6 +22,16 @@ class InstructorProfile {
   final int currentCourseCount;
   final double utilizationRate;
 
+  // HR Admin Assignment Fields
+  final int? hrAdminId;
+  final String? hrAdminCode;
+  final String? hrAdminName;
+  final DateTime? assignmentDate;
+  final String? assignmentType; // 'country_based', 'specialization', 'performance', 'manual', 'auto'
+  final int? assignmentCountryId;
+  final String? assignmentCountryName;
+  final String? assignmentNotes;
+
   InstructorProfile({
     required this.id,
     required this.instructorId,
@@ -40,6 +50,14 @@ class InstructorProfile {
     this.maxCourses = 0,
     this.currentCourseCount = 0,
     this.utilizationRate = 0.0,
+    this.hrAdminId,
+    this.hrAdminCode,
+    this.hrAdminName,
+    this.assignmentDate,
+    this.assignmentType,
+    this.assignmentCountryId,
+    this.assignmentCountryName,
+    this.assignmentNotes,
   });
 
   factory InstructorProfile.fromJson(Map<String, dynamic> json) {
@@ -61,6 +79,14 @@ class InstructorProfile {
       maxCourses: json['max_courses'] ?? 0,
       currentCourseCount: json['current_course_count'] ?? 0,
       utilizationRate: _parseDouble(json['utilization_rate']),
+      hrAdminId: json['hr_admin_id'],
+      hrAdminCode: json['hr_admin_code'],
+      hrAdminName: json['hr_admin_name'],
+      assignmentDate: json['assignment_date'] != null ? DateTime.tryParse(json['assignment_date']) : null,
+      assignmentType: json['assignment_type'],
+      assignmentCountryId: json['assignment_country_id'],
+      assignmentCountryName: json['assignment_country_name'],
+      assignmentNotes: json['assignment_notes'],
     );
   }
 
@@ -91,8 +117,19 @@ class InstructorProfile {
       'max_courses': maxCourses,
       'current_course_count': currentCourseCount,
       'utilization_rate': utilizationRate,
+      'hr_admin_id': hrAdminId,
+      'hr_admin_code': hrAdminCode,
+      'hr_admin_name': hrAdminName,
+      'assignment_date': assignmentDate?.toIso8601String(),
+      'assignment_type': assignmentType,
+      'assignment_country_id': assignmentCountryId,
+      'assignment_country_name': assignmentCountryName,
+      'assignment_notes': assignmentNotes,
     };
   }
+
+  bool get hasHrAdminAssignment => hrAdminId != null;
+  String get hrAdminDisplayText => hrAdminName ?? hrAdminCode ?? 'Unassigned';
 }
 
 /// Instructor Course - represents a course assigned to an instructor

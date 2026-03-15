@@ -126,7 +126,7 @@ class Command(BaseCommand):
                     'venue_platform': venue,
                     'instructor_name': 'Hosi Academy Team',
                     'client_company_name': client_company,
-                    'portal_url': 'http://154.66.211.3:7000/student/dashboard/',
+                    'portal_url': 'https://www.hosiacademy.africa/student/dashboard/',
                     'certification': curriculum['certification'],
                     'target_audience': curriculum['target_audience'],
                     'daily_schedule_text': curriculum['daily_schedule_text'],

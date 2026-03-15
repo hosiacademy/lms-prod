@@ -7,6 +7,8 @@ from .models import (
     PrerequisiteEvidence,
     EnrollmentStatusHistory,
     EnrollmentStatus,
+    CertificationTrack,
+    CertificationItem,
 )
 from apps.users.models import User
 from apps.payments.serializer_fields import LocalizedPriceField, CurrencyField, FormattedPriceField
@@ -39,6 +41,7 @@ class LearnershipScheduleSerializer(serializers.ModelSerializer):
 # -----------------------------
 class LearnershipProgrammeSerializer(serializers.ModelSerializer):
     phases = LearnershipPhaseSerializer(many=True, read_only=True)
+    certification_track = serializers.SerializerMethodField()
 
     # Localized Pricing
     price = LocalizedPriceField(source='cost_usd', read_only=True)
@@ -57,8 +60,41 @@ class LearnershipProgrammeSerializer(serializers.ModelSerializer):
             'delivery_mode', 'location', 'country', 'city', 'stipend_amount',
             'cost_usd', 'price', 'currency', 'formatted_price',
             'is_funded', 'is_featured', 'active', 'image_url', 'skills',
-            'modules', 'intake_frequency', 'created_at', 'updated_at', 'phases'
+            'modules', 'intake_frequency', 'created_at', 'updated_at', 'phases',
+            'certification_track'
         ]
+    
+    def get_certification_track(self, obj):
+        """Get the certification track associated with this learnership"""
+        try:
+            # Map learnership title/role to certification track
+            track_name = None
+            title_lower = obj.title.lower()
+            role_lower = (obj.role or '').lower()
+            spec_lower = (obj.specialization or '').lower()
+            
+            # Check for track matches
+            if 'soc analyst' in title_lower:
+                track_name = 'SOC Analyst'
+            elif 'security engineer' in title_lower:
+                track_name = 'Security Engineer'
+            elif 'security consultant' in title_lower:
+                track_name = 'Security Consultant'
+            elif 'red teamer' in title_lower or 'red team' in title_lower:
+                track_name = 'Red Teamer'
+            elif 'blue teamer' in title_lower or 'blue team' in title_lower:
+                track_name = 'Blue Teamer'
+            elif 'bug hunter' in title_lower:
+                track_name = 'Bug Hunter'
+            
+            if track_name:
+                track = CertificationTrack.objects.filter(name=track_name, active=True).first()
+                if track:
+                    from .certification_serializers import CertificationTrackSerializer
+                    return CertificationTrackSerializer(track).data
+        except Exception as e:
+            pass
+        return None
 
     def create(self, validated_data):
         phases_data = validated_data.pop('phases', [])

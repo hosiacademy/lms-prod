@@ -225,13 +225,14 @@ class _EnrollmentFormWidgetState extends State<EnrollmentFormWidget> {
               ),
               const SizedBox(height: 24),
 
-              Stepper(
-                physics: const NeverScrollableScrollPhysics(),
-                currentStep: _currentStep,
-                onStepContinue: _onStepContinue,
-                onStepCancel: _onStepCancel,
-                controlsBuilder: _buildStepperControls,
-                steps: _buildSteps(),
+              Expanded(
+                child: Stepper(
+                  currentStep: _currentStep,
+                  onStepContinue: _onStepContinue,
+                  onStepCancel: _onStepCancel,
+                  controlsBuilder: _buildStepperControls,
+                  steps: _buildSteps(),
+                ),
               ),
             ],
           ),

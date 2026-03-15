@@ -15,16 +15,14 @@ cd /home/tk/lms-prod/frontend
 # Clean previous build
 rm -rf build/web
 
-# Build with correct URLs
-echo "Building Flutter web..."
+# Build with same-origin URLs for HTTPS compatibility
+echo "Building Flutter web with HTTPS support..."
 docker run --rm \
   -v /home/tk/lms-prod/frontend:/app \
   -w /app \
   ghcr.io/cirruslabs/flutter:stable \
-  flutter build web --release \
-    --dart-define=API_BASE_URL=http://154.66.211.3:7001 \
-    --dart-define=SOCKET_URL=http://154.66.211.3:7001 \
-    --dart-define=ENV=production
+  bash -c "flutter clean && flutter pub get && flutter build web --release \
+    --dart-define=ENV=production"
 
 echo ""
 echo "=========================================="

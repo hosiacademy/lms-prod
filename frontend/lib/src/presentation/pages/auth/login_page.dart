@@ -116,7 +116,7 @@ class _LoginPageState extends State<LoginPage> {
                       children: [
                         Text(
                           'Hosi Academy Family',
-                          style: TextStyle(fontFamily: 'Poppins', 
+                          style: TextStyle( 
                             fontSize: 48,
                             fontWeight: FontWeight.bold,
                             color: colorScheme.primary,
@@ -169,7 +169,7 @@ class _LoginPageState extends State<LoginPage> {
 
                         Text(
                           'Sign In',
-                          style: TextStyle(fontFamily: 'Poppins', 
+                          style: TextStyle( 
                             fontSize: 32,
                             fontWeight: FontWeight.bold,
                           ),

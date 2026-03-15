@@ -309,7 +309,7 @@ class _MasterclassDetailModalState extends State<MasterclassDetailModal> {
                 const SizedBox(height: 8),
                 Text(
                   session.title,
-                  style: TextStyle(fontFamily: 'Poppins', 
+                  style: TextStyle( 
                     fontSize: isMobile ? 18 : 24,
                     fontWeight: FontWeight.w900,
                     color: Colors.white,
@@ -507,7 +507,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: TextStyle(fontFamily: 'Poppins', 
+      style: TextStyle( 
         fontSize: 10.5,
         fontWeight: FontWeight.w800,
         color: const Color(0xFFF5A623),

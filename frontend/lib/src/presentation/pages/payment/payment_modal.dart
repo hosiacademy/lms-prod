@@ -89,6 +89,7 @@ class _PaymentModalState extends State<PaymentModal> {
           'type': widget.enrollmentType,
           'amount': widget.totalAmount,
           'currency': widget.currency,
+          'country': _locationData?['country_code'] ?? 'ZA',
           'provider': _selectedProvider,
           'payment_method': _selectedMethod,
           'metadata': {

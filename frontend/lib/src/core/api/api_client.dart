@@ -382,6 +382,32 @@ class ApiClient {
     return response.data as Map<String, dynamic>;
   }
 
+  /// Initiate EFT/Bank Transfer payment
+  static Future<Map<String, dynamic>> initiateEftPayment({
+    required String programId,
+    required String type,
+    required double amount,
+    required String currency,
+    required String country,
+    Map<String, dynamic>? metadata,
+    Map<String, dynamic>? individualDetails,
+    Map<String, dynamic>? corporateDetails,
+  }) async {
+    final payload = {
+      'program_id': programId,
+      'type': type,
+      'amount': amount,
+      'currency': currency,
+      'country': country,
+      'metadata': metadata ?? {},
+      if (individualDetails != null) 'individual_details': individualDetails,
+      if (corporateDetails != null) 'corporate_details': corporateDetails,
+    };
+    
+    final response = await post('/api/v1/payments/eft/initiate/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
   /// Get current user's enrollments
   static Future<List<Map<String, dynamic>>> getMyEnrollments() async {
     final response = await get('/api/v1/payments/enrollments/');
@@ -1398,5 +1424,65 @@ class ApiClient {
     final response = await post('/api/v1/student-portal/cart/$cartId/checkout/',
         data: payload);
     return response.data as Map<String, dynamic>;
+  }
+
+  // ==============================
+  // AFRICAN BANKS & PAYMENT METHODS
+  // ==============================
+
+  /// Get African banks for a specific country
+  static Future<List<Map<String, dynamic>>> getAfricanBanks({
+    required String countryCode,
+    String? category,
+    String? type,
+    bool recommendedOnly = false,
+  }) async {
+    try {
+      final response = await get('/api/v1/payments/african-banks/', 
+        queryParameters: {
+          'country': countryCode,
+          if (category != null) 'category': category,
+          if (type != null) 'type': type,
+          'recommended': recommendedOnly.toString(),
+        }
+      );
+      return List<Map<String, dynamic>>.from(response.data['banks'] ?? []);
+    } catch (e) {
+      print('Error fetching African banks: $e');
+      return [];
+    }
+  }
+
+  /// Get African payment providers for a specific country
+  static Future<List<Map<String, dynamic>>> getAfricanPaymentProviders({
+    required String countryCode,
+    String? category,
+    bool recommendedOnly = false,
+  }) async {
+    try {
+      final response = await get('/api/v1/payments/african-banks/', 
+        queryParameters: {
+          'country': countryCode,
+          if (category != null) 'category': category,
+          'type': 'payment_provider',
+          'recommended': recommendedOnly.toString(),
+        }
+      );
+      return List<Map<String, dynamic>>.from(response.data['payment_providers'] ?? []);
+    } catch (e) {
+      print('Error fetching African payment providers: $e');
+      return [];
+    }
+  }
+
+  /// Get all African countries with banks
+  static Future<List<Map<String, dynamic>>> getAfricanCountriesWithBanks() async {
+    try {
+      final response = await get('/api/v1/payments/african-countries/');
+      return List<Map<String, dynamic>>.from(response.data['countries'] ?? []);
+    } catch (e) {
+      print('Error fetching African countries: $e');
+      return [];
+    }
   }
 }

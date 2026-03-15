@@ -300,6 +300,8 @@ COURSE_ASSIGNMENT_CONFIG = {
         'availability_weight': 0.2,
         'experience_weight': 0.1,
     },
+    'DEFAULT_INSTRUCTOR_NAME': 'Takawira',  # Default instructor/facilitator name
+    'DEFAULT_INSTRUCTOR_EMAIL': 'takawira@hosiacademy.africa',
     'ALLOW_OVERLAPPING_ASSIGNMENTS': False,
     'MAX_WORKLOAD_PERCENTAGE': 150,
     'MINIMUM_RATING_FOR_ASSIGNMENT': 3.0,
@@ -460,6 +462,14 @@ TWILIO_ACCOUNT_SID = config('TWILIO_ACCOUNT_SID', default='')
 TWILIO_AUTH_TOKEN = config('TWILIO_AUTH_TOKEN', default='')
 TWILIO_PHONE_NUMBER = config('TWILIO_PHONE_NUMBER', default='')
 TWILIO_WHATSAPP_NUMBER = config('TWILIO_WHATSAPP_NUMBER', default='')
+
+# ==================== ENVIRONMENT ====================
+# Must be defined before Sentry initialization
+try:
+    ENVIRONMENT = config('ENVIRONMENT', default='development')
+except Exception as e:
+    logger.warning(f"Failed to load ENVIRONMENT from config: {e}. Defaulting to 'development'")
+    ENVIRONMENT = os.environ.get('ENVIRONMENT', 'development')
 
 # ==================== SENTRY ERROR TRACKING ====================
 # Comprehensive error monitoring and performance tracking
@@ -634,7 +644,7 @@ if not os.path.exists(log_dir):
     os.makedirs(log_dir)
 
 # ==================== ENVIRONMENT INFO ====================
-ENVIRONMENT = config('ENVIRONMENT', default='development')
+# ENVIRONMENT already defined above for Sentry initialization
 
 if DEBUG:
     print(f"\n{'='*60}")
@@ -687,6 +697,27 @@ STRIPE_SANDBOX = config('STRIPE_SANDBOX', default=True, cast=bool)
 PAYPAL_CLIENT_ID = config('PAYPAL_CLIENT_ID', default='')
 PAYPAL_CLIENT_SECRET = config('PAYPAL_CLIENT_SECRET', default='')
 PAYPAL_MODE = config('PAYPAL_MODE', default='sandbox')
+
+# Ozow (Instant EFT - South Africa)
+OZOW_SITE_CODE = config('OZOW_SITE_CODE', default='')
+OZOW_PRIVATE_KEY = config('OZOW_PRIVATE_KEY', default='')
+OZOW_API_KEY = config('OZOW_API_KEY', default='')
+OZOW_SANDBOX = config('OZOW_SANDBOX', default=True, cast=bool)
+
+# PayFast (South Africa - supports EFT)
+PAYFAST_MERCHANT_ID = config('PAYFAST_MERCHANT_ID', default='')
+PAYFAST_MERCHANT_KEY = config('PAYFAST_MERCHANT_KEY', default='')
+PAYFAST_PASSPHRASE = config('PAYFAST_PASSPHRASE', default='')
+PAYFAST_SANDBOX = config('PAYFAST_SANDBOX', default=True, cast=bool)
+
+# Company Bank Details (for EFT/Bank Transfer payments)
+COMPANY_BANK_NAME = config('COMPANY_BANK_NAME', default='FNB Business')
+COMPANY_ACCOUNT_NUMBER = config('COMPANY_ACCOUNT_NUMBER', default='123456789')
+COMPANY_ACCOUNT_NAME = config('COMPANY_ACCOUNT_NAME', default='HosiTech LMS (Pty) Ltd')
+COMPANY_BRANCH_CODE = config('COMPANY_BRANCH_CODE', default='250655')
+COMPANY_ACCOUNT_TYPE = config('COMPANY_ACCOUNT_TYPE', default='Current Account')
+COMPANY_BANK_ADDRESS = config('COMPANY_BANK_ADDRESS', default='')
+COMPANY_SWIFT_CODE = config('COMPANY_SWIFT_CODE', default='FIRNZAJJ')
 # ==================== GEOLOCATION ====================
 # GeoIP2 database path for IP-based country detection
 # Download GeoLite2 database from: https://dev.maxmind.com/geoip/geolite2-free-geolocation-data

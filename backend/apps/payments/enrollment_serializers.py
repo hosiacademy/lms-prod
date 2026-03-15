@@ -274,7 +274,7 @@ class EnrollmentSerializer(serializers.ModelSerializer):
         # These are required for actual production enrollment (not for testing)
         enrollment_type = data.get('enrollment_type')
         
-        # For learnerships, additional fields are mandatory
+        # For learnerships, additional SETA compliance fields are mandatory
         if enrollment_type == 'learnership':
             seta_required_fields = {
                 'race': 'Race/Ethnicity (for employment equity reporting)',
@@ -302,6 +302,32 @@ class EnrollmentSerializer(serializers.ModelSerializer):
                     'seta_compliance': f"The following SETA compliance fields are required for learnership enrollment: {', '.join(missing_seta_fields)}. "
                                       f"These are mandatory for actual enrollment and accreditation reporting."
                 })
+        
+        # For AICERTS pathways (Custom Selection and Industry Training), ensure name fields are split properly
+        if enrollment_type in ['custom_selection', 'industry_training']:
+            # AICERTS API requires separate first_name and last_name
+            full_name = data.get('learner_full_name', '').strip()
+            if full_name:
+                name_parts = full_name.split()
+                if len(name_parts) < 2:
+                    raise serializers.ValidationError({
+                        'learner_full_name': 'For AICERTS integration, please provide both first and last name (e.g., "John Smith")'
+                    })
+                # Store name parts for AICERTS synchronization
+                data['__first_name'] = name_parts[0]
+                data['__last_name'] = ' '.join(name_parts[1:]) if len(name_parts) > 1 else name_parts[0]
+            
+            # AICERTS requires email format validation
+            learner_email = data.get('learner_email', '').strip()
+            if not learner_email or '@' not in learner_email:
+                raise serializers.ValidationError({
+                    'learner_email': 'Valid email address is required for AICERTS platform access'
+                })
+            
+            # Optional but recommended: phone and country for AICERTS profile completeness
+            learner_country = data.get('learner_country', '').strip()
+            if not learner_country:
+                logger.warning(f"AICERTS enrollment for {learner_email} missing country (optional but recommended)")
 
         # Validate email format
         learner_email = data.get('learner_email', '').strip()

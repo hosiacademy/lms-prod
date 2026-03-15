@@ -198,6 +198,75 @@ class Instructor(models.Model):
         verbose_name=_("Active Instructor")
     )
 
+    # HR Admin Assignment Fields
+    hr_admin = models.ForeignKey(
+        'payments.AdminRole',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_instructors',
+        verbose_name=_("HR Admin"),
+        help_text=_("HR Administrator responsible for this instructor")
+    )
+
+    assignment_date = models.DateField(
+        blank=True,
+        null=True,
+        default=timezone.now,
+        verbose_name=_("Assignment Date"),
+        help_text=_("Date when instructor was assigned to HR Admin")
+    )
+
+    assignment_type = models.CharField(
+        max_length=50,
+        choices=[
+            ('country_based', _('Country-Based')),
+            ('specialization', _('Specialization-Based')),
+            ('performance', _('Performance-Based')),
+            ('manual', _('Manual Assignment')),
+            ('auto', _('Auto-Assigned')),
+        ],
+        default='country_based',
+        verbose_name=_("Assignment Type"),
+        help_text=_("How this instructor was assigned to HR Admin")
+    )
+
+    assignment_country = models.ForeignKey(
+        'localization.Country',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_instructors',
+        verbose_name=_("Assignment Country"),
+        help_text=_("Primary country this instructor is assigned to")
+    )
+
+    assignment_notes = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name=_("Assignment Notes"),
+        help_text=_("Notes about the instructor assignment")
+    )
+
+    # Provider relationship (for self-paced courses)
+    provider = models.ForeignKey(
+        'organizations.Company',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='instructors',
+        verbose_name=_("Provider"),
+        help_text=_("Company/provider this instructor works for")
+    )
+
+    # Legacy field mapping (for existing database)
+    instructor_user_id = models.BigIntegerField(
+        blank=True,
+        null=True,
+        verbose_name=_("Instructor User ID (Legacy)"),
+        help_text=_("Legacy user ID field - use user field instead")
+    )
+
     notes = models.TextField(
         blank=True,
         null=True,
@@ -259,8 +328,7 @@ class CourseAssignment(models.Model):
         verbose_name=_("Assignment ID")
     )
 
-    instructor = models.ForeignKey(
-        Instructor,
+    instructor = models.ForeignKey(Instructor, null=True, blank=True,
         on_delete=models.CASCADE,
         related_name='course_assignments',
         verbose_name=_("Instructor")
@@ -337,8 +405,7 @@ class InstructorRating(models.Model):
     """
     Ratings and reviews for instructors by students.
     """
-    instructor = models.ForeignKey(
-        Instructor,
+    instructor = models.ForeignKey(Instructor, null=True, blank=True,
         on_delete=models.CASCADE,
         related_name='ratings',
         verbose_name=_("Instructor")
@@ -402,8 +469,7 @@ class InstructorActivityLog(models.Model):
         ('other', _('Other Activity')),
     ]
 
-    instructor = models.ForeignKey(
-        Instructor,
+    instructor = models.ForeignKey(Instructor, null=True, blank=True,
         on_delete=models.CASCADE,
         related_name='activities',
         verbose_name=_("Instructor")
@@ -491,8 +557,7 @@ class PerformanceAppraisal(models.Model):
         verbose_name=_("Appraisal ID")
     )
 
-    instructor = models.ForeignKey(
-        Instructor,
+    instructor = models.ForeignKey(Instructor, null=True, blank=True,
         on_delete=models.CASCADE,
         related_name='appraisals',
         verbose_name=_("Instructor")
@@ -611,8 +676,7 @@ class InstructorAnalytics(models.Model):
     """
     Analytics data for instructors (aggregated periodically).
     """
-    instructor = models.ForeignKey(
-        Instructor,
+    instructor = models.ForeignKey(Instructor, null=True, blank=True,
         on_delete=models.CASCADE,
         related_name='analytics',
         verbose_name=_("Instructor")

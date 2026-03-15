@@ -161,6 +161,9 @@ class Wishlist(models.Model):
         ('learnership', 'Learnership'),
         ('industry_training', 'Industry Training'),
         ('custom_selection', 'Custom Selection'),
+        ('aicertscourse', 'AICerts Course'),
+        ('course', 'Course'),
+        ('offering', 'Industry Training'),
     ]
 
     INTEREST_LEVEL_CHOICES = [
@@ -475,6 +478,9 @@ class CourseCartItem(models.Model):
         ('learnership', 'Learnership'),
         ('industry_training', 'Industry Training'),
         ('custom_selection', 'Custom Selection'),
+        ('aicertscourse', 'AICerts Course'),
+        ('course', 'Course'),
+        ('offering', 'Industry Training'),
     ]
 
     cart = models.ForeignKey(
@@ -664,6 +670,9 @@ class CourseCatalogItem(models.Model):
         ('learnership', 'Learnership'),
         ('industry_training', 'Industry Training'),
         ('custom_selection', 'Custom Selection'),
+        ('aicertscourse', 'AICerts Course'),
+        ('course', 'Course'),
+        ('offering', 'Industry Training'),
     ]
 
     # Generic relation to any course type

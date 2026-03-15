@@ -87,19 +87,6 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                 borderRadius: BorderRadius.circular(28),
                 child: Stack(
                   children: [
-                    // Subtle Kente corner accents
-                    Positioned(
-                      top: 0, left: 0, right: 0,
-                      child: Container(
-                        height: 4,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [AppTheme.hosiBrown, AppTheme.hosiPeach, AppTheme.hosiBrown],
-                          ),
-                        ),
-                      ),
-                    ),
-
                     Padding(
                       padding: EdgeInsets.fromLTRB(
                         isSmall ? 28 : 36,
@@ -120,6 +107,70 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                           : Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                // Logo circle
+                                Container(
+                                  width: isSmall ? 80 : 96,
+                                  height: isSmall ? 80 : 96,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white.withValues(alpha: 0.05),
+                                    border: Border.all(
+                                      color: AppTheme.hosiPeach.withValues(alpha: 0.35),
+                                      width: 2,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppTheme.hosiPeach.withValues(alpha: 0.18),
+                                        blurRadius: 32,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Image.asset(
+                                      'assets/images/logo.png',
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.school_rounded,
+                                        color: AppTheme.hosiPeach,
+                                        size: 40,
+                                      ),
+                                    ),
+                                  ),
+                                ).animate().scale(duration: 800.ms, curve: Curves.easeOutBack).fadeIn(duration: 600.ms),
+
+                                const SizedBox(height: 16),
+
+                                Text(
+                                  'Hosi Academy',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle( 
+                                    fontSize: isSmall ? 26 : 32,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: -0.5,
+                                    shadows: [
+                                      Shadow(
+                                        color: AppTheme.hosiPeach.withValues(alpha: 0.25),
+                                        blurRadius: 24,
+                                      ),
+                                    ],
+                                  ),
+                                ).animate().fadeIn(delay: 100.ms).scale(duration: 600.ms, curve: Curves.easeOutBack),
+
+                                const SizedBox(height: 6),
+
+                                Text(
+                                  'The Future of Learning',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle( 
+                                    fontSize: 13,
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                  ),
+                                ).animate().fadeIn(delay: 200.ms),
+
+                                const SizedBox(height: 24),
+
                                 // Flag + country greeting
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -134,7 +185,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                       children: [
                                         Text(
                                           g.localGreeting,
-                                          style: TextStyle(fontFamily: 'Poppins', 
+                                          style: TextStyle( 
                                             fontSize: 20,
                                             fontWeight: FontWeight.w800,
                                             color: AppTheme.hosiPeach,
@@ -142,7 +193,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                         ),
                                         Text(
                                           '${g.officialGreeting}  ·  ${g.localLanguage}',
-                                          style: TextStyle(fontFamily: 'Poppins', 
+                                          style: TextStyle( 
                                             fontSize: 11,
                                             color: Colors.white.withValues(alpha: 0.4),
                                           ),
@@ -150,55 +201,31 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                       ],
                                     ),
                                   ],
-                                ).animate().fadeIn(delay: 100.ms).slideY(begin: -0.1, end: 0),
+                                ).animate().fadeIn(delay: 300.ms).slideY(begin: -0.1, end: 0),
 
-                                const SizedBox(height: 20),
-
-                                // Kente divider
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _kenteBlock(AppTheme.hosiPeach, 24),
-                                    _kenteBlock(AppTheme.hosiBrown, 16),
-                                    _kenteBlock(AppTheme.hosiPeach.withValues(alpha: 0.3), 8),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '✦',
-                                      style: TextStyle(
-                                        color: AppTheme.hosiPeach.withValues(alpha: 0.5),
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _kenteBlock(AppTheme.hosiPeach.withValues(alpha: 0.3), 8),
-                                    _kenteBlock(AppTheme.hosiBrown, 16),
-                                    _kenteBlock(AppTheme.hosiPeach, 24),
-                                  ],
-                                ).animate().fadeIn(delay: 200.ms),
-
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 32),
 
                                 Text(
                                   'Are you a Hosi Academy member?',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontFamily: 'Poppins', 
+                                  style: TextStyle( 
                                     fontSize: isSmall ? 17 : 19,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
                                   ),
-                                ).animate().fadeIn(delay: 250.ms),
+                                ).animate().fadeIn(delay: 400.ms),
 
                                 const SizedBox(height: 8),
 
                                 Text(
                                   'Members go straight to their portal.\nNew here? Explore our programmes first.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontFamily: 'Poppins', 
+                                  style: TextStyle( 
                                     fontSize: 13,
                                     color: Colors.white.withValues(alpha: 0.45),
                                     height: 1.5,
                                   ),
-                                ).animate().fadeIn(delay: 300.ms),
+                                ).animate().fadeIn(delay: 450.ms),
 
                                 const SizedBox(height: 28),
 
@@ -225,7 +252,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                       ),
                                     ),
                                   ),
-                                ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.15, end: 0),
+                                ).animate().fadeIn(delay: 550.ms).slideY(begin: 0.15, end: 0),
 
                                 const SizedBox(height: 12),
 
@@ -257,7 +284,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                       ),
                                     ),
                                   ),
-                                ).animate().fadeIn(delay: 500.ms).slideY(begin: 0.15, end: 0),
+                                ).animate().fadeIn(delay: 650.ms).slideY(begin: 0.15, end: 0),
 
                                 const SizedBox(height: 16),
 
@@ -270,7 +297,7 @@ class _SignInPromptModalState extends State<SignInPromptModal> {
                                       color: Colors.white.withValues(alpha: 0.3),
                                     ),
                                   ),
-                                ).animate().fadeIn(delay: 600.ms),
+                                ).animate().fadeIn(delay: 750.ms),
                               ],
                             ),
                     ),

@@ -525,11 +525,7 @@ class _InstructorChatPanelState extends State<InstructorChatPanel>
 
   // Private Chats (List of students)
   Widget _buildPrivateChats(ThemeData theme, ColorScheme colors) {
-    final students = [
-      {'id': 'student1', 'name': 'John Doe'},
-      {'id': 'student2', 'name': 'Jane Smith'},
-      {'id': 'student3', 'name': 'Mike Johnson'},
-    ];
+    final students = widget.students;
 
     if (_selectedChatId != null && _selectedChatId!.startsWith('private_')) {
       final studentName = students.firstWhere(

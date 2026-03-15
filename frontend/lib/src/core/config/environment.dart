@@ -50,18 +50,24 @@ class Environment {
     try {
       final origin = html.window.location.origin;
       if (origin != null && origin.isNotEmpty) {
+        print('🌐 Using origin for API URL: $origin');
         return origin; // Always use same origin, nginx will proxy
       }
-    } catch (_) {}
+    } catch (e) {
+      print('⚠️ Failed to get window.location.origin: $e');
+    }
 
     // Fallback based on environment
     if (isProduction) {
-      return 'http://154.66.211.3:7000'; // Frontend port
+      print('🌐 Production: Using production domain');
+      return 'https://www.hosiacademy.africa';
     } else if (isStaging) {
-      return 'http://154.66.211.3:7000';
+      print('🌐 Staging: Using staging domain');
+      return 'https://staging.hosiacademy.africa';
     }
     
     // Development fallback
+    print('🌐 Development: Using localhost fallback');
     return 'http://localhost:7000';
   }
 
@@ -127,18 +133,24 @@ class Environment {
     try {
       final origin = html.window.location.origin;
       if (origin != null && origin.isNotEmpty) {
+        print('🌐 Using origin for Socket URL: $origin');
         return origin; // Same origin, nginx proxy handles /socket.io/
       }
-    } catch (_) {}
+    } catch (e) {
+      print('⚠️ Failed to get window.location.origin for Socket: $e');
+    }
 
-    // Fallback based on environment
+    // Fallback based on environment - use empty string to force visible failure
     if (isProduction) {
-      return 'http://154.66.211.3:7000'; // Frontend port
+      print('⚠️ Production: No origin detected for Socket, WebSocket may fail');
+      return ''; // Force visible failure rather than wrong IP
     } else if (isStaging) {
-      return 'http://154.66.211.3:7000';
+      print('⚠️ Staging: No origin detected for Socket, WebSocket may fail');
+      return '';
     }
     
     // Development fallback
+    print('⚠️ Development: Using localhost fallback for Socket');
     return 'http://localhost:7000';
   }
 

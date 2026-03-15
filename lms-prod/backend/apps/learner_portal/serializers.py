@@ -165,6 +165,9 @@ class AddToCartSerializer(serializers.Serializer):
         ('learnership', 'Learnership'),
         ('industry_training', 'Industry Training'),
         ('custom_selection', 'Custom Selection'),
+        ('aicertscourse', 'AICerts Course'),
+        ('course', 'Course'),
+        ('offering', 'Industry Training'),
     ])
     from_wishlist = serializers.BooleanField(default=False)
 

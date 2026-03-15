@@ -56,7 +56,13 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
   List<Map<String, dynamic>> _revenueByCountry = [];
   List<Map<String, dynamic>> _revenueByCourseType = [];
   List<Map<String, dynamic>> _paymentMethodBreakdown = [];
-  
+
+  // Failed Provisioning Data
+  List<Map<String, dynamic>> _failedProvisioning = [];
+  Map<String, dynamic> _failedProvisioningSummary = {};
+  String _failedProvisioningStatusFilter = 'all';
+  String _failedProvisioningDaysFilter = '30';
+
   // Date range filter
   DateTime _startDate = DateTime.now().subtract(const Duration(days: 30));
   DateTime _endDate = DateTime.now();
@@ -71,18 +77,21 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
     setState(() => _isLoading = true);
     try {
       final name = await AuthService.getUserName();
-      
+
       // Load country restrictions from role assignment
       await _loadCountryRestrictions();
-      
+
       // Load all operational data with country filter
       await _loadOperationalData();
-      
+
       // Load marketing analytics
       await _loadMarketingAnalytics();
-      
+
       // Load sales analytics
       await _loadSalesAnalytics();
+
+      // Load failed provisioning data
+      await _loadFailedProvisioningData();
 
       if (mounted) {
         setState(() {
@@ -193,7 +202,7 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
       }
       queryParams['start_date'] = DateFormat('yyyy-MM-dd').format(_startDate);
       queryParams['end_date'] = DateFormat('yyyy-MM-dd').format(_endDate);
-      
+
       final salesData = await ApiClient.getPaymentAdminSalesAnalytics(
         queryParams: queryParams,
       );
@@ -215,6 +224,24 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
     }
   }
 
+  Future<void> _loadFailedProvisioningData() async {
+    try {
+      final data = await ApiClient.getFailedProvisioningData(
+        status: _failedProvisioningStatusFilter,
+        days: _failedProvisioningDaysFilter,
+      );
+
+      setState(() {
+        _failedProvisioning = List<Map<String, dynamic>>.from(
+          data['failed_provisioning'] ?? []
+        );
+        _failedProvisioningSummary = data['summary'] ?? {};
+      });
+    } catch (e) {
+      debugPrint('Error loading failed provisioning data: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -223,7 +250,7 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
     final isMobile = screenWidth < 768;
 
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Scaffold(
         drawer: isMobile
             ? Drawer(
@@ -281,6 +308,7 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
                         _buildEnrollmentsView(theme, colors),
                         _buildMarketingView(theme, colors),
                         _buildSalesView(theme, colors),
+                        _buildFailedProvisioningView(theme, colors),
                       ],
                     ),
             ),
@@ -480,6 +508,18 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
             text: 'Marketing',
           ),
           const Tab(icon: Icon(Icons.trending_up_rounded, size: 20), text: 'Sales'),
+          Tab(
+            icon: Badge(
+              label: _failedProvisioningSummary['pending_review'] != null &&
+                      (_failedProvisioningSummary['pending_review'] as int) > 0
+                  ? Text('${_failedProvisioningSummary['pending_review']}')
+                  : null,
+              isLabelVisible: _failedProvisioningSummary['pending_review'] != null &&
+                  (_failedProvisioningSummary['pending_review'] as int) > 0,
+              child: const Icon(Icons.error_outline_rounded, size: 20),
+            ),
+            text: 'Failed Provisioning',
+          ),
         ],
       ),
     );
@@ -1735,6 +1775,447 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
         return Colors.orange;
       default:
         return Colors.grey;
+    }
+  }
+
+  Widget _buildFailedProvisioningView(ThemeData theme, ColorScheme colors) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Failed Provisioning Management',
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Review and retry failed enrollment provisioning after successful payments',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface.withOpacity(0.7),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Summary Statistics
+          _buildFailedProvisioningSummary(theme, colors),
+          const SizedBox(height: 32),
+
+          // Filters
+          _buildFailedProvisioningFilters(theme, colors),
+          const SizedBox(height: 24),
+
+          // Failed Provisioning Table
+          _buildFailedProvisioningTable(theme, colors),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFailedProvisioningSummary(ThemeData theme, ColorScheme colors) {
+    final totalSuccessful = _failedProvisioningSummary['total_successful_payments'] ?? 0;
+    final totalProvisioned = _failedProvisioningSummary['total_provisioned'] ?? 0;
+    final totalFailed = _failedProvisioningSummary['total_failed'] ?? 0;
+    final pendingReview = _failedProvisioningSummary['pending_review'] ?? 0;
+    final successRate = _failedProvisioningSummary['success_rate'] ?? 0.0;
+    final failureRate = _failedProvisioningSummary['failure_rate'] ?? 0.0;
+
+    return GridView.count(
+      crossAxisCount: MediaQuery.of(context).size.width > 1200 ? 6 : 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 16,
+      mainAxisSpacing: 16,
+      childAspectRatio: 1.5,
+      children: [
+        _buildKPICard(
+          'Total Successful Payments',
+          totalSuccessful.toString(),
+          Icons.check_circle_outline_rounded,
+          Colors.green,
+          colors,
+        ),
+        _buildKPICard(
+          'Successfully Provisioned',
+          totalProvisioned.toString(),
+          Icons.verified_rounded,
+          Colors.blue,
+          colors,
+        ),
+        _buildKPICard(
+          'Failed After Retries',
+          totalFailed.toString(),
+          Icons.error_outline_rounded,
+          Colors.red,
+          colors,
+        ),
+        _buildKPICard(
+          'Pending Review',
+          pendingReview.toString(),
+          Icons.pending_actions_rounded,
+          Colors.orange,
+          colors,
+        ),
+        _buildKPICard(
+          'Success Rate',
+          '${successRate.toStringAsFixed(1)}%',
+          Icons.trending_up_rounded,
+          Colors.green,
+          colors,
+        ),
+        _buildKPICard(
+          'Failure Rate',
+          '${failureRate.toStringAsFixed(1)}%',
+          Icons.trending_down_rounded,
+          Colors.red,
+          colors,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFailedProvisioningFilters(ThemeData theme, ColorScheme colors) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Text(
+              'Status:',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(width: 8),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'all', label: Text('All')),
+                ButtonSegment(value: 'pending_review', label: Text('Pending')),
+                ButtonSegment(value: 'retry_failed', label: Text('Failed')),
+                ButtonSegment(value: 'resolved', label: Text('Resolved')),
+              ],
+              selected: {_failedProvisioningStatusFilter},
+              onSelectionChanged: (Set<String> selection) {
+                setState(() {
+                  _failedProvisioningStatusFilter = selection.first;
+                });
+                _loadFailedProvisioningData();
+              },
+            ),
+            const SizedBox(width: 24),
+            Text(
+              'Period:',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(width: 8),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: '7', label: Text('7D')),
+                ButtonSegment(value: '30', label: Text('30D')),
+                ButtonSegment(value: '90', label: Text('90D')),
+              ],
+              selected: {_failedProvisioningDaysFilter},
+              onSelectionChanged: (Set<String> selection) {
+                setState(() {
+                  _failedProvisioningDaysFilter = selection.first;
+                });
+                _loadFailedProvisioningData();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFailedProvisioningTable(ThemeData theme, ColorScheme colors) {
+    if (_failedProvisioning.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(48),
+          child: Center(
+            child: Column(
+              children: [
+                Icon(
+                  Icons.check_circle_outline_rounded,
+                  size: 64,
+                  color: colors.primary.withOpacity(0.5),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'No failed provisioning cases',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: colors.onSurface.withOpacity(0.7),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'All payments have been successfully provisioned',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurface.withOpacity(0.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          headingRowColor: WidgetStateProperty.all(colors.surface),
+          columns: const [
+            DataColumn(label: Text('Transaction ID')),
+            DataColumn(label: Text('User')),
+            DataColumn(label: Text('Amount')),
+            DataColumn(label: Text('Type')),
+            DataColumn(label: Text('Status')),
+            DataColumn(label: Text('Error')),
+            DataColumn(label: Text('Actions')),
+          ],
+          rows: _failedProvisioning.map((item) {
+            final status = item['provisioning_status'] ?? 'pending';
+            final statusColor = status == 'resolved'
+                ? Colors.green
+                : status == 'retry_failed'
+                    ? Colors.red
+                    : Colors.orange;
+
+            return DataRow(
+              cells: [
+                DataCell(
+                  SelectableText(
+                    item['transaction_id'] ?? 'N/A',
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  ),
+                ),
+                DataCell(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item['user_name'] ?? 'N/A',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        item['user_email'] ?? 'N/A',
+                        style: TextStyle(fontSize: 12, color: colors.onSurface.withOpacity(0.7)),
+                      ),
+                    ],
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    '${CurrencyService.instance.formatPrice(item['amount'] ?? 0)} ${item['currency'] ?? ''}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    (item['enrollment_type'] ?? 'Unknown').replaceAll('_', ' ').toUpperCase(),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                DataCell(
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      status.replaceAll('_', ' ').toUpperCase(),
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                DataCell(
+                  SizedBox(
+                    width: 200,
+                    child: Text(
+                      item['provisioning_error'] ?? '-',
+                      style: TextStyle(fontSize: 11, color: colors.onSurface.withOpacity(0.7)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (status != 'resolved')
+                        IconButton(
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          tooltip: 'Retry Provisioning',
+                          onPressed: () => _retryProvisioning(
+                            item['id'],
+                            item['transaction_id'],
+                            item['user_email'],
+                          ),
+                          style: IconButton.styleFrom(
+                            backgroundColor: colors.primary.withOpacity(0.1),
+                            foregroundColor: colors.primary,
+                          ),
+                        ),
+                      IconButton(
+                        icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                        tooltip: 'Mark as Resolved',
+                        onPressed: () => _markProvisioningResolved(
+                          item['id'],
+                          item['transaction_id'],
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.green.withOpacity(0.1),
+                          foregroundColor: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _retryProvisioning(
+    String id,
+    String transactionId,
+    String userEmail,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Retry Provisioning'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Transaction: $transactionId'),
+            const SizedBox(height: 8),
+            Text('User: $userEmail'),
+            const SizedBox(height: 16),
+            const Text(
+              'This will attempt to provision enrollment again. Continue?',
+              style: TextStyle(fontStyle: FontStyle.italic),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final result = await ApiClient.retryProvisioning(
+        transactionId: id,
+        notes: 'Manual retry initiated by admin',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['message'] ?? 'Provisioning retried'),
+            backgroundColor: result['success'] == true ? Colors.green : Colors.red,
+          ),
+        );
+        _loadFailedProvisioningData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _markProvisioningResolved(
+    String id,
+    String transactionId,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mark as Resolved'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Transaction: $transactionId'),
+            const SizedBox(height: 16),
+            const Text(
+              'Mark this provisioning as manually resolved. Use this when enrollment was completed outside the system.',
+              style: TextStyle(fontStyle: FontStyle.italic),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Mark Resolved'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final result = await ApiClient.markProvisioningResolved(
+        transactionId: id,
+        notes: 'Manually resolved by admin',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['message'] ?? 'Marked as resolved'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _loadFailedProvisioningData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 

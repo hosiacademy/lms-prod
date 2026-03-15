@@ -22,6 +22,8 @@ class Masterclass {
   final String?
       formattedPriceStr; // Backend-formatted string e.g. "ZAR 1,803.00"
   final double? onlinePrice;
+  final double? pricePhysicalUsd; // Physical attendance price in USD
+  final double? priceOnlineUsd; // Online attendance price in USD
   final bool isFeatured;
   final bool active;
   final String? launchPhase;
@@ -83,6 +85,8 @@ class Masterclass {
     this.localPrice,
     this.formattedPriceStr,
     this.onlinePrice,
+    this.pricePhysicalUsd,
+    this.priceOnlineUsd,
     this.isFeatured = false,
     this.active = true,
     this.launchPhase,
@@ -211,6 +215,12 @@ class Masterclass {
       onlinePrice: json['online_price'] != null
           ? double.tryParse(json['online_price'].toString())
           : null,
+      pricePhysicalUsd: json['price_physical_usd'] != null
+          ? double.tryParse(json['price_physical_usd'].toString())
+          : null,
+      priceOnlineUsd: json['price_online_usd'] != null
+          ? double.tryParse(json['price_online_usd'].toString())
+          : null,
       isFeatured: json['is_featured'] as bool? ?? false,
       active: json['active'] as bool? ?? true,
       launchPhase: json['launch_phase'] as String?,
@@ -272,6 +282,8 @@ class Masterclass {
       'target_audience': targetAudience,
       'description': description,
       'price_usd': priceUsd,
+      'price_physical_usd': pricePhysicalUsd,
+      'price_online_usd': priceOnlineUsd,
       'is_featured': isFeatured,
       'active': active,
       'launch_phase': launchPhase,
@@ -317,6 +329,18 @@ class Masterclass {
   }
 
   // ─── HELPER METHODS ──────────────────────────────────────────────
+
+  /// Get explicit price from API (e.g., $5 special masterclass)
+  /// Returns null if not set, in which case use calculated price
+  /// Priority: pricePhysicalUsd (for consistency with enrollment display) > priceUsd
+  double? get price {
+    // First try pricePhysicalUsd (the main displayed price)
+    if (pricePhysicalUsd != null && pricePhysicalUsd! > 0) {
+      return pricePhysicalUsd;
+    }
+    // Fallback to priceUsd (legacy/online price)
+    return priceUsd;
+  }
 
   /// HARDENED: Get physical attendance price based on stream type
   /// Returns dynamically calculated price from PricingConstants
@@ -542,6 +566,8 @@ class Masterclass {
     String? targetAudience,
     String? description,
     double? priceUsd,
+    double? pricePhysicalUsd,
+    double? priceOnlineUsd,
     double? onlinePrice,
     bool? isFeatured,
     bool? active,
@@ -586,6 +612,8 @@ class Masterclass {
       targetAudience: targetAudience ?? this.targetAudience,
       description: description ?? this.description,
       priceUsd: priceUsd ?? this.priceUsd,
+      pricePhysicalUsd: pricePhysicalUsd ?? this.pricePhysicalUsd,
+      priceOnlineUsd: priceOnlineUsd ?? this.priceOnlineUsd,
       onlinePrice: onlinePrice ?? this.onlinePrice,
       isFeatured: isFeatured ?? this.isFeatured,
       active: active ?? this.active,

@@ -22,7 +22,7 @@ class LearnershipProgrammeViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
     def get_queryset(self):
-        queryset = LearnershipProgramme.objects.filter(active=True)
+        queryset = LearnershipProgramme.objects.filter(active=True, is_offered=True)
 
         specialization = self.request.query_params.get('specialization')
         country = self.request.query_params.get('country')

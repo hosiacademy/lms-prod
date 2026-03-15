@@ -25,6 +25,7 @@ class MasterclassSerializer(serializers.ModelSerializer):
 
     # Add country alias for backward compatibility
     country = serializers.CharField(source='country_name', read_only=True)
+    price_usd = serializers.DecimalField(source='price_online', max_digits=10, decimal_places=2, read_only=True, help_text="Base USD price (alias to price_online for API compatibility)")
     price_physical_usd = serializers.DecimalField(source='price_physical', max_digits=10, decimal_places=2, read_only=True)
     price_online_usd = serializers.DecimalField(source='price_online', max_digits=10, decimal_places=2, read_only=True)
 
@@ -49,6 +50,7 @@ class MasterclassSerializer(serializers.ModelSerializer):
             'end_date',
             'price_physical',
             'price_online',
+            'price_usd',  # Base USD price alias
             'price_physical_usd',  # Alias
             'price_online_usd',  # Alias
             'currency',
@@ -91,6 +93,7 @@ class MasterclassListSerializer(serializers.ModelSerializer):
 
     # Aliases for backward compatibility
     country = serializers.CharField(source='country_name', read_only=True)
+    price_usd = serializers.DecimalField(source='price_online', max_digits=10, decimal_places=2, read_only=True, help_text="Base USD price (alias to price_online for API compatibility)")
     price_physical_usd = serializers.DecimalField(source='price_physical', max_digits=10, decimal_places=2, read_only=True)
     price_online_usd = serializers.DecimalField(source='price_online', max_digits=10, decimal_places=2, read_only=True)
 
@@ -115,6 +118,7 @@ class MasterclassListSerializer(serializers.ModelSerializer):
             'price_online',
             'formatted_price_physical',
             'formatted_price_online',
+            'price_usd',
             'price_physical_usd',
             'price_online_usd',
             'currency',

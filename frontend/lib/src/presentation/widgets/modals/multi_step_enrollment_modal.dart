@@ -20,12 +20,16 @@ import '../../../data/models/location.dart' as location_models;
 class MultiStepEnrollmentModal extends StatefulWidget {
   final Masterclass? masterclass;
   final List<Course>? courses;
+  final String? industry;
+  final String? role;
   final VoidCallback? onEnrollmentComplete;
 
   const MultiStepEnrollmentModal({
     super.key,
     this.masterclass,
     this.courses,
+    this.industry,
+    this.role,
     this.onEnrollmentComplete,
   }) : assert(masterclass != null || courses != null,
             'Either masterclass or courses must be provided');
@@ -41,6 +45,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   bool _isCorporate = false;
   bool _isOnline = false;
   bool _isProcessing = false;
+
+  String get _enrollmentType {
+    if (widget.masterclass != null) return 'masterclass';
+    if (widget.industry != null && widget.industry != 'all') return 'industry_training';
+    if (widget.courses?.length == 1 && widget.courses!.first.courseType == 'industry_training') return 'industry_training';
+    return 'custom_selection';
+  }
 
   final _formKey0 = GlobalKey<FormState>(); // Step 0 Form
   final _formKey1 = GlobalKey<FormState>(); // Step 1 Form
@@ -269,6 +280,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             _showError('Gender is required');
           } else if (learner.selectedCountry == null) {
             _showError('Country is required');
+          } else if (learner.selectedState == null) {
+            _showError('State/Region is required');
           } else if (!learner.termsAccepted) {
             _showError('Please accept the terms and conditions');
           } else {
@@ -314,8 +327,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       final country = _isCorporate
           ? (_selectedCompanyCountry?.code ?? 'ZA')
           : (_learners.first.selectedCountry?.code ?? 'ZA');
-      final type =
-          widget.masterclass != null ? 'masterclass' : 'custom_selection';
+      final type = _enrollmentType;
 
       // 1. Minimal Metadata for Payment Intent (to create Order/User)
       final paymentMetadata = {
@@ -324,6 +336,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         'is_corporate': _isCorporate,
         'country': country,
         'currency': currency,
+        'industry': widget.industry,
+        'role': widget.role,
         // Backend needs email to find/create user
         if (_isCorporate)
           'corporate_details': {
@@ -346,6 +360,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         'country': country,
         'currency': currency,
         'amount': finalAmount,
+        'industry': widget.industry,
+        'role': widget.role,
       };
 
       final response = await ApiClient.initiatePayment(
@@ -382,11 +398,19 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     }
   }
 
-  /// HARDENED: Get base amount using PricingConstants
-  /// Never use backend prices - calculate from stream type
+  /// HARDENED: Get base amount using explicit masterclass price
+  /// Prioritizes database price (e.g., $5 special) over calculated pricing
   double get _baseAmount {
     if (widget.masterclass != null) {
-      // Use calculated price based on masterclass stream type and attendance mode
+      // CRITICAL: Check explicit database price first (handles $5 special masterclass)
+      // The priceUsd field now reads from price_online_usd API field with fallback to price_physical_usd
+      final explicitPriceUsd = widget.masterclass!.priceUsd;
+      
+      if (explicitPriceUsd != null && explicitPriceUsd > 0) {
+        return explicitPriceUsd;
+      }
+      
+      // Fallback: Use calculated price based on masterclass stream type and attendance mode
       final streamType = widget.masterclass!.streamType ?? 'professional';
       return PricingConstants.getMasterclassPrice(
         streamType: streamType,
@@ -517,7 +541,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800, maxHeight: 650),
+        constraints: const BoxConstraints(maxWidth: 800, maxHeight: 800),
         child: Container(
           decoration: BoxDecoration(
             color: colors.surface,

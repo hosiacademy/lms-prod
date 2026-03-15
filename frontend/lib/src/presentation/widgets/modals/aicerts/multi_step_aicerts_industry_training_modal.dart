@@ -1,0 +1,1375 @@
+// lib/src/presentation/widgets/modals/aicerts/multi_step_aicerts_industry_training_modal.dart
+// AICERTS Industry Training Pathway Enrollment Modal
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../data/models/course.dart';
+import '../../../../core/api/api_client.dart';
+import '../../../../core/services/currency_service.dart';
+import '../../../../core/constants/pricing_constants.dart';
+import '../../../../core/utils/african_phone_validator.dart';
+import '../../../pages/payment/payment_provider_selection_page.dart';
+import '../../student_portal/cascading_location_dropdowns.dart';
+import '../../../blocs/student_portal/location_bloc.dart';
+import '../../../../data/models/location.dart' as location_models;
+import 'shared/aicerts_form_data.dart';
+
+/// AICERTS Industry Training Enrollment Modal
+/// For enrolling learners in industry-specific AICERTS courses
+class MultiStepAICERTSIndustryTrainingModal extends StatefulWidget {
+  final List<Course> courses; // Industry-specific AICERTS courses
+  final String industry; // Industry name (e.g., 'finance', 'healthcare')
+  final String? role; // Optional role (e.g., 'analyst', 'manager')
+  final VoidCallback? onEnrollmentComplete;
+
+  const MultiStepAICERTSIndustryTrainingModal({
+    super.key,
+    required this.courses,
+    required this.industry,
+    this.role,
+    this.onEnrollmentComplete,
+  });
+
+  @override
+  State<MultiStepAICERTSIndustryTrainingModal> createState() =>
+      _MultiStepAICERTSIndustryTrainingModalState();
+}
+
+class _MultiStepAICERTSIndustryTrainingModalState
+    extends State<MultiStepAICERTSIndustryTrainingModal> {
+  int _currentStep = 0;
+  int _currentLearnerIndex = 0;
+  int _quantity = 1;
+  bool _isCorporate = false;
+  bool _isProcessing = false;
+  bool _isSubmitting = false;
+  
+  // Industry-specific experience level
+  String _selectedExperienceLevel = 'beginner'; // beginner, intermediate, advanced
+  
+  // Form keys for validation
+  final _formKey0 = GlobalKey<FormState>();
+  final _formKey1 = GlobalKey<FormState>();
+  final _formKey2 = GlobalKey<FormState>();
+  final _formKey3 = GlobalKey<FormState>();
+
+  // Company details controllers (for corporate enrollment)
+  final _companyNameController = TextEditingController();
+  final _companyRegistrationController = TextEditingController();
+  final _companyTaxNumberController = TextEditingController();
+  final _companyEmailController = TextEditingController();
+  final _companyPhoneController = TextEditingController();
+  String _companyPhoneIsoCode = 'ZA';
+  final _companyWebsiteController = TextEditingController();
+  final _companyAddressController = TextEditingController();
+  final _companyPostalCodeController = TextEditingController();
+  final _billingContactNameController = TextEditingController();
+  final _billingContactEmailController = TextEditingController();
+  final _billingContactPhoneController = TextEditingController();
+  String _billingPhoneIsoCode = 'ZA';
+  final _companyIndustryController = TextEditingController();
+
+  // Location selection for company
+  location_models.Country? _selectedCompanyCountry;
+  location_models.State? _selectedCompanyState;
+  location_models.City? _selectedCompanyCity;
+
+  // Industry-specific AI tools selection
+  List<String> _availableAiTools = [
+    'ChatGPT/OpenAI',
+    'Midjourney/DALL-E',
+    'GitHub Copilot',
+    'Tableau/Power BI',
+    'Python/R',
+    'TensorFlow/PyTorch',
+    'AWS/Azure ML',
+    'Google Analytics',
+    'CRM Systems',
+    'ERP Systems'
+  ];
+  
+  // AICERTS-specific learner form data
+  final List<AicertsLearnerFormData> _learners = [AicertsLearnerFormData()];
+
+  @override
+  void initState() {
+    super.initState();
+    
+    // Pre-fill company industry if available
+    if (widget.industry.isNotEmpty && widget.industry != 'all') {
+      _companyIndustryController.text = widget.industry;
+    }
+    
+    // Initialize learner AI tools based on industry
+    _initializeIndustryTools();
+    
+    CurrencyService.instance.addListener(_onCurrencyChanged);
+  }
+
+  void _initializeIndustryTools() {
+    // Set appropriate AI tools based on industry
+    final industryToolsMap = {
+      'finance': ['Python/R', 'Tableau/Power BI', 'AWS/Azure ML', 'Google Analytics'],
+      'healthcare': ['Python/R', 'TensorFlow/PyTorch', 'AWS/Azure ML'],
+      'tech': ['ChatGPT/OpenAI', 'GitHub Copilot', 'Python/R', 'TensorFlow/PyTorch', 'AWS/Azure ML'],
+      'marketing': ['ChatGPT/OpenAI', 'Midjourney/DALL-E', 'Google Analytics'],
+      'management': ['ChatGPT/OpenAI', 'Tableau/Power BI', 'CRM Systems', 'ERP Systems'],
+    };
+    
+    final industryKey = widget.industry.toLowerCase();
+    final defaultTools = industryToolsMap[industryKey] ?? ['ChatGPT/OpenAI', 'Python/R'];
+    
+    // Initialize each learner with default tools
+    for (var learner in _learners) {
+      learner.selectedAiTools = List<String>.from(defaultTools);
+    }
+  }
+
+  @override
+  void dispose() {
+    _companyNameController.dispose();
+    _companyRegistrationController.dispose();
+    _companyTaxNumberController.dispose();
+    _companyEmailController.dispose();
+    _companyPhoneController.dispose();
+    _companyWebsiteController.dispose();
+    _companyAddressController.dispose();
+    _companyPostalCodeController.dispose();
+    _billingContactNameController.dispose();
+    _billingContactEmailController.dispose();
+    _billingContactPhoneController.dispose();
+    _companyIndustryController.dispose();
+
+    for (var learner in _learners) {
+      learner.dispose();
+    }
+
+    CurrencyService.instance.removeListener(_onCurrencyChanged);
+    super.dispose();
+  }
+
+  void _onCurrencyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _nextStep() async {
+    final formKey = _currentStep == 0
+        ? _formKey0
+        : (_currentStep == 1
+            ? _formKey1
+            : (_currentStep == 2 ? _formKey2 : null));
+    if (formKey != null && !(formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    if (_validateCurrentStep()) {
+      // If we are on learner info step (step 2), validate email existence
+      if (_currentStep == 2) {
+        setState(() => _isProcessing = true);
+        try {
+          final learner = _learners[_currentLearnerIndex];
+          final email = learner.emailController.text.trim().toLowerCase();
+          final exists = await ApiClient.checkEmailExists(email);
+          if (exists) {
+            if (mounted) {
+              _showError(
+                  'Learner email "$email" is already registered. Please sign in or use a different email.');
+            }
+            setState(() => _isProcessing = false);
+            return;
+          }
+        } catch (e) {
+          debugPrint('Error checking email: $e');
+        } finally {
+          if (mounted) setState(() => _isProcessing = false);
+        }
+      }
+
+      if (_currentStep == 2 && _currentLearnerIndex < _quantity - 1) {
+        setState(() {
+          _currentLearnerIndex++;
+        });
+        return;
+      }
+
+      setState(() {
+        _currentStep++;
+      });
+    }
+  }
+
+  void _previousStep() {
+    if (_currentStep == 2 && _currentLearnerIndex > 0) {
+      setState(() {
+        _currentLearnerIndex--;
+      });
+      return;
+    }
+    setState(() {
+      _currentStep--;
+    });
+  }
+
+  bool _validateCurrentStep() {
+    switch (_currentStep) {
+      case 0: // Quantity & Experience Level
+        return true;
+
+      case 1: // Type + Corporate details
+        if (_isCorporate) {
+          if (_companyNameController.text.trim().isEmpty) {
+            _showError('Company Name is required');
+            return false;
+          }
+          if (_companyRegistrationController.text.trim().isEmpty) {
+            _showError('Company Registration Number is required');
+            return false;
+          }
+          if (_companyTaxNumberController.text.trim().isEmpty) {
+            _showError('Tax/VAT Number is required for invoicing');
+            return false;
+          }
+          if (_companyEmailController.text.trim().isEmpty) {
+            _showError('Company Email is required');
+            return false;
+          }
+          if (_companyPhoneController.text.trim().isEmpty) {
+            _showError('Company Phone is required');
+            return false;
+          }
+          if (_companyAddressController.text.trim().isEmpty) {
+            _showError('Company Address is required for invoicing');
+            return false;
+          }
+          if (_selectedCompanyCountry == null) {
+            _showError('Company Country is required');
+            return false;
+          }
+          if (_companyPostalCodeController.text.trim().isEmpty) {
+            _showError('Company Postal Code is required for invoicing');
+            return false;
+          }
+          if (_billingContactNameController.text.trim().isEmpty) {
+            _showError('Billing Contact Name is required');
+            return false;
+          }
+          if (_billingContactEmailController.text.trim().isEmpty) {
+            _showError('Billing Contact Email is required');
+            return false;
+          }
+          if (_billingContactPhoneController.text.trim().isEmpty) {
+            _showError('Billing Contact Phone is required');
+            return false;
+          }
+        }
+
+        while (_learners.length < _quantity) {
+          _learners.add(AicertsLearnerFormData());
+        }
+        while (_learners.length > _quantity) {
+          _learners.removeLast().dispose();
+        }
+
+        return true;
+
+      case 2: // Learner details
+        final learner = _learners[_currentLearnerIndex];
+        if (!learner.validate()) {
+          if (learner.fullNameController.text.trim().isEmpty) {
+            _showError('Full Name is required');
+          } else if (learner.emailController.text.trim().isEmpty) {
+            _showError('Email is required');
+          } else if (learner.phoneController.text.trim().isEmpty) {
+            _showError('Phone is required');
+          } else if (learner.idNumberController.text.trim().isEmpty) {
+            _showError('ID / Passport number is required');
+          } else if (learner.dobController.text.trim().isEmpty) {
+            _showError('Date of Birth is required');
+          } else if (learner.selectedGender == null) {
+            _showError('Gender is required');
+          } else if (learner.selectedCountry == null) {
+            _showError('Country is required');
+          } else if (learner.selectedExperienceLevel == null) {
+            _showError('Please select your experience level');
+          } else if (!learner.termsAccepted) {
+            _showError('Please accept the terms and conditions');
+          } else if (!learner.aicertsPlatformAgreement) {
+            _showError('Please accept the AICERTS platform agreement');
+          } else {
+            _showError('Please check for errors in the form');
+          }
+          return false;
+        }
+        return true;
+
+      case 3: // Review
+        return true;
+
+      default:
+        return true;
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
+
+  /// Calculate total price for industry training courses
+  double _calculateTotalPrice() {
+    double total = 0.0;
+    for (final course in widget.courses) {
+      // Industry training uses AICERTS pricing based on stream type
+      final streamType = _getStreamTypeForIndustry();
+      total += PricingConstants.getAICertsPrice(streamType: streamType);
+    }
+    return total * _quantity;
+  }
+
+  String _getStreamTypeForIndustry() {
+    // Map industries to stream types
+    const technicalIndustries = {
+      'tech', 'engineering', 'data', 'cybersecurity', 'ai', 'blockchain'
+    };
+    const professionalIndustries = {
+      'finance', 'healthcare', 'marketing', 'management', 'sales', 'hr'
+    };
+    
+    final industry = widget.industry.toLowerCase();
+    
+    if (technicalIndustries.contains(industry)) {
+      return 'technical';
+    } else if (professionalIndustries.contains(industry)) {
+      return 'professional';
+    }
+    
+    // Default based on course content or learner selection
+    if (_learners.isNotEmpty && _learners.first.selectedStreamType != null) {
+      return _learners.first.selectedStreamType!;
+    }
+    
+    // Check course titles for keywords
+    for (final course in widget.courses) {
+      final title = course.title.toLowerCase();
+      if (title.contains('technical') || title.contains('engineering') || title.contains('development')) {
+        return 'technical';
+      }
+      if (title.contains('professional') || title.contains('management') || title.contains('business')) {
+        return 'professional';
+      }
+    }
+    
+    return 'professional'; // Default fallback
+  }
+
+  Future<void> _proceedToPayment() async {
+    if (_isProcessing || _isSubmitting) return;
+    
+    setState(() => _isSubmitting = true);
+    
+    try {
+      // Prepare enrollment data
+      final enrollmentData = {
+        'courses': widget.courses.map((c) => c.id).toList(),
+        'is_corporate': _isCorporate,
+        'quantity': _quantity,
+        'total_price_usd': _calculateTotalPrice(),
+        'industry': widget.industry,
+        'role': widget.role,
+        'stream_type': _getStreamTypeForIndustry(),
+        'enrollment_type': 'aicerts_industry_training',
+        'experience_level': _selectedExperienceLevel,
+        
+        if (_isCorporate) ..._buildCompanyData(),
+        
+        'learners': _learners.map((learner) => learner.toJson()).toList(),
+      };
+      
+      // Show payment modal
+      await PaymentProviderSelectionPage.show(
+        context,
+        reference: 'AICERTS-IT-${DateTime.now().millisecondsSinceEpoch}',
+        amount: _calculateTotalPrice(),
+        currency: 'USD',
+        country: _learners.first.selectedCountryName ?? 'ZA',
+        programId: 'aicerts_industry_training',
+        programType: 'course',
+        paymentMetadata: {
+          'industry': widget.industry,
+          'role': widget.role,
+          'course_count': widget.courses.length,
+          'learner_count': _quantity,
+          'is_corporate': _isCorporate,
+        },
+        enrollmentPayload: enrollmentData,
+      );
+    } catch (e) {
+      _showError('Error proceeding to payment: $e');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Map<String, dynamic> _buildCompanyData() {
+    return {
+      'company_name': _companyNameController.text.trim(),
+      'company_registration': _companyRegistrationController.text.trim(),
+      'company_tax_number': _companyTaxNumberController.text.trim(),
+      'company_email': _companyEmailController.text.trim(),
+      'company_phone': _companyPhoneController.text.trim(),
+      'company_phone_iso': _companyPhoneIsoCode,
+      'company_website': _companyWebsiteController.text.trim(),
+      'company_address': _companyAddressController.text.trim(),
+      'company_postal_code': _companyPostalCodeController.text.trim(),
+      'company_country_id': _selectedCompanyCountry?.id,
+      'company_state_id': _selectedCompanyState?.id,
+      'company_city_id': _selectedCompanyCity?.id,
+      'company_industry': _companyIndustryController.text.trim(),
+      'billing_contact_name': _billingContactNameController.text.trim(),
+      'billing_contact_email': _billingContactEmailController.text.trim(),
+      'billing_contact_phone': _billingContactPhoneController.text.trim(),
+      'billing_phone_iso': _billingPhoneIsoCode,
+    };
+  }
+
+  Widget _buildIndustryInfoBanner() {
+    final industryName = widget.industry[0].toUpperCase() + widget.industry.substring(1);
+    final roleText = widget.role != null ? ' (${widget.role})' : '';
+    
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.tertiaryContainer.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.tertiary.withOpacity(0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.business_rounded,
+                color: Theme.of(context).colorScheme.tertiary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$industryName$roleText Industry Training',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.tertiary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${widget.courses.length} AICERTS-powered courses tailored for $industryName industry professionals. '
+            'Develop AI skills specifically for your industry context.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final industryName = widget.industry[0].toUpperCase() + widget.industry.substring(1);
+    final roleText = widget.role != null ? ' (${widget.role})' : '';
+
+    return Dialog(
+      insetPadding: const EdgeInsets.all(20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: 900,
+          maxHeight: 800,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$industryName$roleText Industry Training',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${widget.courses.length} industry-specific AI courses',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              
+              // Industry Information Banner
+              _buildIndustryInfoBanner(),
+              const SizedBox(height: 20),
+              
+              // Stepper
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                    Stepper(
+                      currentStep: _currentStep,
+                      onStepContinue: _nextStep,
+                      onStepCancel: _previousStep,
+                      onStepTapped: (step) {
+                        if (step < _currentStep) {
+                          setState(() => _currentStep = step);
+                        }
+                      },
+                      controlsBuilder: (context, details) {
+                        return const SizedBox.shrink(); // Custom buttons below
+                      },
+                      steps: [
+                        // Step 0: Experience Level & Quantity
+                        Step(
+                          title: const Text('Experience & Quantity'),
+                          content: Form(
+                            key: _formKey0,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Experience Level Selection
+                                Text(
+                                  'Industry Experience Level',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: [
+                                    _buildExperienceCard(
+                                      level: 'beginner',
+                                      title: 'Beginner',
+                                      description: 'New to $industryName industry',
+                                      icon: Icons.person_add,
+                                    ),
+                                    _buildExperienceCard(
+                                      level: 'intermediate',
+                                      title: 'Intermediate',
+                                      description: '1-3 years $industryName experience',
+                                      icon: Icons.person,
+                                    ),
+                                    _buildExperienceCard(
+                                      level: 'advanced',
+                                      title: 'Advanced',
+                                      description: '3+ years $industryName experience',
+                                      icon: Icons.person_outline,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 24),
+                                
+                                // Quantity Selection
+                                Text(
+                                  'Number of Learners',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.remove),
+                                      onPressed: () {
+                                        if (_quantity > 1) {
+                                          setState(() => _quantity--);
+                                        }
+                                      },
+                                    ),
+                                    Container(
+                                      width: 60,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(color: colors.outline),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        _quantity.toString(),
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.titleMedium,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.add),
+                                      onPressed: () {
+                                        setState(() => _quantity++);
+                                      },
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Text(
+                                      'learner${_quantity > 1 ? 's' : ''}',
+                                      style: theme.textTheme.bodyLarge,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        
+                        // Step 1: Enrollment Type & Corporate Details
+                        Step(
+                          title: const Text('Enrollment Type'),
+                          content: Form(
+                            key: _formKey1,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Enrollment Type Selection
+                                Text(
+                                  'Who is enrolling?',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildEnrollmentTypeCard(
+                                        icon: Icons.person,
+                                        title: 'Individual',
+                                        subtitle: 'For personal career development',
+                                        isSelected: !_isCorporate,
+                                        onTap: () {
+                                          setState(() => _isCorporate = false);
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildEnrollmentTypeCard(
+                                        icon: Icons.business,
+                                        title: 'Corporate',
+                                        subtitle: 'For team upskilling',
+                                        isSelected: _isCorporate,
+                                        onTap: () {
+                                          setState(() => _isCorporate = true);
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                
+                                // Corporate Form (conditionally shown)
+                                if (_isCorporate) ...[
+                                  const SizedBox(height: 24),
+                                  _buildCorporateForm(),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        
+                        // Step 2: Learner Information
+                        Step(
+                          title: Text('Learner ${_currentLearnerIndex + 1} of $_quantity'),
+                          content: Form(
+                            key: _formKey2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Industry-specific AI Tools
+                                Text(
+                                  'Relevant AI Tools Experience',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                _buildAiToolsSelection(_learners[_currentLearnerIndex]),
+                                const SizedBox(height: 24),
+                                
+                                // Learner Form
+                                _buildLearnerForm(_learners[_currentLearnerIndex]),
+                              ],
+                            ),
+                          ),
+                        ),
+                        
+                        // Step 3: Review & Payment
+                        Step(
+                          title: const Text('Review & Payment'),
+                          content: Form(
+                            key: _formKey3,
+                          child: _buildReviewStep(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              ),
+
+              const SizedBox(height: 20),
+              
+              // Bottom Navigation
+              Container(
+                padding: const EdgeInsets.only(top: 16),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: colors.outline),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton.icon(
+                      onPressed: _currentStep > 0 ? _previousStep : null,
+                      icon: const Icon(Icons.arrow_back),
+                      label: const Text('Back'),
+                    ),
+                    Row(
+                      children: [
+                        if (_currentStep < 3) ...[
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Cancel'),
+                          ),
+                          const SizedBox(width: 12),
+                          ElevatedButton(
+                            onPressed: _nextStep,
+                            child: _isProcessing
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : Text(_currentStep == 2 ? 'Next Learner' : 'Continue'),
+                          ),
+                        ] else ...[
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Cancel'),
+                          ),
+                          const SizedBox(width: 12),
+                          ElevatedButton.icon(
+                            onPressed: _isSubmitting ? null : _proceedToPayment,
+                            icon: _isSubmitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : const Icon(Icons.payment),
+                            label: Text(_isSubmitting ? 'Processing...' : 'Proceed to Payment'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExperienceCard({
+    required String level,
+    required String title,
+    required String description,
+    required IconData icon,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isSelected = _selectedExperienceLevel == level;
+
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedExperienceLevel = level;
+          // Also set experience level for all learners
+          for (var learner in _learners) {
+            learner.selectedExperienceLevel = level;
+          }
+        });
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 150,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? colors.primaryContainer
+              : colors.surfaceContainerLowest,
+          border: Border.all(
+            color: isSelected ? colors.primary : colors.outline,
+            width: isSelected ? 2 : 1,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: isSelected ? colors.primary : colors.onSurface),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: isSelected ? colors.primary : colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              description,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: isSelected ? colors.primary : colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEnrollmentTypeCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? colors.primaryContainer
+              : colors.surfaceContainerLowest,
+          border: Border.all(
+            color: isSelected ? colors.primary : colors.outline,
+            width: isSelected ? 2 : 1,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: isSelected ? colors.primary : colors.onSurface),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: isSelected ? colors.primary : colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: isSelected ? colors.primary : colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAiToolsSelection(AicertsLearnerFormData learner) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _availableAiTools.map((tool) {
+        final isSelected = learner.selectedAiTools.contains(tool);
+        return FilterChip(
+          label: Text(tool),
+          selected: isSelected,
+          onSelected: (selected) {
+            setState(() {
+              if (selected) {
+                learner.selectedAiTools.add(tool);
+              } else {
+                learner.selectedAiTools.remove(tool);
+              }
+            });
+          },
+          checkmarkColor: Theme.of(context).colorScheme.onPrimary,
+          selectedColor: Theme.of(context).colorScheme.primary,
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildCorporateForm() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Company Details',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 16),
+        
+        // Company Name
+        TextFormField(
+          controller: _companyNameController,
+          decoration: const InputDecoration(
+            labelText: 'Company Name',
+            border: OutlineInputBorder(),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Company Name is required';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 16),
+        
+        // Company Registration & Tax
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _companyRegistrationController,
+                decoration: const InputDecoration(
+                  labelText: 'Registration Number',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Registration Number is required';
+                  }
+                  return null;
+                },
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: TextFormField(
+                controller: _companyTaxNumberController,
+                decoration: const InputDecoration(
+                  labelText: 'Tax/VAT Number',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Tax/VAT Number is required';
+                  }
+                  return null;
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        
+        // Industry (pre-filled)
+        TextFormField(
+          controller: _companyIndustryController,
+          decoration: const InputDecoration(
+            labelText: 'Industry',
+            border: OutlineInputBorder(),
+          ),
+          readOnly: widget.industry.isNotEmpty && widget.industry != 'all',
+        ),
+        const SizedBox(height: 16),
+        
+        // Location Dropdowns
+        BlocProvider(
+          create: (context) => LocationBloc(),
+          child: CascadingLocationDropdowns(
+            onLocationChanged: (country, state, city) {
+              setState(() {
+                _selectedCompanyCountry = country;
+                _selectedCompanyState = state;
+                _selectedCompanyCity = city;
+              });
+            },
+            initialCountry: _selectedCompanyCountry,
+            initialState: _selectedCompanyState,
+            initialCity: _selectedCompanyCity,
+            countryLabel: 'Company Country',
+            stateLabel: 'Company State/Province',
+            cityLabel: 'Company City',
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  Widget _buildLearnerForm(AicertsLearnerFormData learner) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Personal Details
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: learner.fullNameController,
+                decoration: const InputDecoration(
+                  labelText: 'Full Name',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Full Name is required';
+                  }
+                  return null;
+                },
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: TextFormField(
+                controller: learner.emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Email is required';
+                  }
+                  if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
+                    return 'Please enter a valid email';
+                  }
+                  return null;
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        
+        // Phone with country code
+        _buildPhoneField(
+          label: 'Phone',
+          controller: learner.phoneController,
+          currentIso: learner.phoneIsoCode,
+          onIsoChanged: (iso) {
+            setState(() => learner.phoneIsoCode = iso);
+          },
+        ),
+        const SizedBox(height: 16),
+        
+        // Location
+        BlocProvider(
+          create: (context) => LocationBloc(),
+          child: CascadingLocationDropdowns(
+            onLocationChanged: (country, state, city) {
+              setState(() {
+                learner.selectedCountry = country;
+                learner.selectedCountryName = country?.name;
+                learner.selectedState = state;
+                learner.selectedCity = city;
+              });
+            },
+            initialCountry: learner.selectedCountry,
+            initialState: learner.selectedState,
+            initialCity: learner.selectedCity,
+            countryLabel: 'Country',
+            stateLabel: 'State/Province',
+            cityLabel: 'City',
+          ),
+        ),
+        const SizedBox(height: 16),
+        
+        // AICERTS Platform Agreement
+        CheckboxListTile(
+          value: learner.aicertsPlatformAgreement,
+          onChanged: (value) {
+            setState(() => learner.aicertsPlatformAgreement = value!);
+          },
+          title: Text(
+            'I agree to the AICERTS platform terms of service',
+            style: theme.textTheme.bodyMedium,
+          ),
+          subtitle: Text(
+            'By checking this box, I acknowledge that course access will be provided through the AICERTS platform',
+            style: theme.textTheme.bodySmall,
+          ),
+          controlAffinity: ListTileControlAffinity.leading,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPhoneField({
+    required String label,
+    required TextEditingController controller,
+    required String currentIso,
+    required ValueChanged<String> onIsoChanged,
+  }) {
+    final info = AfricanPhoneValidator.getInfoForCountry(currentIso);
+    final theme = Theme.of(context);
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 120,
+          child: DropdownButtonFormField<String>(
+            value: currentIso,
+            decoration: const InputDecoration(
+              labelText: 'Country',
+              border: OutlineInputBorder(),
+            ),
+            items: AfricanPhoneValidator.supportedCountries.map((iso) {
+              final countryInfo =
+                  AfricanPhoneValidator.getInfoForCountry(iso);
+              return DropdownMenuItem<String>(
+                value: iso,
+                child: Row(
+                  children: [
+                    Image.network(
+                      'https://flagcdn.com/w20/${iso.toLowerCase()}.png',
+                      width: 20,
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.flag, size: 20),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(countryInfo?.countryCode ?? ''),
+                  ],
+                ),
+              );
+            }).toList(),
+            onChanged: (val) {
+              if (val != null) onIsoChanged(val);
+            },
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextFormField(
+            controller: controller,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(info?.maxDigits ?? 15),
+            ],
+            decoration: InputDecoration(
+              labelText: label,
+              border: const OutlineInputBorder(),
+              errorStyle: const TextStyle(fontSize: 10),
+              counterText: "",
+            ),
+            maxLength: info?.maxDigits,
+            validator: (value) {
+              if (value == null || value.isEmpty) return 'Required';
+              final phoneInfo =
+                  AfricanPhoneValidator.getInfoForCountry(currentIso);
+              if (phoneInfo != null) {
+                final digits = value.replaceAll(RegExp(r'\D'), '');
+                if (digits.length < phoneInfo.minDigits) {
+                  return 'Minimum ${phoneInfo.minDigits} digits required';
+                }
+                if (digits.length > phoneInfo.maxDigits) {
+                  return 'Maximum ${phoneInfo.maxDigits} digits exceeded';
+                }
+              }
+              return null;
+            },
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReviewStep() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final currency = CurrencyService.instance;
+    final totalPrice = _calculateTotalPrice();
+    final industryName = widget.industry[0].toUpperCase() + widget.industry.substring(1);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Industry Training Summary',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 16),
+        
+        // Industry & Course Summary
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Industry: $industryName',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (widget.role != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Role: ${widget.role}',
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  'Included Courses',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...widget.courses.map((course) {
+                  return ListTile(
+                    leading: Icon(Icons.check_circle, color: colors.primary),
+                    title: Text(course.title),
+                    subtitle: Text(course.description ?? ''),
+                  );
+                }).toList(),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        
+        // Pricing Summary
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pricing Summary',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${_quantity} learner${_quantity > 1 ? 's' : ''} × ${widget.courses.length} courses',
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    Text(
+                      currency.formatUSDAmount(totalPrice),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Experience Level: ${_selectedExperienceLevel.toUpperCase()}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  'Stream: ${_getStreamTypeForIndustry().toUpperCase()}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        
+        // Important Notes
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: colors.secondaryContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.info, color: colors.secondary),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Industry Training Benefits',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colors.secondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '• Industry-specific AI applications\n'
+                '• Real-world case studies from $industryName industry\n'
+                '• Certificate of completion from AICERTS\n'
+                '• Access to industry-focused AI tools\n'
+                '• Progress tracking through AICERTS platform\n'
+                '• Support from industry experts',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -173,7 +173,7 @@ class LearningPathwaysCompact extends StatelessWidget {
                         // Title - with responsive font size
                         Text(
                           pathway.title,
-                          style: TextStyle(fontFamily: 'Poppins', 
+                          style: TextStyle( 
                             fontSize: isVeryNarrow ? 11 : fontSize,
                             fontWeight: FontWeight.w700,
                             color: colorScheme.onSurface,

@@ -234,24 +234,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
                     color: colors.primary, // Theme-responsive color
                     borderRadius: BorderRadius.circular(24),
                   ),
-                  child: screenWidth < 800
-                      ? Icon(Icons.support_agent_rounded, color: colors.onPrimary, size: 18)
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.support_agent_rounded, color: colors.onPrimary, size: 18),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Ask Academy Concierge',
-                              style: TextStyle(
-                                color: colors.onPrimary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          ],
-                        ),
+                  child: Icon(Icons.support_agent_rounded, color: colors.onPrimary, size: 18),
                 ),
               ),
             ),

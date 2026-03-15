@@ -1,4 +1,4 @@
-﻿import os
+import os
 import django
 import socketio
 
@@ -110,6 +110,6 @@ if __name__ == '__main__':
     port = int(os.getenv('SOCKETIO_PORT', 8001))
     
     print(f'🚀 Starting Socket.IO server on {host}:{port}')
-    print(f'   CORS allowed origins: {sio.cors_allowed_origins}')
+    print(f'   CORS enabled for all origins')
     
     uvicorn.run(app, host=host, port=port)

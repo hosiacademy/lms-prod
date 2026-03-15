@@ -25,6 +25,179 @@ class StudentProfile(models.Model):
         verbose_name=_("User")
     )
 
+    # Core Student Identification
+    student_id = models.CharField(
+        max_length=50,
+        unique=True,
+        null=True,
+        blank=True,
+        verbose_name=_("Student ID"),
+        help_text=_("Unique student identifier")
+    )
+
+    # Instructor relationship
+    instructor = models.ForeignKey(
+        'instructors.Instructor',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='students',
+        verbose_name=_("Instructor"),
+        help_text=_("Primary instructor assigned to this student")
+    )
+
+    enrollment_date = models.DateField(
+        blank=True,
+        null=True,
+        default=timezone.now,
+        verbose_name=_("Enrollment Date"),
+        help_text=_("Date when student first enrolled")
+    )
+
+    student_status = models.CharField(
+        max_length=30,
+        choices=[
+            ('provisional', _('Provisional')),
+            ('confirmed', _('Confirmed')),
+            ('active', _('Active')),
+            ('completed', _('Completed')),
+            ('dropped_out', _('Dropped Out')),
+            ('rejected', _('Rejected')),
+        ],
+        default='provisional',
+        verbose_name=_("Student Status")
+    )
+
+    # Contact Information
+    phone = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name=_("Phone Number")
+    )
+
+    # Current Location/Address
+    country = models.ForeignKey(
+        'localization.Country',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='students',
+        verbose_name=_("Country"),
+        help_text=_("Current country of residence")
+    )
+
+    state = models.ForeignKey(
+        'localization.State',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='students',
+        verbose_name=_("State/Region"),
+        help_text=_("Current state/region of residence")
+    )
+
+    city = models.ForeignKey(
+        'localization.City',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='students',
+        verbose_name=_("City"),
+        help_text=_("Current city of residence")
+    )
+
+    # Education and Employment
+    highest_qualification = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name=_("Highest Qualification")
+    )
+
+    qualification_institution = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name=_("Qualification Institution")
+    )
+
+    qualification_year = models.CharField(
+        max_length=10,
+        blank=True,
+        null=True,
+        verbose_name=_("Qualification Year")
+    )
+
+    employer = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name=_("Employer")
+    )
+
+    job_title = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name=_("Job Title")
+    )
+
+    employment_status = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        choices=[
+            ('employed', _('Employed')),
+            ('self_employed', _('Self-Employed')),
+            ('unemployed', _('Unemployed')),
+            ('student', _('Student')),
+            ('retired', _('Retired')),
+        ],
+        verbose_name=_("Employment Status")
+    )
+
+    # Demographic Information
+    race = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name=_("Race/Ethnicity")
+    )
+
+    disability = models.CharField(
+        max_length=10,
+        blank=True,
+        null=True,
+        choices=[
+            ('none', _('No Disability')),
+            ('physical', _('Physical Disability')),
+            ('visual', _('Visual Impairment')),
+            ('hearing', _('Hearing Impairment')),
+            ('cognitive', _('Cognitive Disability')),
+            ('other', _('Other')),
+        ],
+        verbose_name=_("Disability Status")
+    )
+
+    nationality = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        verbose_name=_("Nationality")
+    )
+
+    # Provider relationship (for self-paced/company-paid courses)
+    provider = models.ForeignKey(
+        'organizations.Company',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='students',
+        verbose_name=_("Provider"),
+        help_text=_("Company/provider associated with this student")
+    )
+
     # Previous Company Details (for reuse)
     last_used_company_name = models.CharField(
         max_length=255,
@@ -161,6 +334,9 @@ class Wishlist(models.Model):
         ('learnership', 'Learnership'),
         ('industry_training', 'Industry Training'),
         ('custom_selection', 'Custom Selection'),
+        ('aicertscourse', 'AICerts Course'),
+        ('course', 'Course'),
+        ('offering', 'Industry Training'),
     ]
 
     INTEREST_LEVEL_CHOICES = [
@@ -479,6 +655,9 @@ class CourseCartItem(models.Model):
         ('learnership', 'Learnership'),
         ('industry_training', 'Industry Training'),
         ('custom_selection', 'Custom Selection'),
+        ('aicertscourse', 'AICerts Course'),
+        ('course', 'Course'),
+        ('offering', 'Industry Training'),
     ]
 
     cart = models.ForeignKey(
@@ -668,6 +847,9 @@ class CourseCatalogItem(models.Model):
         ('learnership', 'Learnership'),
         ('industry_training', 'Industry Training'),
         ('custom_selection', 'Custom Selection'),
+        ('aicertscourse', 'AICerts Course'),
+        ('course', 'Course'),
+        ('offering', 'Industry Training'),
     ]
 
     # Generic relation to any course type

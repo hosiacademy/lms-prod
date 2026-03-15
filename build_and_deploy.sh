@@ -71,7 +71,7 @@ fi
 print_success "Django installed"
 
 # Check database connection
-if ! $PYTHON $MANAGE.py check --database default 2>/dev/null; then
+if ! $PYTHON $MANAGE check --database default 2>/dev/null; then
     print_warning "Database connection check failed (may be OK during migration)"
 else
     print_success "Database connection OK"
@@ -109,7 +109,7 @@ print_success "Core packages installed"
 print_header "STEP 3: DATABASE MIGRATIONS"
 
 echo "Running database migrations..."
-$PYTHON $MANAGE.py migrate --noinput 2>&1 | tail -5
+$PYTHON $MANAGE migrate --noinput 2>&1 | tail -5
 print_success "Database migrations complete"
 
 # Collect static files

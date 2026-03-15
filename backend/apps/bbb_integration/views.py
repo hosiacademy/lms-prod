@@ -218,21 +218,39 @@ class LiveSessionViewSet(viewsets.ModelViewSet):
         """
         Get all sessions for the current instructor
         Organized by status
+        
+        NOTE: LiveSession.instructor is a ForeignKey to User model.
+        The instructor_id in the Instructor model is a system-generated ID (e.g., FAC-XXXX)
+        that is different from User.id. Sessions are linked via User.id, not Instructor.instructor_id.
         """
-        # Check if user is an instructor (has instructor_id or has sessions)
-        # Using instructor_id check as role_id is shared among all instructors
-        instructor_id = getattr(request.user, 'instructor_id', None)
+        # Check if user is authenticated
+        if not request.user.is_authenticated:
+            return Response(
+                {'error': 'Authentication required'},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
         
-        # Also check if user has any sessions assigned to them
-        has_sessions = LiveSession.objects.filter(instructor=request.user).exists()
-        
-        if not instructor_id and not has_sessions:
+        # Check if user is an instructor or admin
+        # Role ID 2 = Instructor (all instructors share this role_id)
+        # Role ID 1 = Admin
+        if not hasattr(request.user, 'role_id') or request.user.role_id not in [1, 2]:
             return Response(
                 {'error': 'This endpoint is for instructors only'},
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        sessions = LiveSession.objects.filter(instructor=request.user)
+        # Filter sessions by user.id (LiveSession.instructor points to User model)
+        sessions = LiveSession.objects.filter(instructor_id=request.user.id)
+
+        # Check if user has instructor profile or sessions
+        has_instructor_profile = hasattr(request.user, 'facilitator_profile')
+        has_sessions = sessions.exists()
+
+        if not has_instructor_profile and not has_sessions:
+            return Response(
+                {'error': 'This endpoint is for instructors only'},
+                status=status.HTTP_403_FORBIDDEN
+            )
 
         return Response({
             'upcoming': LiveSessionSerializer(

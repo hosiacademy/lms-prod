@@ -1,15 +1,17 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../../core/services/aicerts_service.dart';
 import '../../../../../data/models/course.dart';
 import '../../../../../core/services/cart_service.dart';
-import '../../../../widgets/modals/multi_step_enrollment_modal.dart';
 import '../../../../widgets/aicerts/aicerts_image_widget.dart';
 import '../../../../../core/services/currency_service.dart';
+import '../../../../widgets/enrollment/enrollment_form_widget.dart';
+import '../../../../pages/payment/payment_provider_selection_page.dart';
 
-/// Refactored AICERTS Courses Section with Dual-Row Marquee
-/// Features all AICerts courses fetched from the backend catalog
+/// AICERTS Courses Section with Manual Scrollable Rows
+/// Top row scrolls left, Bottom row scrolls right
+/// User-controlled scrolling only (no auto-animation)
 class AICERTSCoursesSection extends StatefulWidget {
   final Function(String)? onTextClicked;
 
@@ -53,25 +55,148 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
   }
 
   void _handleEnroll(Course course) async {
-    // Add to cart
-    await cartService.addCourse(course);
-
+    // Show new enrollment form widget dialog
     if (!mounted) return;
 
-    // Open enrollment modal
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return MultiStepEnrollmentModal(
-          courses: cartService.courses,
-          onEnrollmentComplete: () {
-            cartService.clearCart();
-            if (mounted) setState(() {});
-          },
+    try {
+      // Determine if this is an industry-specific course
+      final isIndustryCourse = course.industry != null && 
+                              course.industry!.isNotEmpty && 
+                              course.industry != 'all' &&
+                              course.industry != 'general';
+      
+      final enrollmentType = isIndustryCourse ? 'industry_training' : 'course';
+      final industry = course.industry ?? 'general';
+      
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        useRootNavigator: true,
+        builder: (BuildContext context) {
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: 800,
+              height: 700,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Material(
+                  child: Column(
+                    children: [
+                      // Header
+                      Container(
+                        color: Theme.of(context).colorScheme.primary,
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.close, color: Colors.white),
+                              onPressed: () => Navigator.of(context).pop(),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                'Enroll in ${course.title}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Content
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: EnrollmentFormWidget(
+                            enrollmentType: enrollmentType,
+                            trainingId: int.tryParse(course.id.toString()) ?? 0,
+                            trainingTitle: course.title,
+                            enrollmentFee: course.price ?? 0,
+                            currency: 'USD',
+                            onSubmit: (enrollmentData) async {
+                              // Validate enrollment data
+                              if (enrollmentData['learner_full_name'] == null || 
+                                  enrollmentData['learner_email'] == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Please fill in all required fields'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                                return;
+                              }
+                              
+                              try {
+                                // Add course-specific metadata
+                                final enhancedData = {
+                                  ...enrollmentData,
+                                  'industry': industry,
+                                  'course_type': 'aicerts_course',
+                                  
+                                  'is_industry_course': isIndustryCourse,
+                                };
+                                
+                                // Navigate to payment
+                                await PaymentProviderSelectionPage.show(
+                                  context,
+                                  reference: 'AC-${course.id}-${DateTime.now().millisecondsSinceEpoch}',
+                                  amount: course.price ?? 0,
+                                  currency: 'USD',
+                                  country: enrollmentData['selected_country'] != null ? 'ZA' : 'ZA',
+                                  programId: course.id.toString(),
+                                  programType: enrollmentType,
+                                  paymentMetadata: {
+                                    'industry': industry,
+                                    'is_industry_course': isIndustryCourse,
+                                    'course_title': course.title,
+                                    'course_type': course.courseType ?? 'general',
+                                  },
+                                  enrollmentPayload: enhancedData,
+                                );
+                                
+                                Navigator.of(context).pop();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Enrollment submitted successfully!'),
+                                    backgroundColor: Colors.green,
+                                  ),
+                                );
+                              } catch (e) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Error: $e'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            },
+                            onCancel: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error starting enrollment: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
         );
-      },
-    );
+      }
+    }
   }
 
   @override
@@ -121,13 +246,13 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
               children: [
                 Text(
                   'AICERTS COURSES OFFERED',
-                  style: TextStyle(fontFamily: 'Poppins', 
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     color: colors.onSurface,
                     fontSize: screenWidth < 768 ? 28 : 40,
                     letterSpacing: -1,
                   ),
-                ).animate().fadeIn().slideX(begin: -0.2),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   'Globally recognized self-paced professional certifications',
@@ -135,25 +260,25 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
                     color: colors.onSurface.withValues(alpha: 0.6),
                     fontSize: screenWidth < 768 ? 16 : 18,
                   ),
-                ).animate().fadeIn(delay: 200.ms).slideX(begin: -0.1),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 48),
 
-          // First Row - Right to Left
-          _CourseMarquee(
+          // First Row - Scrolls Left (courses displayed in reverse order for natural scroll)
+          _ScrollableCourseRow(
             courses: firstHalf,
-            direction: MarqueeDirection.rightToLeft,
+            scrollLeft: true,
             onEnroll: _handleEnroll,
             onTextClicked: widget.onTextClicked,
           ),
           const SizedBox(height: 32),
 
-          // Second Row - Left to Right
-          _CourseMarquee(
+          // Second Row - Scrolls Right
+          _ScrollableCourseRow(
             courses: secondHalf,
-            direction: MarqueeDirection.leftToRight,
+            scrollLeft: false,
             onEnroll: _handleEnroll,
             onTextClicked: widget.onTextClicked,
           ),
@@ -163,129 +288,56 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
   }
 }
 
-enum MarqueeDirection { leftToRight, rightToLeft }
-
-class _CourseMarquee extends StatefulWidget {
+/// Scrollable course row - user controls scrolling direction
+/// Ensures no card is ever cut off - cards are either fully visible or completely out of view
+class _ScrollableCourseRow extends StatelessWidget {
   final List<Course> courses;
-  final MarqueeDirection direction;
+  final bool scrollLeft; // true = scroll left (reverse order), false = scroll right
   final Function(Course) onEnroll;
   final Function(String)? onTextClicked;
 
-  const _CourseMarquee({
+  const _ScrollableCourseRow({
     required this.courses,
-    required this.direction,
+    required this.scrollLeft,
     required this.onEnroll,
     this.onTextClicked,
   });
 
   @override
-  State<_CourseMarquee> createState() => _CourseMarqueeState();
-}
-
-class _CourseMarqueeState extends State<_CourseMarquee> {
-  late ScrollController _scrollController;
-  Timer? _timer;
-  bool _isDisposed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_isDisposed && mounted) {
-        _startAutoScroll();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _isDisposed = true;
-    _timer?.cancel();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _startAutoScroll() {
-    if (_isDisposed || !mounted) return;
-
-    // Adjust speed based on content length
-    // Flowing from right to left or left to right
-    _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 100), () {
-      if (!_isDisposed && mounted && _scrollController.hasClients) {
-        _animate();
-      }
-    });
-  }
-
-  void _animate() {
-    if (_isDisposed || !mounted || !_scrollController.hasClients) return;
-
-    final maxScroll = _scrollController.position.maxScrollExtent;
-    final currentScroll = _scrollController.offset;
-
-    if (widget.direction == MarqueeDirection.rightToLeft) {
-      // Flow Right to Left (Scroll Offset increases)
-      final remaining = maxScroll - currentScroll;
-      if (remaining <= 0) {
-        _scrollController.jumpTo(0);
-        _animate();
-        return;
-      }
-      final duration = Duration(milliseconds: (remaining * 50).toInt());
-      _scrollController
-          .animateTo(maxScroll, duration: duration, curve: Curves.linear)
-          .then((_) {
-        if (!_isDisposed && mounted && _scrollController.hasClients) {
-          _scrollController.jumpTo(0);
-          _animate();
-        }
-      });
-    } else {
-      // Flow Left to Right (Scroll Offset decreases)
-      // To simulate this, we start at maxScroll and scroll towards 0
-      if (_scrollController.offset <= 0) {
-        _scrollController.jumpTo(maxScroll);
-      }
-      final duration =
-          Duration(milliseconds: (_scrollController.offset * 50).toInt());
-      _scrollController
-          .animateTo(0, duration: duration, curve: Curves.linear)
-          .then((_) {
-        if (!_isDisposed && mounted && _scrollController.hasClients) {
-          _scrollController.jumpTo(maxScroll);
-          _animate();
-        }
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    // Duplicate courses to ensure smooth infinite scroll
-    final displayCourses = [
-      ...widget.courses,
-      ...widget.courses,
-      ...widget.courses
-    ];
-
+    final screenWidth = MediaQuery.of(context).size.width;
+    const cardWidth = 340.0;
+    const cardSpacing = 16.0;
+    const minEdgePadding = 64.0; // Minimum edge padding for desktop
+    
+    // Calculate how many cards can fit fully on the screen
+    int visibleCount = ((screenWidth - 2 * minEdgePadding + cardSpacing) / (cardWidth + cardSpacing)).floor();
+    if (visibleCount < 1) visibleCount = 1;
+    if (visibleCount > courses.length) visibleCount = courses.length;
+    
+    // Calculate dynamic edge padding that ensures:
+    // 1. Cards are symmetrically centered
+    // 2. Exactly `visibleCount` cards fit without any being cut
+    final totalVisibleWidth = visibleCount * cardWidth + (visibleCount - 1) * cardSpacing;
+    final edgePadding = (screenWidth - totalVisibleWidth) / 2;
+    
+    // For left-scrolling row, use scroll reverse to anchor to right side
+    final displayCourses = courses;
+    
     return SizedBox(
       height: 480,
-      child: ListView.builder(
-        controller: _scrollController,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(), // Allow manual scroll
+        physics: const BouncingScrollPhysics(),
+        reverse: scrollLeft, // Reverse scrolling direction
+        padding: EdgeInsets.symmetric(horizontal: edgePadding),
         itemCount: displayCourses.length,
+        separatorBuilder: (context, index) => const SizedBox(width: cardSpacing),
         itemBuilder: (context, index) {
-          final course = displayCourses[index];
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: _ModernCourseCard(
-              course: course,
-              onEnroll: () => widget.onEnroll(course),
-              onTextClicked: widget.onTextClicked,
-            ),
+          return _ModernCourseCard(
+            course: displayCourses[index],
+            onEnroll: () => onEnroll(displayCourses[index]),
+            onTextClicked: onTextClicked,
           );
         },
       ),
@@ -352,7 +404,7 @@ class _ModernCourseCard extends StatelessWidget {
                     },
                     child: Text(
                       course.displayTitle,
-                      style: TextStyle(fontFamily: 'Poppins', 
+                      style: TextStyle( 
                         fontWeight: FontWeight.w700,
                         fontSize: 18,
                         color: colors.onSurface,
@@ -412,7 +464,7 @@ class _ModernCourseCard extends StatelessWidget {
                             course.localPrice ??
                                 CurrencyService.instance
                                     .formatUSDAmount(course.price ?? 199),
-                            style: TextStyle(fontFamily: 'Poppins', 
+                            style: TextStyle( 
                               fontWeight: FontWeight.w800,
                               fontSize: 18,
                               color: const Color(0xFF2E7D32), // Success green

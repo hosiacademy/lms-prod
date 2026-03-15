@@ -171,7 +171,7 @@ def send_welcome_email(user, masterclass, enrollment):
         'venue_platform': masterclass.venue or 'Virtual Classroom',
         'instructor_name': 'Hosi Academy Team',
         'client_company_name': 'Self-Sponsored',
-        'portal_url': 'http://154.66.211.3:7000/',
+        'portal_url': 'https://www.hosiacademy.africa/',
         'certification': 'AICerts® Certified',
         'target_audience': 'Professionals & Students',
         'daily_schedule': [

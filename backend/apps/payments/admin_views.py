@@ -567,6 +567,259 @@ def get_sales_marketing_analytics(request):
     })
 
 
+# ==================== FAILED PROVISIONING ADMIN ENDPOINTS ====================
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@require_payment_admin
+def get_failed_provisioning_data(request):
+    """
+    Get failed provisioning data for admin review.
+    
+    Shows transactions where payment was successful but enrollment provisioning failed
+    after max retries. Allows manual review and retry.
+    """
+    status_filter = request.GET.get('status', 'all')  # all, pending_review, retry_failed, resolved
+    days_filter = request.GET.get('days', '30')  # 7, 30, 90, all
+    
+    # Calculate date range
+    now = timezone.now()
+    if days_filter == '7':
+        start_date = now - timedelta(days=7)
+    elif days_filter == '30':
+        start_date = now - timedelta(days=30)
+    elif days_filter == '90':
+        start_date = now - timedelta(days=90)
+    else:
+        start_date = now - timedelta(days=365)  # Default to 1 year
+    
+    # Base query: successful payments with provisioning metadata
+    transactions_qs = PaymentTransaction.objects.filter(
+        status=PaymentStatus.SUCCESSFUL,
+        created_at__gte=start_date,
+    ).filter(
+        Q(metadata__has_key='provisioning_completed') |  # Already provisioned
+        Q(metadata__has_key='provisioning_failed') |     # Failed provisioning
+        ~Q(metadata__has_key='provisioning_completed')   # Never attempted
+    ).select_related('user').order_by('-completed_at')
+    
+    # Apply status filter
+    if status_filter == 'pending_review':
+        # Successful payment but no provisioning completed
+        transactions_qs = transactions_qs.filter(
+            Q(metadata__has_key='provisioning_failed') |
+            ~Q(metadata__has_key='provisioning_completed')
+        )
+    elif status_filter == 'retry_failed':
+        # Explicitly marked as failed after retries
+        transactions_qs = transactions_qs.filter(
+            metadata__provisioning_failed=True
+        )
+    elif status_filter == 'resolved':
+        # Successfully provisioned
+        transactions_qs = transactions_qs.filter(
+            metadata__provisioning_completed=True
+        )
+    
+    # Build response data
+    failed_provisioning = []
+    for txn in transactions_qs[:200]:  # Limit to 200 for performance
+        # Check provisioning status
+        provisioning_completed = txn.metadata.get('provisioning_completed', False)
+        provisioning_failed = txn.metadata.get('provisioning_failed', False)
+        provisioning_error = txn.metadata.get('provisioning_error', '')
+        provisioning_attempts = txn.metadata.get('provisioning_attempts', 0)
+        
+        # Determine status
+        if provisioning_completed:
+            txn_status = 'resolved'
+        elif provisioning_failed:
+            txn_status = 'retry_failed'
+        else:
+            txn_status = 'pending_review'
+        
+        # Get enrollment type and program info
+        enrollment_type = txn.enrollment_type or txn.metadata.get('enrollment_type', 'Unknown')
+        program_id = txn.metadata.get('program_id', 'N/A')
+        
+        # Get user info
+        user_email = txn.user.email if txn.user else (txn.individual_email or txn.company_email or 'N/A')
+        user_name = txn.user.get_full_name() if txn.user else (txn.individual_name or txn.company_name or 'N/A')
+        
+        failed_provisioning.append({
+            'id': str(txn.id),
+            'transaction_id': txn.provider_reference,
+            'order_tracking': txn.order.tracking if txn.order else 'N/A',
+            'user_email': user_email,
+            'user_name': user_name,
+            'amount': float(txn.amount),
+            'currency': txn.currency,
+            'enrollment_type': enrollment_type,
+            'program_id': program_id,
+            'payment_completed_at': txn.completed_at.isoformat() if txn.completed_at else txn.created_at.isoformat(),
+            'provisioning_status': txn_status,
+            'provisioning_completed': provisioning_completed,
+            'provisioning_failed': provisioning_failed,
+            'provisioning_error': provisioning_error,
+            'provisioning_attempts': provisioning_attempts,
+            'last_attempt_at': txn.metadata.get('last_provisioning_attempt', ''),
+        })
+    
+    # Summary statistics
+    total_successful_payments = PaymentTransaction.objects.filter(
+        status=PaymentStatus.SUCCESSFUL,
+        created_at__gte=start_date,
+    ).count()
+    
+    total_provisioned = PaymentTransaction.objects.filter(
+        status=PaymentStatus.SUCCESSFUL,
+        created_at__gte=start_date,
+        metadata__provisioning_completed=True,
+    ).count()
+    
+    total_failed = PaymentTransaction.objects.filter(
+        status=PaymentStatus.SUCCESSFUL,
+        created_at__gte=start_date,
+        metadata__provisioning_failed=True,
+    ).count()
+    
+    pending_review = total_successful_payments - total_provisioned - total_failed
+    
+    return JsonResponse({
+        'failed_provisioning': failed_provisioning,
+        'summary': {
+            'total_successful_payments': total_successful_payments,
+            'total_provisioned': total_provisioned,
+            'total_failed': total_failed,
+            'pending_review': pending_review,
+            'success_rate': round((total_provisioned / total_successful_payments * 100) if total_successful_payments > 0 else 0, 2),
+            'failure_rate': round((total_failed / total_successful_payments * 100) if total_successful_payments > 0 else 0, 2),
+        },
+        'filters': {
+            'status': status_filter,
+            'days': days_filter,
+        },
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@require_payment_admin
+def retry_provisioning(request, transaction_id):
+    """
+    Manually retry provisioning for a failed transaction.
+    
+    This is used when automatic retries have failed and admin has reviewed the case.
+    """
+    try:
+        data = request.data
+        notes = data.get('notes', '')
+        
+        # Get transaction
+        try:
+            transaction = PaymentTransaction.objects.select_related('user').get(id=transaction_id)
+        except PaymentTransaction.DoesNotExist:
+            return JsonResponse({'error': 'Transaction not found'}, status=404)
+        
+        # Verify payment was successful
+        if transaction.status != PaymentStatus.SUCCESSFUL:
+            return JsonResponse({
+                'error': 'Cannot retry provisioning for non-successful payment'
+            }, status=400)
+        
+        # Check if already provisioned
+        if transaction.metadata.get('provisioning_completed'):
+            return JsonResponse({
+                'error': 'Provisioning already completed for this transaction',
+                'already_completed': True,
+            }, status=400)
+        
+        # Get enrollment data
+        enrollment_type = transaction.enrollment_type or transaction.metadata.get('enrollment_type')
+        program_id = transaction.metadata.get('program_id')
+        
+        if not enrollment_type:
+            return JsonResponse({
+                'error': 'No enrollment type found in transaction'
+            }, status=400)
+        
+        # Retry provisioning using payment service
+        from apps.payments.services.payment_service import payment_service
+        
+        try:
+            payment_service._provision_enrollment(
+                user=transaction.user,
+                enrollment_type=enrollment_type,
+                program_id=program_id,
+                transaction=transaction,
+                is_manual_retry=True,
+                manual_retry_notes=notes,
+            )
+            
+            # Mark as completed
+            transaction.metadata['provisioning_completed'] = True
+            transaction.metadata['provisioning_completed_at'] = timezone.now().isoformat()
+            transaction.metadata['provisioning_completed_manually'] = True
+            transaction.metadata['manual_retry_notes'] = notes
+            transaction.metadata['manual_retry_by'] = request.user.email
+            transaction.save(update_fields=['metadata'])
+            
+            return JsonResponse({
+                'success': True,
+                'message': 'Provisioning completed successfully',
+                'transaction_id': str(transaction.id),
+            })
+            
+        except Exception as e:
+            # Log the error
+            transaction.metadata['provisioning_error'] = str(e)
+            transaction.metadata['last_manual_retry_at'] = timezone.now().isoformat()
+            transaction.metadata['last_manual_retry_by'] = request.user.email
+            transaction.metadata['last_manual_retry_error'] = str(e)
+            transaction.save(update_fields=['metadata'])
+            
+            return JsonResponse({
+                'success': False,
+                'error': f'Provisioning failed: {str(e)}',
+                'transaction_id': str(transaction.id),
+            }, status=400)
+        
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@require_payment_admin
+def mark_provisioning_resolved(request, transaction_id):
+    """
+    Manually mark provisioning as resolved (for cases where external enrollment was done manually).
+    """
+    try:
+        data = request.data
+        notes = data.get('notes', '')
+        
+        transaction = PaymentTransaction.objects.get(id=transaction_id)
+        
+        # Mark as resolved
+        transaction.metadata['provisioning_completed'] = True
+        transaction.metadata['provisioning_completed_at'] = timezone.now().isoformat()
+        transaction.metadata['provisioning_resolved_manually'] = True
+        transaction.metadata['manual_resolution_notes'] = notes
+        transaction.metadata['resolved_by'] = request.user.email
+        transaction.save(update_fields=['metadata'])
+        
+        return JsonResponse({
+            'success': True,
+            'message': 'Provisioning marked as resolved',
+        })
+        
+    except PaymentTransaction.DoesNotExist:
+        return JsonResponse({'error': 'Transaction not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
 # ==================== HR ADMIN (PERSONNEL & INSTRUCTORS) ====================
 
 @api_view(['GET'])
@@ -697,13 +950,13 @@ def update_instructor_rate(request, user_id):
         
         if new_rate is None:
             return JsonResponse({'error': 'hourly_rate is required'}, status=400)
-            
+
         instructor = User.objects.get(id=user_id, role_id=2)
         instructor.hourly_rate = Decimal(str(new_rate))
         instructor.save()
-        
+
         return JsonResponse({
-            'success': True, 
+            'success': True,
             'message': 'Rate updated successfully',
             'new_rate': float(instructor.hourly_rate)
         })
@@ -711,3 +964,268 @@ def update_instructor_rate(request, user_id):
         return JsonResponse({'error': 'Instructor not found'}, status=404)
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
+
+
+# ==================== EFT ADMIN VERIFICATION ENDPOINTS ====================
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@require_payment_admin
+def get_eft_verification_dashboard(request):
+    """
+    Get EFT verification dashboard data for admin interface.
+    
+    Returns summary statistics and pending EFT payments list.
+    """
+    try:
+        # Get statistics
+        total_pending = PaymentTransaction.objects.filter(
+            provider='eft',
+            status=PaymentStatus.PENDING
+        ).count()
+        
+        total_pending_amount = PaymentTransaction.objects.filter(
+            provider='eft',
+            status=PaymentStatus.PENDING
+        ).aggregate(total=Sum('amount'))['total'] or 0
+        
+        today = timezone.now().date()
+        total_verified_today = PaymentTransaction.objects.filter(
+            provider='eft',
+            status=PaymentStatus.SUCCESSFUL,
+            completed_at__date=today
+        ).count()
+        
+        total_rejected_today = PaymentTransaction.objects.filter(
+            provider='eft',
+            status=PaymentStatus.FAILED,
+            completed_at__date=today
+        ).count()
+        
+        # Get pending EFT payments (last 100)
+        pending_payments = PaymentTransaction.objects.filter(
+            provider='eft',
+            status=PaymentStatus.PENDING
+        ).select_related('user').order_by('-created_at')[:100]
+        
+        pending_list = []
+        for txn in pending_payments:
+            # Get enrollment
+            enrollment = None
+            try:
+                enrollment = ProvisionalEnrollment.objects.get(
+                    payment_transaction=txn
+                )
+            except ProvisionalEnrollment.DoesNotExist:
+                pass
+            
+            # Get proof of payment
+            pop_uploaded = False
+            pop_url = None
+            if txn.metadata and 'proof_of_payment' in txn.metadata:
+                pop_uploaded = True
+                pop_url = txn.metadata['proof_of_payment'].get('file_url')
+            
+            # Calculate time remaining
+            time_remaining = None
+            is_expired = False
+            if enrollment and enrollment.expires_at:
+                if timezone.now() > enrollment.expires_at:
+                    is_expired = True
+                else:
+                    time_diff = enrollment.expires_at - timezone.now()
+                    hours = int(time_diff.total_seconds() / 3600)
+                    time_remaining = f"{hours} hours"
+            
+            pending_list.append({
+                'id': txn.id,
+                'reference': txn.provider_reference,
+                'amount': float(txn.amount),
+                'currency': txn.currency,
+                'customer_name': txn.individual_name or txn.company_name,
+                'customer_email': txn.individual_email or txn.company_email,
+                'customer_phone': txn.individual_phone or txn.company_phone,
+                'program_type': txn.metadata.get('program_type') if txn.metadata else None,
+                'program_id': txn.metadata.get('program_id') if txn.metadata else None,
+                'program_title': txn.metadata.get('program_title') if txn.metadata else None,
+                'created_at': txn.created_at.isoformat(),
+                'expires_at': enrollment.expires_at.isoformat() if enrollment and enrollment.expires_at else None,
+                'time_remaining': time_remaining,
+                'is_expired': is_expired,
+                'bank_details_submitted': txn.metadata and 'customer_bank_details' in txn.metadata,
+                'proof_of_payment_uploaded': pop_uploaded,
+                'proof_of_payment_url': pop_url,
+            })
+        
+        return JsonResponse({
+            'statistics': {
+                'total_pending': total_pending,
+                'total_pending_amount': float(total_pending_amount),
+                'total_verified_today': total_verified_today,
+                'total_rejected_today': total_rejected_today,
+            },
+            'pending_payments': pending_list,
+        })
+        
+    except Exception as e:
+        return JsonResponse(
+            {'error': f'Failed to fetch EFT verification data: {str(e)}'},
+            status=500
+        )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@require_payment_admin
+def admin_verify_eft_payment(request, reference):
+    """
+    Admin action to verify an EFT payment.
+    
+    POST /api/v1/payments/admin/eft/verify/<reference>/
+    
+    Request body:
+    {
+        "notes": "Verified against bank statement"  // optional
+    }
+    """
+    try:
+        data = request.data
+        notes = data.get('notes', '')
+        
+        # Find transaction
+        try:
+            transaction = PaymentTransaction.objects.get(
+                provider_reference=reference,
+                provider='eft'
+            )
+        except PaymentTransaction.DoesNotExist:
+            return JsonResponse(
+                {'error': 'Transaction not found'},
+                status=404
+            )
+        
+        # Check if already verified
+        if transaction.status == PaymentStatus.SUCCESSFUL:
+            return JsonResponse(
+                {'error': 'Payment already verified'},
+                status=400
+            )
+        
+        # Update transaction
+        transaction.status = PaymentStatus.SUCCESSFUL
+        transaction.completed_at = timezone.now()
+        transaction.reconciled = True
+        transaction.reconciliation_date = timezone.now().date()
+        
+        metadata = transaction.metadata or {}
+        metadata['verified_by'] = {
+            'user_id': request.user.id,
+            'user_email': request.user.email,
+            'verified_at': timezone.now().isoformat(),
+            'notes': notes,
+        }
+        transaction.metadata = metadata
+        transaction.save()
+        
+        # Update enrollment
+        enrollment_id = None
+        try:
+            enrollment = ProvisionalEnrollment.objects.get(
+                payment_transaction=transaction
+            )
+            enrollment.status = 'confirmed'
+            enrollment.verified_by = request.user
+            enrollment.verified_at = timezone.now()
+            enrollment.save()
+            enrollment_id = enrollment.id
+        except ProvisionalEnrollment.DoesNotExist:
+            pass
+        
+        return JsonResponse({
+            'success': True,
+            'message': 'Payment verified successfully',
+            'reference': reference,
+            'enrollment_id': enrollment_id,
+        })
+        
+    except Exception as e:
+        return JsonResponse(
+            {'error': f'Failed to verify payment: {str(e)}'},
+            status=500
+        )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@require_payment_admin
+def admin_reject_eft_payment(request, reference):
+    """
+    Admin action to reject an EFT payment.
+    
+    POST /api/v1/payments/admin/eft/reject/<reference>/
+    
+    Request body:
+    {
+        "reason": "Amount does not match"  // required
+    }
+    """
+    try:
+        data = request.data
+        rejection_reason = data.get('reason', '')
+        
+        if not rejection_reason:
+            return JsonResponse(
+                {'error': 'Rejection reason is required'},
+                status=400
+            )
+        
+        # Find transaction
+        try:
+            transaction = PaymentTransaction.objects.get(
+                provider_reference=reference,
+                provider='eft'
+            )
+        except PaymentTransaction.DoesNotExist:
+            return JsonResponse(
+                {'error': 'Transaction not found'},
+                status=404
+            )
+        
+        # Update transaction
+        transaction.status = PaymentStatus.FAILED
+        transaction.completed_at = timezone.now()
+        
+        metadata = transaction.metadata or {}
+        metadata['rejected_by'] = {
+            'user_id': request.user.id,
+            'user_email': request.user.email,
+            'rejected_at': timezone.now().isoformat(),
+            'reason': rejection_reason,
+        }
+        transaction.metadata = metadata
+        transaction.save()
+        
+        # Update enrollment
+        try:
+            enrollment = ProvisionalEnrollment.objects.get(
+                payment_transaction=transaction
+            )
+            enrollment.status = 'rejected'
+            enrollment.verified_by = request.user
+            enrollment.verified_at = timezone.now()
+            enrollment.rejection_reason = rejection_reason
+            enrollment.save()
+        except ProvisionalEnrollment.DoesNotExist:
+            pass
+        
+        return JsonResponse({
+            'success': True,
+            'message': 'Payment rejected',
+            'reference': reference,
+        })
+        
+    except Exception as e:
+        return JsonResponse(
+            {'error': f'Failed to reject payment: {str(e)}'},
+            status=500
+        )

@@ -209,7 +209,7 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
           // Course title
           Text(
             widget.course.title,
-            style: TextStyle(fontFamily: 'Poppins', 
+            style: TextStyle( 
               fontSize: 28,
               fontWeight: FontWeight.w800,
               color: colors.onSurface,
@@ -373,7 +373,7 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
               const SizedBox(width: 12),
               Text(
                 title,
-                style: TextStyle(fontFamily: 'Poppins', 
+                style: TextStyle( 
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: colors.onSurface,
@@ -462,7 +462,7 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
       children: [
         Text(
           localPrice,
-          style: TextStyle(fontFamily: 'Poppins', 
+          style: TextStyle( 
             fontSize: 36,
             fontWeight: FontWeight.w800,
             color: const Color(0xFF2E7D32), // Success green
@@ -518,7 +518,7 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
                   ),
                   Text(
                     localPrice,
-                    style: TextStyle(fontFamily: 'Poppins', 
+                    style: TextStyle( 
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFF2E7D32),

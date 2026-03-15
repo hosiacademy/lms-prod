@@ -151,7 +151,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                 children: [
                   Text(
                     'Our African Offices',
-                    style: TextStyle(fontFamily: 'Poppins', 
+                    style: TextStyle( 
                       color: isDarkMode ? Colors.white : colorScheme.onSurface,
                       fontWeight: FontWeight.w800,
                       fontSize: screenWidth < 600 ? 16 : 20,
@@ -356,7 +356,7 @@ class _FooterAfricaMapState extends State<FooterAfricaMap>
                     children: [
                       Text(
                         _selected.country,
-                        style: TextStyle(fontFamily: 'Poppins', 
+                        style: TextStyle( 
                           color: isDarkMode ? Colors.white : colorScheme.onSurface,
                           fontWeight: FontWeight.w800,
                           fontSize: 20,

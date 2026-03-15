@@ -183,25 +183,33 @@ class Masterclass(models.Model):
         return f"{self.title} - {self.get_status_display()}"
 
     def save(self, *args, **kwargs):
-        # Auto-populate category from selected AICERTS courses
-        if self.provider_courses.exists():
-            categories = set(course.category_name for course in self.provider_courses.all() if course.category_name)
-            self.category = ", ".join(sorted(categories)) if categories else ""
-        
+        # Auto-populate category from selected AICERTS courses (only if already saved)
+        if self.pk and self.provider_courses:
+            try:
+                categories = set(course.category_name for course in self.provider_courses.all() if course.category_name)
+                self.category = ", ".join(sorted(categories)) if categories else ""
+            except:
+                pass
+
         # Auto-populate country_name from country_code if not set
         if self.country_code and not self.country_name:
             self.country_name = dict(AFRICAN_COUNTRIES).get(self.country_code, self.country_code)
-        
+
         # Keep backward compatibility: populate locations if empty
         if not self.locations and self.country_code and self.city:
             self.locations = [{
                 'country': self.country_code,
                 'cities': [self.city]
             }]
-        
+
         super().save(*args, **kwargs)
 
     # ===== PROPERTIES =====
+    @property
+    def price(self):
+        """Legacy price property - returns price_online for API compatibility"""
+        return self.price_online
+
     @property
     def duration_days(self):
         """Calculate duration in days"""

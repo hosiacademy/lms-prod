@@ -566,7 +566,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                         Flexible(
                                           child: Text(
                                             'Meet Our Trainers',
-                                            style: TextStyle(fontFamily: 'Poppins', 
+                                            style: TextStyle(
                                               color: Colors.white,
                                               fontSize: (isMobile ? 14 : 16) * scale,
                                               fontWeight: FontWeight.w700,

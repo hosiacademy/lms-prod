@@ -8,7 +8,16 @@ from apps.masterclasses.admin import analytics_site, completed_site
 from apps.users.views import UserListView
 import core.admin  # Your custom admin registrations
 
+# Test Sentry integration
+def trigger_error(request):
+    """Test endpoint to verify Sentry error tracking"""
+    division_by_zero = 1 / 0
+    return None
+
 urlpatterns = [
+    # Sentry test endpoint
+    path('sentry-debug/', trigger_error),
+    
     # Trigger reload
     path('api/v1/courses/masterclasses/', include('apps.masterclasses.urls')),
 

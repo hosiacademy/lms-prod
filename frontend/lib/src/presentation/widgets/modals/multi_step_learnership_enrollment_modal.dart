@@ -19,6 +19,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../data/models/learnership.dart';
@@ -2351,6 +2352,7 @@ class LearnerFormData {
   final idNumberController = TextEditingController();
   final idTypeController = TextEditingController(); // ID/Passport/Asylum/Refugee
   final dobController = TextEditingController();
+  DateTime? selectedDob; // For date picker
   String? selectedGender;
   String? selectedRace; // For employment equity
   String? selectedDisability; // Yes/No
@@ -2669,12 +2671,18 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           colors: colors,
         ),
         const SizedBox(height: 12),
-        _buildTextField(
+        _buildDatePickerField(
           controller: learnerData.dobController,
-          label: 'Date of Birth (YYYY-MM-DD) *',
+          label: 'Date of Birth *',
           icon: Icons.calendar_today_outlined,
-          hint: 'e.g., 1990-01-15',
+          hint: 'Select your date of birth',
           colors: colors,
+          onDateSelected: (DateTime picked) {
+            setState(() {
+              learnerData.selectedDob = picked;
+            });
+          },
+          selectedDate: learnerData.selectedDob,
         ),
         const SizedBox(height: 12),
         _buildDropdownField(
@@ -2999,6 +3007,107 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
       }).toList(),
       onChanged: onChanged,
       icon: const Icon(Icons.arrow_drop_down),
+    );
+  }
+
+  Widget _buildDatePickerField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    String? hint,
+    required ColorScheme colors,
+    Function(DateTime)? onDateSelected,
+    DateTime? selectedDate,
+  }) {
+    return TextFormField(
+      controller: controller,
+      readOnly: true,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        prefixIcon: Icon(icon),
+        filled: true,
+        fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
+        suffixIcon: IconButton(
+          icon: const Icon(Icons.calendar_today),
+          onPressed: () async {
+            final DateTime? picked = await showDatePicker(
+              context: context,
+              initialDate: selectedDate ?? DateTime.now().subtract(const Duration(days: 365 * 25)),
+              firstDate: DateTime(1900),
+              lastDate: DateTime.now(),
+              helpText: 'Select Date of Birth',
+              cancelText: 'Cancel',
+              confirmText: 'OK',
+            );
+            if (picked != null) {
+              controller.text = DateFormat('yyyy-MM-dd').format(picked);
+              if (onDateSelected != null) {
+                onDateSelected(picked);
+              }
+              // Validate age (must be at least 16 years old)
+              final age = DateTime.now().difference(picked).inDays ~/ 365;
+              if (age < 16) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('You must be at least 16 years old to enroll'),
+                    backgroundColor: Colors.orange,
+                  ),
+                );
+              }
+            }
+          },
+        ),
+      ),
+      onTap: () async {
+        final DateTime? picked = await showDatePicker(
+          context: context,
+          initialDate: selectedDate ?? DateTime.now().subtract(const Duration(days: 365 * 25)),
+          firstDate: DateTime(1900),
+          lastDate: DateTime.now(),
+          helpText: 'Select Date of Birth',
+          cancelText: 'Cancel',
+          confirmText: 'OK',
+        );
+        if (picked != null) {
+          controller.text = DateFormat('yyyy-MM-dd').format(picked);
+          if (onDateSelected != null) {
+            onDateSelected(picked);
+          }
+          // Validate age (must be at least 16 years old)
+          final age = DateTime.now().difference(picked).inDays ~/ 365;
+          if (age < 16) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('You must be at least 16 years old to enroll'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+          }
+        }
+      },
+      validator: (value) {
+        if (value == null || value.isEmpty) {
+          return 'Please select your date of birth';
+        }
+        // Validate date format
+        try {
+          final parsedDate = DateFormat('yyyy-MM-dd').parse(value);
+          final age = DateTime.now().difference(parsedDate).inDays ~/ 365;
+          if (age < 16) {
+            return 'You must be at least 16 years old to enroll';
+          }
+          if (age > 120) {
+            return 'Please enter a valid date of birth';
+          }
+        } catch (e) {
+          return 'Please use the format YYYY-MM-DD (e.g., 1990-01-15)';
+        }
+        return null;
+      },
     );
   }
 }

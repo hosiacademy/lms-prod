@@ -46,7 +46,7 @@ class EmailService:
                 learnership_brief = f'This learnership prepares you for a career as a {programme.role}.'
             
             # LMS URL
-            lms_url = 'http://154.66.211.3:7000/student/dashboard/'
+            lms_url = 'https://www.hosiacademy.africa/student/dashboard/'
             
             html_message = render_to_string(
                 'emails/enrollment_confirmation.html',
@@ -264,7 +264,7 @@ Hosi Academy
         try:
             subject = 'Password Reset Request - Hosi Academy'
             
-            reset_url = f'http://154.66.211.3:7000/reset-password/{reset_token}/'
+            reset_url = f'https://www.hosiacademy.africa/reset-password/{reset_token}/'
             
             message = f'''
 Dear {user.name or user.username},
@@ -354,7 +354,7 @@ CURRICULUM:
 {masterclass_details.get("curriculum_text", "See attached detailed curriculum")}
 
 ACCESS YOUR LMS DASHBOARD:
-{masterclass_details.get("portal_url", "http://154.66.211.3:7000/")}
+{masterclass_details.get("portal_url", "https://www.hosiacademy.africa/")}
 
 We look forward to hosting you and helping you on your AI learning journey.
 
@@ -377,7 +377,7 @@ The Hosi Academy Team
                         'venue_platform': masterclass_details.get('venue_platform', 'TBA'),
                         'instructor_name': masterclass_details.get('instructor_name', 'Hosi Academy Team'),
                         'client_company_name': masterclass_details.get('client_company_name', 'Your Employer'),
-                        'portal_url': masterclass_details.get('portal_url', 'http://154.66.211.3:7000/'),
+                        'portal_url': masterclass_details.get('portal_url', 'https://www.hosiacademy.africa/'),
                         'certification': masterclass_details.get('certification', 'AICerts® Certified'),
                         'target_audience': masterclass_details.get('target_audience', 'Professionals'),
                         'daily_schedule': masterclass_details.get('daily_schedule', []),
@@ -464,7 +464,7 @@ The Hosi Academy Team
             subject = f'🔐 Enrollment Confirmed - {programme.title}'
             
             # LMS URL
-            lms_url = 'http://154.66.211.3:7000/student/dashboard/'
+            lms_url = 'https://www.hosiacademy.africa/student/dashboard/'
             
             # Render HTML if cost data available
             if cost_data:

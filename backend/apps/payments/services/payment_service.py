@@ -131,7 +131,7 @@ class PaymentService:
         Returns:
             Dict with payment initiation result
         """
-        # Get provider config
+        # Get provider config - special handling for EFT
         try:
             provider_config = ProviderCountryConfig.objects.get(
                 provider__code=provider_code,
@@ -139,7 +139,39 @@ class PaymentService:
                 is_active=True,
             )
         except ProviderCountryConfig.DoesNotExist:
-            raise PaymentError(f"Provider {provider_code} not available for country {country}")
+            # Special case for EFT/Bank Transfer
+            if provider_code == 'eft':
+                try:
+                    # Get or create EFT provider
+                    from apps.payments.models import PaymentProviderModel
+                    eft_provider, created = PaymentProviderModel.objects.get_or_create(
+                        code='eft',
+                        defaults={
+                            'name': 'EFT / Bank Transfer',
+                            'category': 'manual',
+                            'is_active': True,
+                        }
+                    )
+                    
+                    # Create provider config for this country
+                    provider_config, created = ProviderCountryConfig.objects.get_or_create(
+                        provider=eft_provider,
+                        country=country,
+                        defaults={
+                            'is_active': True,
+                            'is_sandbox': False,
+                            'min_amount': 1.00,
+                            'max_amount': 1000000.00,
+                            'fee_percentage': 0.0,
+                            'fixed_fee': 0,
+                            'supported_currencies': ['ZAR', 'USD', 'EUR'],
+                            'supported_methods': ['bank_transfer'],
+                        }
+                    )
+                except Exception as e:
+                    raise PaymentError(f"Failed to setup EFT provider: {str(e)}")
+            else:
+                raise PaymentError(f"Provider {provider_code} not available for country {country}")
         
         # Validate amount limits
         if amount < float(provider_config.min_amount):
@@ -188,7 +220,15 @@ class PaymentService:
         try:
             # Get adapter and initiate payment
             adapter = self.get_adapter_for_provider(provider_code, provider_config)
+
+            # Fallback to Flutterwave for bank APIs without dedicated adapters
+            if adapter is None:
+                logger.info(f"No adapter for {provider_code}, using Flutterwave fallback")
+                adapter = self.get_adapter_for_provider('flutterwave', None)
             
+            if adapter is None:
+                raise PaymentError(f"No payment adapter available for provider {provider_code}")
+
             # Validate amount with adapter
             is_valid, message = adapter.validate_amount(amount, currency)
             if not is_valid:

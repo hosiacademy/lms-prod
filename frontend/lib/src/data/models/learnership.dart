@@ -7,6 +7,180 @@ import '../../core/constants/pricing_constants.dart';
 import '../../core/services/currency_service.dart';
 
 @immutable
+class CertificationItem {
+  final int id;
+  final String name;
+  final String description;
+  final String phase;
+  final double certCost;
+  final String? formattedCertCost;
+  final int order;
+
+  CertificationItem({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.phase,
+    required this.certCost,
+    this.formattedCertCost,
+    required this.order,
+  });
+
+  factory CertificationItem.fromJson(Map<String, dynamic> json) {
+    return CertificationItem(
+      id: json['id'] as int,
+      name: json['name'] as String? ?? 'Unknown',
+      description: json['description'] as String? ?? '',
+      phase: json['phase'] as String? ?? '',
+      certCost: _parseDecimal(json['cert_cost']),
+      formattedCertCost: json['formatted_cert_cost'] as String?,
+      order: json['order'] as int? ?? 1,
+    );
+  }
+
+  static double _parseDecimal(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) {
+      return double.tryParse(value.replaceAll(',', '')) ?? 0.0;
+    }
+    return 0.0;
+  }
+
+  String get phaseDisplay {
+    switch (phase) {
+      case 'phase_1_foundation':
+        return 'Phase 1 – Foundation';
+      case 'phase_2_vendor_spec':
+        return 'Phase 2 – Vendor Spec';
+      case 'phase_3_practical':
+        return 'Phase 3 – Practical/Readiness';
+      default:
+        return phase;
+    }
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'description': description,
+      'phase': phase,
+      'cert_cost': certCost,
+      'order': order,
+    };
+  }
+}
+
+@immutable
+class CertificationTrack {
+  final int id;
+  final String name;
+  final String trackType;
+  final String description;
+  final double totalCertCost;
+  final double platformCost;
+  final double instructorCost;
+  final double totalCost;
+  final double salesPrice;
+  final double monthlyPrice;
+  final double grossMargin;
+  final List<CertificationItem> certifications;
+  
+  // Localized pricing
+  final String? formattedTotalCertCost;
+  final String? formattedPlatformCost;
+  final String? formattedInstructorCost;
+  final String? formattedTotalCost;
+  final String? formattedSalesPrice;
+  final String? formattedMonthlyPrice;
+  final String? formattedGrossMargin;
+
+  CertificationTrack({
+    required this.id,
+    required this.name,
+    required this.trackType,
+    required this.description,
+    required this.totalCertCost,
+    required this.platformCost,
+    required this.instructorCost,
+    required this.totalCost,
+    required this.salesPrice,
+    required this.monthlyPrice,
+    required this.grossMargin,
+    required this.certifications,
+    this.formattedTotalCertCost,
+    this.formattedPlatformCost,
+    this.formattedInstructorCost,
+    this.formattedTotalCost,
+    this.formattedSalesPrice,
+    this.formattedMonthlyPrice,
+    this.formattedGrossMargin,
+  });
+
+  factory CertificationTrack.fromJson(Map<String, dynamic> json) {
+    final certsJson = json['certifications'] as List<dynamic>? ?? [];
+    return CertificationTrack(
+      id: json['id'] as int,
+      name: json['name'] as String? ?? 'Unknown Track',
+      trackType: json['track_type'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      totalCertCost: _parseDecimal(json['total_cert_cost']),
+      platformCost: _parseDecimal(json['platform_cost']),
+      instructorCost: _parseDecimal(json['instructor_cost']),
+      totalCost: _parseDecimal(json['total_cost']),
+      salesPrice: _parseDecimal(json['sales_price']),
+      monthlyPrice: _parseDecimal(json['monthly_price']),
+      grossMargin: _parseDecimal(json['gross_margin']),
+      certifications: certsJson.map((c) => CertificationItem.fromJson(c as Map<String, dynamic>)).toList(),
+      formattedTotalCertCost: json['formatted_total_cert_cost'] as String?,
+      formattedPlatformCost: json['formatted_platform_cost'] as String?,
+      formattedInstructorCost: json['formatted_instructor_cost'] as String?,
+      formattedTotalCost: json['formatted_total_cost'] as String?,
+      formattedSalesPrice: json['formatted_sales_price'] as String?,
+      formattedMonthlyPrice: json['formatted_monthly_price'] as String?,
+      formattedGrossMargin: json['formatted_gross_margin'] as String?,
+    );
+  }
+
+  static double _parseDecimal(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) {
+      return double.tryParse(value.replaceAll(',', '')) ?? 0.0;
+    }
+    return 0.0;
+  }
+
+  List<CertificationItem> getPhaseItems(String phase) {
+    return certifications.where((c) => c.phase == phase).toList();
+  }
+
+  double getPhaseTotal(String phase) {
+    return getPhaseItems(phase).fold(0.0, (sum, item) => sum + item.certCost);
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'track_type': trackType,
+      'description': description,
+      'total_cert_cost': totalCertCost,
+      'platform_cost': platformCost,
+      'instructor_cost': instructorCost,
+      'total_cost': totalCost,
+      'sales_price': salesPrice,
+      'monthly_price': monthlyPrice,
+      'gross_margin': grossMargin,
+      'certifications': certifications.map((c) => c.toJson()).toList(),
+    };
+  }
+}
+
+@immutable
 class Learnership {
   final int id;
   final String title;
@@ -63,6 +237,7 @@ class Learnership {
   // Related objects
   final int? providerId;
   final Map<String, dynamic>? providerDetail;
+  final CertificationTrack? certificationTrack;
 
   // Timestamps
   final DateTime? createdAt;
@@ -105,6 +280,7 @@ class Learnership {
     this.modules,
     this.providerId,
     this.providerDetail,
+    this.certificationTrack,
     this.role,
     this.durationWeeks,
     this.intakeFrequency,
@@ -206,6 +382,9 @@ class Learnership {
       modules: parseStringList(json['modules']),
       providerId: providerId,
       providerDetail: providerDetail,
+      certificationTrack: json['certification_track'] != null
+          ? CertificationTrack.fromJson(json['certification_track'] as Map<String, dynamic>)
+          : null,
       role: json['role'] as String?,
       durationWeeks: json['duration_weeks'] as int?,
       intakeFrequency: json['intake_frequency'] as String?,
@@ -252,6 +431,7 @@ class Learnership {
       'skills': skills,
       'modules': modules,
       'provider_id': providerId,
+      'certification_track': certificationTrack?.toJson(),
       'role': role,
       'duration_weeks': durationWeeks,
       'intake_frequency': intakeFrequency,
@@ -514,6 +694,7 @@ class Learnership {
     List<String>? modules,
     int? providerId,
     Map<String, dynamic>? providerDetail,
+    CertificationTrack? certificationTrack,
     String? role,
     int? durationWeeks,
     String? intakeFrequency,
@@ -558,6 +739,7 @@ class Learnership {
       modules: modules ?? this.modules,
       providerId: providerId ?? this.providerId,
       providerDetail: providerDetail ?? this.providerDetail,
+      certificationTrack: certificationTrack ?? this.certificationTrack,
       role: role ?? this.role,
       durationWeeks: durationWeeks ?? this.durationWeeks,
       intakeFrequency: intakeFrequency ?? this.intakeFrequency,

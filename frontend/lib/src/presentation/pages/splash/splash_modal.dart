@@ -165,7 +165,7 @@ class _SplashModalState extends State<SplashModal> {
                           // Afrocentric tagline
                           Text(
                             '— WELCOME TO —',
-                            style: TextStyle(fontFamily: 'Poppins', 
+                            style: TextStyle( 
                               fontSize: 10,
                               letterSpacing: 4,
                               fontWeight: FontWeight.w700,
@@ -178,7 +178,7 @@ class _SplashModalState extends State<SplashModal> {
                           Text(
                             'Hosi Academy',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontFamily: 'Poppins', 
+                            style: TextStyle( 
                               fontSize: isSmall ? 30 : 38,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -198,7 +198,7 @@ class _SplashModalState extends State<SplashModal> {
                           Text(
                             'The Future of Learning',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontFamily: 'Poppins', 
+                            style: TextStyle( 
                               fontSize: 14,
                               color: Colors.white.withValues(alpha: 0.45),
                             ),
@@ -246,7 +246,7 @@ class _SplashModalState extends State<SplashModal> {
 
                           Text(
                             'Loading your learning experience...',
-                            style: TextStyle(fontFamily: 'Poppins', 
+                            style: TextStyle( 
                               fontSize: 11,
                               color: Colors.white.withValues(alpha: 0.3),
                             ),

@@ -278,7 +278,7 @@ class _LegalModal extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: TextStyle(fontFamily: 'Poppins', 
+                          style: TextStyle( 
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
                             fontSize: isSmall ? 18 : 22,
@@ -394,7 +394,7 @@ class _LegalModal extends StatelessWidget {
           ),
           child: Text(
             section.heading,
-            style: TextStyle(fontFamily: 'Poppins', 
+            style: TextStyle( 
               fontWeight: FontWeight.w700,
               fontSize: 14,
               color: const Color(0xFF172E3D),

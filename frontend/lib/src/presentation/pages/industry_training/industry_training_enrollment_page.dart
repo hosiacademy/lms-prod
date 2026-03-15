@@ -172,6 +172,8 @@ class _IndustryTrainingEnrollmentPageState
       builder: (BuildContext context) {
         return MultiStepEnrollmentModal(
           courses: [course],
+          industry: _selectedIndustry,
+          role: _selectedRole,
           onEnrollmentComplete: () {
             Navigator.of(context).pop();
             ScaffoldMessenger.of(context).showSnackBar(

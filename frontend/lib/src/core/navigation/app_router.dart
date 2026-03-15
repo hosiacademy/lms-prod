@@ -18,6 +18,7 @@ import '../../presentation/pages/instructor/sessions_page.dart';
 import '../../presentation/pages/instructor/recordings_page.dart';
 import '../../presentation/pages/learnerships/learnership_enrollment_page.dart';
 import '../../presentation/pages/industry_training/industry_training_enrollment_page.dart';
+import '../../presentation/pages/payment/eft_payment_result_page.dart';
 import 'package:frontend/src/presentation/blocs/course/corporate/combined_masterclass_page.dart';
 import '../../presentation/pages/student_portal/course_catalog_page.dart';
 import '../../presentation/pages/student_portal/wishlist_page.dart';
@@ -467,6 +468,28 @@ final GoRouter router = GoRouter(
         key: state.pageKey,
         child: const CourseCartPage(),
       ),
+    ),
+
+    // ──────────────────────────────────────────────────────────────
+    // EFT Payment Result Page
+    // ──────────────────────────────────────────────────────────────
+    GoRoute(
+      path: '/eft-payment-result',
+      name: 'eft-payment-result',
+      pageBuilder: (context, state) {
+        final args = state.extra as Map<String, dynamic>?;
+        return MaterialPage(
+          key: state.pageKey,
+          child: EftPaymentResultPage(
+            reference: args?['reference'] as String,
+            programId: args?['programId'] as String,
+            programType: args?['programType'] as String,
+            amount: (args?['amount'] as num).toDouble(),
+            currency: args?['currency'] as String,
+            programTitle: args?['programTitle'] as String,
+          ),
+        );
+      },
     ),
 
     // ──────────────────────────────────────────────────────────────

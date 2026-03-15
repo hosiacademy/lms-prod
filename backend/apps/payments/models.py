@@ -2330,23 +2330,14 @@ class AfricanBank(models.Model):
 
 class BankAccountTemplate(models.Model):
     """
-    Account number templates and validation rules for each bank
-    Helps users enter correct account numbers
+    Templates for bank account creation across African countries.
     """
-    bank = models.OneToOneField(
-        AfricanBank,
-        on_delete=models.CASCADE,
-        related_name='account_template'
-    )
     
-    # Account Number Format
-    account_number_length = models.IntegerField(
-        null=True, blank=True,
-        help_text="Expected length of account number"
-    )
-    account_number_prefix = models.CharField(
-        max_length=20, blank=True,
-        help_text="Common prefix (e.g., '00' for some banks)"
+    bank = models.ForeignKey(
+        "payments.AfricanBank",
+        on_delete=models.CASCADE,
+        related_name="account_templates",
+        verbose_name=_("Bank"),
     )
     account_number_pattern = models.CharField(
         max_length=100, blank=True,
@@ -2393,3 +2384,79 @@ class BankAccountTemplate(models.Model):
     
     def __str__(self):
         return f"Template for {self.bank.name}"
+
+
+class CompanyBankAccount(models.Model):
+    """
+    Company's bank account details per country for receiving EFT payments
+    Stores HosiTech's actual bank accounts in different African countries
+    """
+    country = models.ForeignKey(
+        AfricanCountry,
+        on_delete=models.CASCADE,
+        related_name='company_accounts',
+        help_text="Country where account is held"
+    )
+    
+    # Bank Information
+    bank_name = models.CharField(max_length=200)
+    branch_name = models.CharField(max_length=200, blank=True)
+    branch_code = models.CharField(max_length=50, blank=True)
+    swift_code = models.CharField(max_length=11, blank=True)
+    bank_code = models.CharField(max_length=20, blank=True)
+    
+    # Account Information
+    account_number = models.CharField(max_length=50)
+    account_name = models.CharField(max_length=200)
+    account_type = models.CharField(max_length=50, default='Current Account')
+    
+    # Currency
+    currency = models.CharField(max_length=3, help_text="Account currency (e.g., ZAR, USD)")
+    
+    # Operational
+    is_active = models.BooleanField(default=True)
+    is_default = models.BooleanField(default=False, help_text="Default account for this country")
+    priority = models.IntegerField(default=0, help_text="Sort order")
+    
+    # Metadata
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = _("Company Bank Account")
+        verbose_name_plural = _("Company Bank Accounts")
+        ordering = ['country', 'priority', 'bank_name']
+        unique_together = [['country', 'bank_name', 'account_number']]
+        indexes = [
+            models.Index(fields=['country', 'is_active']),
+            models.Index(fields=['country', 'is_default']),
+        ]
+    
+    def __str__(self):
+        return f"{self.bank_name} - {self.account_name} ({self.country.code})"
+    
+    def get_bank_details_dict(self):
+        """Return bank details as dict for API response"""
+        return {
+            'bank_name': self.bank_name,
+            'branch_name': self.branch_name,
+            'branch_code': self.branch_code,
+            'swift_code': self.swift_code,
+            'account_number': self.account_number,
+            'account_name': self.account_name,
+            'account_type': self.account_type,
+            'currency': self.currency,
+            'country_code': self.country.code,
+            'country_name': self.country.name,
+        }
+
+
+# Import admin chat system models
+from .models_admin import (
+    Administrator,
+    ExecutiveCountryAssignment,
+    SalesMarketingCountryAssignment,
+    AdminChatRelationship,
+    SystemAdminChatAccess,
+)
