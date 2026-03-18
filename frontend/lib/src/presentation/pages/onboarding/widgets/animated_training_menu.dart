@@ -39,6 +39,7 @@ class _AnimatedTrainingMenuState extends State<AnimatedTrainingMenu> {
           onOptionSelected: (route) {
             widget.onOptionClick(route);
           },
+          isCybersecurity: widget.isCybersecurity,
         );
       },
     );

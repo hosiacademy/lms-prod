@@ -9,6 +9,7 @@ import '../../../core/services/concierge_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/currency_service.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/cart_service.dart';
 import '../../widgets/aicerts/aicerts_image_widget.dart';
 import '../../widgets/modals/aicerts/multi_step_aicerts_industry_training_modal.dart';
 
@@ -166,11 +167,210 @@ class _IndustryTrainingEnrollmentPageState
   }
 
   void _showEnrollmentModal(Course course) async {
-    // Check if user is authenticated
-    final isAuthenticated = await AuthService.isAuthenticated();
-    
-    // Show the industry-specific AICERTS enrollment modal
+    // Check if already in cart
+    if (cartService.hasCourse(course.id)) {
+      _showAlreadyInCartSnackbar(course);
+      return;
+    }
+
+    // Show enrollment options dialog
+    _showEnrollmentOptionsDialog(course);
+  }
+
+  void _showEnrollmentOptionsDialog(Course course) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (BuildContext context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(16),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Material(
+              borderRadius: BorderRadius.circular(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(16),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.business_rounded,
+                          color: colors.primary,
+                          size: 32,
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Enrollment Options',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.onPrimaryContainer,
+                                ),
+                              ),
+                              Text(
+                                course.displayTitle,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: colors.onPrimaryContainer,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Content
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Price display
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerHighest.withValues(
+                                alpha: 0.3),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: colors.outline.withValues(alpha: 0.2),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Course Price',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colors.onSurface
+                                          .withValues(alpha: 0.6),
+                                    ),
+                                  ),
+                                  Text(
+                                    course.localPrice ??
+                                        CurrencyService.instance.formatUSDAmount(
+                                            course.price ?? 250),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 24,
+                                      color: Color(0xFF2E7D32),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Icon(
+                                Icons.attach_money,
+                                color: colors.primary,
+                                size: 32,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        // Option 1: Add to Cart
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              final success =
+                                  await cartService.addCourse(course);
+                              if (mounted) {
+                                Navigator.of(context).pop();
+                                if (success) {
+                                  _showAddedToCartSnackbar(course);
+                                } else {
+                                  _showErrorSnackbar(
+                                      'Failed to add to cart');
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.shopping_cart_rounded),
+                            label: const Text('Add to Cart'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colors.primary,
+                              foregroundColor: colors.onPrimary,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                              elevation: 0,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Option 2: Enroll Now (direct)
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              _showDirectEnrollmentForm(course);
+                            },
+                            icon: const Icon(Icons.person_add_rounded),
+                            label: const Text('Enroll Now'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: colors.primary,
+                              side: BorderSide(color: colors.primary),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Info text
+                        Text(
+                          'This industry-specific certification is delivered through the AICERTS platform with AI-powered learning tools.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurface.withValues(alpha: 0.6),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showDirectEnrollmentForm(Course course) async {
+    final isAuthenticated = await AuthService.isAuthenticated();
+
+    await showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
@@ -187,9 +387,84 @@ class _IndustryTrainingEnrollmentPageState
               ),
             );
           },
-          allowPrefill: isAuthenticated, // Only pre-fill if logged in
+          allowPrefill: isAuthenticated,
         );
       },
+    );
+  }
+
+  void _showAddedToCartSnackbar(Course course) {
+    final colors = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Added to Cart',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    course.displayTitle,
+                    style: const TextStyle(fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: colors.primary,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        action: SnackBarAction(
+          label: 'View Cart',
+          textColor: Colors.white,
+          onPressed: () {
+            // Navigate to cart or show cart panel
+          },
+        ),
+      ),
+    );
+  }
+
+  void _showAlreadyInCartSnackbar(Course course) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            Icon(Icons.info_outline_rounded, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'This course is already in your cart',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: Colors.orange,
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _showErrorSnackbar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
     );
   }
 
@@ -408,9 +683,16 @@ class _CourseCard extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(6)),
                     ),
-                    child: const Text('Enroll',
-                        style: TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w600)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.shopping_cart_rounded, size: 14),
+                        const SizedBox(width: 4),
+                        const Text('Add to Cart',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
                   ),
                 ],
               ),

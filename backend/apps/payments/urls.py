@@ -25,6 +25,9 @@ from .admin_views import (
     get_eft_verification_dashboard,
     admin_verify_eft_payment,
     admin_reject_eft_payment,
+    get_hr_dashboard_data,
+    get_instructor_payroll_data,
+    update_instructor_rate,
 )
 from .executive_views import (
     executive_dashboard_analytics,
@@ -159,6 +162,23 @@ urlpatterns = [
         'admin/sales/analytics/',
         payment_admin_sales_analytics,
         name='payment-admin-sales-analytics',
+    ),
+
+    # HR Admin Dashboard APIs
+    path(
+        'admin/hr/dashboard/',
+        get_hr_dashboard_data,
+        name='hr-dashboard',
+    ),
+    path(
+        'admin/hr/instructors/',
+        get_instructor_payroll_data,
+        name='instructor-payroll',
+    ),
+    path(
+        'admin/hr/instructors/<int:user_id>/update-rate/',
+        update_instructor_rate,
+        name='update-instructor-rate',
     ),
 
     # Executive Dashboard APIs

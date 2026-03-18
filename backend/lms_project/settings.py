@@ -151,7 +151,10 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+# Use ManifestStaticFilesStorage but ignore missing source maps for Flutter
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# Ignore missing files (like .map files from Flutter)
+WHITENOISE_IGNORE_MISSING_FILES = True
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'

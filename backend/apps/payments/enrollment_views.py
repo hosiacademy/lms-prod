@@ -168,7 +168,7 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """Get enrollments for current user"""
         user = self.request.user
-        if user.is_admin:
+        if user.is_authenticated and user.is_admin:
             # Admins can see all enrollments
             return Enrollment.objects.all()
         return Enrollment.objects.filter(user=user)
@@ -482,7 +482,7 @@ class BulkEnrollmentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """Get bulk enrollments for user's companies"""
         user = self.request.user
-        if user.is_admin:
+        if user.is_authenticated and user.is_admin:
             return BulkEnrollment.objects.all()
 
         # Get companies where user is a member or created bulk enrollments

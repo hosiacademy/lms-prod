@@ -808,6 +808,7 @@ class EnrollmentListSerializer(serializers.ModelSerializer):
 
     enrolled_item_name = serializers.SerializerMethodField()
     company_name = serializers.CharField(source='company.name', read_only=True)
+    id = serializers.IntegerField(source='enrollment_id', read_only=True)
 
     class Meta:
         model = Enrollment
