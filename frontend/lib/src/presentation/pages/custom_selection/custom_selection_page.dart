@@ -18,11 +18,13 @@ import 'package:flutter_animate/flutter_animate.dart';
 class CustomSelectionPage extends StatefulWidget {
   final String? initialView;
   final bool embedMode;
+  final String? initialCourseId; // NEW: Pre-select a specific course
 
   const CustomSelectionPage({
     super.key,
     this.initialView,
     this.embedMode = false,
+    this.initialCourseId,
   });
 
   @override
@@ -40,6 +42,7 @@ class _CustomSelectionPageState extends State<CustomSelectionPage>
   String _searchQuery = '';
   String _selectedCategory = 'All';
   StreamSubscription? _cartSubscription;
+  Set<String> _selectedCourseIds = {}; // Track selected courses for Custom Selection
 
   @override
   void initState() {
@@ -95,6 +98,15 @@ class _CustomSelectionPageState extends State<CustomSelectionPage>
           _filteredCourses = courses;
           _bundles = List<Map<String, dynamic>>.from(bundlesJson);
           _isLoading = false;
+          
+          // Pre-select the initial course if specified
+          if (widget.initialCourseId != null) {
+            _selectedCourseIds = {widget.initialCourseId!};
+            // Show the multi-step modal for the pre-selected course
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _showCustomSelectionModalForPreSelectedCourse();
+            });
+          }
         });
       }
     } catch (e) {
@@ -209,6 +221,34 @@ class _CustomSelectionPageState extends State<CustomSelectionPage>
             setState(() {});
           },
           allowPrefill: isAuthenticated, // Only pre-fill if logged in
+        );
+      },
+    );
+  }
+
+  /// Show the Custom Selection modal for a pre-selected course (from onboarding page)
+  void _showCustomSelectionModalForPreSelectedCourse() async {
+    if (widget.initialCourseId == null || !mounted) return;
+    
+    final preSelectedCourse = _allCourses.firstWhere(
+      (course) => course.id == widget.initialCourseId,
+      orElse: () => _allCourses.first,
+    );
+
+    final isAuthenticated = await AuthService.isAuthenticated();
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return MultiStepAICERTSCustomSelectionModal(
+          courses: [preSelectedCourse],
+          onEnrollmentComplete: () {
+            Navigator.of(context).pop(); // Close modal
+            // Navigate back to previous page (onboarding)
+            Navigator.of(context).maybePop();
+          },
+          allowPrefill: isAuthenticated,
         );
       },
     );
