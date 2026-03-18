@@ -7,6 +7,8 @@ import '../../../../widgets/aicerts/aicerts_image_widget.dart';
 import '../../../../../core/services/currency_service.dart';
 import '../../../../widgets/enrollment/enrollment_form_widget.dart';
 import '../../../../pages/payment/payment_provider_selection_page.dart';
+import '../../../../../core/providers/cart_provider.dart';
+import 'package:provider/provider.dart';
 
 /// AICERTS Courses Section with Symmetrical Scrollable Rows
 /// - Top row scrolls LEFT, Bottom row scrolls RIGHT

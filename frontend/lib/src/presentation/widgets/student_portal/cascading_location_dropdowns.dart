@@ -43,6 +43,7 @@ class _CascadingLocationDropdownsState
   List<location_models.Country> _countries = [];
   List<location_models.State> _states = [];
   List<location_models.City> _cities = [];
+  bool _isLoadingInitialData = false;
 
   @override
   void initState() {
@@ -53,21 +54,57 @@ class _CascadingLocationDropdownsState
 
     // Load countries when widget initializes
     context.read<LocationBloc>().add(const LoadCountries());
+    
+    // Mark that we need to process initial values
+    _isLoadingInitialData = widget.initialCountry != null;
   }
 
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<LocationBloc, LocationState>(
       listener: (context, state) {
-        if (state is CountriesLoaded) {
-          _countries = state.countries;
-        } else if (state is StatesLoaded) {
-          _countries = state.countries;
-          _states = state.states;
-        } else if (state is CitiesLoaded) {
-          _countries = state.countries;
-          _states = state.states;
-          _cities = state.cities;
+        // Process initial values cascade: country -> state -> city
+        if (_isLoadingInitialData) {
+          if (state is CountriesLoaded && _selectedCountry != null) {
+            _countries = state.countries;
+            // Select the initial country to load its states
+            context.read<LocationBloc>().add(SelectCountry(_selectedCountry!));
+          } else if (state is StatesLoaded && _selectedState != null) {
+            _countries = state.countries;
+            _states = state.states;
+            // Check if the selected state is in the loaded states
+            final stateExists = _states.any((s) => s.id == _selectedState!.id);
+            if (stateExists) {
+              // Select the initial state to load its cities
+              context.read<LocationBloc>().add(SelectState(_selectedState!));
+            } else {
+              _isLoadingInitialData = false;
+            }
+          } else if (state is CitiesLoaded && _selectedCity != null) {
+            _countries = state.countries;
+            _states = state.states;
+            _cities = state.cities;
+            // Check if the selected city is in the loaded cities
+            final cityExists = _cities.any((c) => c.id == _selectedCity!.id);
+            if (cityExists) {
+              context.read<LocationBloc>().add(SelectCity(_selectedCity!));
+            }
+            _isLoadingInitialData = false;
+          } else if (state is LocationError) {
+            _isLoadingInitialData = false;
+          }
+        } else {
+          // Normal operation (not loading initial data)
+          if (state is CountriesLoaded) {
+            _countries = state.countries;
+          } else if (state is StatesLoaded) {
+            _countries = state.countries;
+            _states = state.states;
+          } else if (state is CitiesLoaded) {
+            _countries = state.countries;
+            _states = state.states;
+            _cities = state.cities;
+          }
         }
       },
       builder: (context, state) {
