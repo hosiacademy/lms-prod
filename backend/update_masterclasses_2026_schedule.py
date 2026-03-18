@@ -59,8 +59,8 @@ SCHEDULE = [
     mc('AI+ Mining™', 'ZW', '2027-03-01', '2027-03-03', 'professional'), mc('AI+ Mining™', 'KE', '2027-03-08', '2027-03-10', 'professional'), mc('AI+ Telecommunications™', 'ZW', '2027-03-08', '2027-03-10', 'professional'), mc('AI+ Telecommunications™', 'KE', '2027-03-15', '2027-03-17', 'professional'), mc('AI+ Mining™', 'ZM', '2027-03-15', '2027-03-17', 'professional'), mc('Executive Introduction to RSAIF', 'ZW', '2027-03-15', '2027-03-19', 'technical'), mc('Executive Introduction to RSAIF', 'KE', '2027-03-22', '2027-03-26', 'technical'), mc('AI+ Telecommunications™', 'ZM', '2027-03-22', '2027-03-24', 'professional'), mc('Executive Introduction to RSAIF', 'ZM', '2027-03-29', '2027-04-02', 'technical'),
     # Q4 South Africa
     mc('AI+ Security Compliance™', 'ZA', '2027-01-11', '2027-01-15', 'technical'), mc('AI+ Researcher™', 'ZA', '2027-01-20', '2027-01-22', 'professional'), mc('AI+ Chief AI Officer™', 'ZA', '2027-01-20', '2027-01-22', 'professional'), mc('AI+ Network™', 'ZA', '2027-01-25', '2027-01-29', 'technical'), mc('AI+ Government™', 'ZA', '2027-02-03', '2027-02-05', 'professional'), mc('AI+ Policy Maker™', 'ZA', '2027-02-10', '2027-02-12', 'professional'), mc('AI+ Ethical Hacker™', 'ZA', '2027-02-15', '2027-02-19', 'technical'), mc('AI+ Mining™', 'ZA', '2027-03-03', '2027-03-05', 'professional'), mc('AI+ Telecommunications™', 'ZA', '2027-03-10', '2027-03-12', 'professional'), mc('Executive Introduction to RSAIF', 'ZA', '2027-03-15', '2027-03-19', 'technical'),
-    # $5 Test Masterclass
-    {'title': '$5 Test Masterclass - Payment Testing', 'country_code': None, 'start_date': '2026-04-01', 'end_date': '2026-04-01', 'stream_type': 'professional', 'price_physical': TEST_PRICE, 'price_online': TEST_PRICE, 'is_featured': False},
+    # $5 Masterclass - Standalone promotional offering (same price for online and physical)
+    {'title': 'AI+ Digital Literacy - $5 Masterclass', 'country_code': None, 'start_date': '2026-06-15', 'end_date': '2026-06-15', 'stream_type': 'professional', 'tier': 'basic', 'price_physical': TEST_PRICE, 'price_online': TEST_PRICE, 'is_featured': True},
 ]
 
 def run():

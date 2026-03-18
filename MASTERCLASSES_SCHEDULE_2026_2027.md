@@ -18,8 +18,10 @@
 - **Format:** Same as regional
 - **Independent schedule**
 
-### **Test Masterclass**
-- **$5 Masterclass:** ✅ Keep for payment testing
+### **$5 Promotional Masterclass**
+- **$5 Masterclass:** AI+ Digital Literacy - Standalone promotional offering
+- **Price:** $5 USD (both online and physical attendance)
+- **Purpose:** Accessible AI education for all Africans
 
 ---
 
@@ -222,7 +224,7 @@ Create script to update masterclass schedules with new dates
 - Update masterclasses listing page
 - Update enrollment modal with new dates
 - Add country filter (Zimbabwe, Kenya, Zambia, South Africa)
-- Keep $5 test masterclass
+- Display $5 masterclass as standalone promotional offering
 
 ### **3. Backend Updates**
 - Update masterclass models with new schedule
@@ -232,11 +234,11 @@ Create script to update masterclass schedules with new dates
 ### **4. Testing**
 - Test country filtering
 - Test concurrent session enrollment
-- Test $5 masterclass payment flow
+- Test $5 masterclass enrollment flow
 
 ---
 
-**Documentation:** `/home/tk/lms-prod/MASTERCLASSES_SCHEDULE_2026_2027.md`  
-**Status:** ✅ **READY FOR IMPLEMENTATION**  
-**Start Date:** April 15, 2026  
-**Test Masterclass:** ✅ **KEPT FOR PAYMENT TESTING**
+**Documentation:** `/home/tk/lms-prod/MASTERCLASSES_SCHEDULE_2026_2027.md`
+**Status:** ✅ **READY FOR IMPLEMENTATION**
+**Start Date:** April 15, 2026
+**$5 Promotional Masterclass:** AI+ Digital Literacy - Standalone offering at $5 USD

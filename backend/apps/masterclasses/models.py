@@ -46,7 +46,7 @@ class Masterclass(models.Model):
 
     # ===== BASIC INFO =====
     title = models.CharField(max_length=255)
-    slug = models.SlugField(unique=True)
+    slug = models.SlugField(unique=True, max_length=500)
     description = models.TextField(blank=True)
     category = models.CharField(max_length=255, blank=True, help_text="Auto-filled from selected AICERTS courses")
     

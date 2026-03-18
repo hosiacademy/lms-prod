@@ -9,6 +9,10 @@ from .views_instructor_application import (
     InstructorStatusViewSet,
     InstructorAnalyticsViewSet
 )
+from .views_hours_claims import (
+    InstructorHoursClaimViewSet,
+    InstructorOvertimeViewSet
+)
 
 from apps.payments.admin_views import get_executive_analytics
 
@@ -23,6 +27,8 @@ app_router = DefaultRouter()
 app_router.register(r'applications', InstructorApplicationViewSet, basename='instructor-application')
 app_router.register(r'instructor-status', InstructorStatusViewSet, basename='instructor-status')
 app_router.register(r'instructor-analytics', InstructorAnalyticsViewSet, basename='instructor-analytics')
+app_router.register(r'hours-claims', InstructorHoursClaimViewSet, basename='instructor-hours-claim')
+app_router.register(r'overtime', InstructorOvertimeViewSet, basename='instructor-overtime')
 
 urlpatterns = [
     path('analytics/executive-insights/', get_executive_analytics, name='executive-insights'),

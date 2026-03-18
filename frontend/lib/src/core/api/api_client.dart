@@ -1,8 +1,11 @@
 // lib/src/core/api/api_client.dart
 
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+import 'dart:typed_data' show Uint8List;
 
 import '../config/environment.dart';
 import '../services/auth_service.dart';
@@ -335,6 +338,89 @@ class ApiClient {
       'branch_code': branchCode,
     };
     await post('/api/v1/payments/eft/submit-bank-details/', data: payload);
+  }
+
+  static Future<Map<String, dynamic>> uploadProofOfPayment({
+    required String reference,
+    required Uint8List fileBytes,
+    required String fileName,
+  }) async {
+    // Create multipart request
+    var request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${Environment.apiBaseUrl}/api/v1/payments/eft/upload-pop/$reference/'),
+    );
+
+    // Add authentication header if available
+    // TODO: Implement proper token retrieval
+    // final token = await AuthService.getJwtToken();
+    // if (token != null) {
+    //   request.headers['Authorization'] = 'Bearer $token';
+    // }
+    
+    // Add file
+    request.files.add(http.MultipartFile.fromBytes(
+      'proof_of_payment',
+      fileBytes,
+      filename: fileName,
+    ));
+    
+    // Send request
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+    
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } else {
+      throw Exception('Failed to upload proof of payment: ${response.statusCode}');
+    }
+  }
+
+  static Future<Map<String, dynamic>> checkEFTStatus(String reference) async {
+    final response = await get('/api/v1/payments/eft/status/$reference/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getPendingEFTPayments() async {
+    final response = await get('/api/v1/payments/eft/admin/pending/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  // ==============================
+  // CASH / ON-SITE PAYMENT METHODS
+  // ==============================
+
+  static Future<Map<String, dynamic>> createOnSiteEnrollment({
+    required String programId,
+    required String type,
+    required Map<String, dynamic> userData,
+    required double amount,
+    required String paymentMethod,
+  }) async {
+    final payload = {
+      'program_id': programId,
+      'type': type,
+      'user_data': userData,
+      'amount': amount,
+      'payment_method': paymentMethod,
+    };
+    final response = await post('/api/v1/payments/on-site/create/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getOnSiteEnrollment(String referenceCode) async {
+    final response = await get('/api/v1/payments/on-site/$referenceCode/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> settleOnSitePayment(String referenceCode) async {
+    final response = await post('/api/v1/payments/on-site/$referenceCode/settle/');
+    return response.data as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getPendingOnSitePayments() async {
+    final response = await get('/api/v1/payments/on-site/admin/pending/');
+    return response.data as Map<String, dynamic>;
   }
 
   static Future<Map<String, dynamic>> initiatePaystackPayment({

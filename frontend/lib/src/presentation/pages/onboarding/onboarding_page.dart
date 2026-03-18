@@ -31,7 +31,8 @@ import 'widgets/modals/contact_us_modal.dart';
 
 import '../../blocs/course/corporate/combined_masterclass_page.dart';
 import '../learnerships/learnership_enrollment_page.dart';
-import '../cybersecurity_learnerships/cybersecurity_learnerships_page.dart';
+import 'cybersecurity_learnerships/cybersecurity_learnerships_page.dart';
+import 'ai_blockchain_learnerships/ai_blockchain_learnerships_page.dart';
 import '../industry_training/industry_training_enrollment_page.dart';
 import '../custom_selection/custom_selection_page.dart';
 import '../splash/splash_modal.dart';
@@ -202,10 +203,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
         _showEnrollmentPage(context, const CombinedMasterclassPage());
         break;
       case '/enroll/learnerships':
-        _showEnrollmentPage(context, const LearnershipEnrollmentPage());
+        // Default learnerships - show AI & Blockchain category
+        _showEnrollmentPage(context, const AIBlockchainLearnershipsPage());
         break;
       case '/enroll/cybersecurity':
+        // Cybersecurity category only
         _showEnrollmentPage(context, const CybersecurityLearnershipsPage());
+        break;
+      case '/enroll/ai-blockchain':
+        // AI & Blockchain category only
+        _showEnrollmentPage(context, const AIBlockchainLearnershipsPage());
         break;
       case '/enroll/industry':
         _showEnrollmentPage(context, const IndustryTrainingEnrollmentPage());
@@ -229,10 +236,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
         _showEnrollmentPage(context, const CombinedMasterclassPage());
         break;
       case '/enroll/learnerships':
-        _showEnrollmentPage(context, const LearnershipEnrollmentPage());
+        // Default learnerships - show AI & Blockchain category
+        _showEnrollmentPage(context, const AIBlockchainLearnershipsPage());
         break;
       case '/enroll/cybersecurity':
+        // Cybersecurity category only
         _showEnrollmentPage(context, const CybersecurityLearnershipsPage());
+        break;
+      case '/enroll/ai-blockchain':
+        // AI & Blockchain category only
+        _showEnrollmentPage(context, const AIBlockchainLearnershipsPage());
         break;
       case '/enroll/industry':
         _showEnrollmentPage(context, const IndustryTrainingEnrollmentPage());

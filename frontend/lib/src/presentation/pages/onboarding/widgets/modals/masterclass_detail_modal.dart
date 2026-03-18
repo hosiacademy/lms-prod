@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:frontend/src/core/theme/app_theme.dart';
 import 'package:frontend/src/core/config/environment.dart';
 import 'package:frontend/src/core/services/aicerts_service.dart';
+import 'package:frontend/src/core/services/currency_service.dart';
+import 'package:frontend/src/core/constants/african_currencies.dart';
+import 'package:intl/intl.dart';
 import '../sections/safe_network_image.dart';
 import '../partnership_marquee.dart';
 
@@ -80,12 +83,24 @@ class _MasterclassDetailModalState extends State<MasterclassDetailModal> {
         _StaticBadgeMap.get(session.title);
     final badgeUrl = rawBadgeUrl != null ? _proxyUrl(rawBadgeUrl) : null;
 
-    // Price display
-    final priceStr = session.priceFormatted ??
-        (session.priceUsd != null
-            ? '\$${session.priceUsd!.toStringAsFixed(0)} USD'
-            : null) ??
-        '\$500 USD';
+    // Price display - SPECIAL HANDLING FOR $5 MASTERCLASS
+    final isFiveDollarMasterclass = session.priceUsd != null && 
+        (session.priceUsd! == 5.0 || session.priceUsd! == 5);
+    
+    String priceStr;
+    if (isFiveDollarMasterclass) {
+      // Show $5 prominently with local currency conversion
+      final currencyService = CurrencyService.instance;
+      final localPrice = session.priceUsd! * currencyService.getExchangeRate(currencyService.currencyCode);
+      final currencySymbol = AfricanCurrencies.getSymbol(currencyService.currencyCode);
+      priceStr = 'ONLY \$5 USD (${NumberFormat.currency(symbol: currencySymbol, decimalDigits: 0).format(localPrice)})';
+    } else {
+      priceStr = session.priceFormatted ??
+          (session.priceUsd != null
+              ? '\$${session.priceUsd!.toStringAsFixed(0)} USD'
+              : null) ??
+          '\$500 USD';
+    }
 
     // Seats
     final seats = session.seatsRemaining;

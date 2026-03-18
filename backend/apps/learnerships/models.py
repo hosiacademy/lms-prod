@@ -10,7 +10,7 @@ from apps.users.models import User
 class LearnershipProgramme(models.Model):
     title = models.CharField(max_length=255)
     role = models.CharField(max_length=255, blank=True)
-    slug = models.SlugField(unique=True, null=True, blank=True)
+    slug = models.SlugField(unique=True, null=True, blank=True, max_length=500)
     specialization = models.CharField(max_length=255, blank=True)
     nqf_level = models.CharField(max_length=50, blank=True)
     duration_months = models.PositiveIntegerField(default=12)

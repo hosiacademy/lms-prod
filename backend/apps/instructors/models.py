@@ -768,3 +768,10 @@ from .models_instructor_application import (
     InstructorApplication,
     InstructorStatusLog,
 )
+
+# Import hours claims models
+from .models_hours_claims import (
+    InstructorHoursClaim,
+    InstructorOvertime,
+    InstructorPayrollSummary,
+)

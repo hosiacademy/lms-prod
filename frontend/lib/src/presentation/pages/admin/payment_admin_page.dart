@@ -38,10 +38,11 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
   // Country filtering from role assignment
   List<Map<String, dynamic>> _allowedCountries = [];
   String? _selectedCountry; // null = all countries
-  
+
   // Operational Data
   List<Map<String, dynamic>> _provisionalEnrollments = [];
   List<Map<String, dynamic>> _cashPayments = [];
+  List<Map<String, dynamic>> _eftPayments = []; // EFT/Bank Transfer payments
   List<Map<String, dynamic>> _verifiedEnrollments = [];
   List<Map<String, dynamic>> _rejectedEnrollments = [];
   Map<String, dynamic> _summaryStats = {};
@@ -142,11 +143,22 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
       }
       queryParams['start_date'] = DateFormat('yyyy-MM-dd').format(_startDate);
       queryParams['end_date'] = DateFormat('yyyy-MM-dd').format(_endDate);
-      
+
       final operationalData = await ApiClient.getOperationalAdminData(
         searchQuery: null,
         queryParams: queryParams,
       );
+
+      // Load EFT payments separately
+      List<Map<String, dynamic>> eftPayments = [];
+      try {
+        final eftData = await ApiClient.get('/api/v1/payments/eft/admin/pending/');
+        if (eftData.data != null && eftData.data['results'] != null) {
+          eftPayments = List<Map<String, dynamic>>.from(eftData.data['results']);
+        }
+      } catch (e) {
+        debugPrint('Could not load EFT payments: $e');
+      }
 
       setState(() {
         _provisionalEnrollments = List<Map<String, dynamic>>.from(
@@ -155,6 +167,7 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
         _cashPayments = List<Map<String, dynamic>>.from(
           operationalData['cash_payments'] ?? []
         );
+        _eftPayments = eftPayments;
         _verifiedEnrollments = List<Map<String, dynamic>>.from(
           operationalData['verified_enrollments'] ?? []
         );
@@ -671,6 +684,7 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
   Widget _buildKPICardsGrid(ThemeData theme, ColorScheme colors) {
     final totalRevenue = _summaryStats['total_revenue'] ?? 0.0;
     final pendingCash = _cashPayments.length;
+    final pendingEft = _eftPayments.length;
     final pendingVerification = _provisionalEnrollments.length;
     final verifiedToday = _verifiedEnrollments
         .where((e) => _isToday(e['verified_at']))
@@ -698,6 +712,13 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
           '$pendingCash',
           Icons.money_rounded,
           Colors.orange,
+          colors,
+        ),
+        _buildKPICard(
+          'EFT Pending',
+          '$pendingEft',
+          Icons.account_balance_rounded,
+          Colors.blue,
           colors,
         ),
         _buildKPICard(
@@ -1003,20 +1024,33 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
   }
 
   // ──────────────────────────────────────────────────────────────────────────
-  // TAB 2: CASH PAYMENTS MANAGEMENT
+  // TAB 2: PAYMENTS (CASH + IN-PERSON + ONLINE EFT)
   // ──────────────────────────────────────────────────────────────────────────
 
   Widget _buildCashPaymentsView(ThemeData theme, ColorScheme colors) {
-    if (_cashPayments.isEmpty) {
+    // Combine cash payments and EFT payments
+    final allPayments = [
+      ..._cashPayments.map((p) => {...p, 'payment_method': 'cash'}),
+      ..._eftPayments.map((p) => {...p, 'payment_method': 'eft_online'}),
+    ];
+
+    if (allPayments.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.money_off, size: 80, color: colors.onSurfaceVariant),
+            Icon(Icons.payment_rounded, size: 80, color: colors.onSurfaceVariant),
             const SizedBox(height: 16),
             Text(
-              'No pending cash payments',
+              'No pending payments',
               style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Cash, EFT, and in-person payments will appear here',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -1025,68 +1059,172 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
 
     return ListView.builder(
       padding: const EdgeInsets.all(24),
-      itemCount: _cashPayments.length,
+      itemCount: allPayments.length,
       itemBuilder: (context, index) {
-        final payment = _cashPayments[index];
+        final payment = allPayments[index];
+        final isEft = payment['payment_method'] == 'eft_online';
+        
         return Card(
           margin: const EdgeInsets.only(bottom: 16),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: colors.primary.withValues(alpha: 0.1),
-                    child: Text(
-                      (payment['learner_name'] ?? '?')[0].toUpperCase(),
-                      style: TextStyle(color: colors.primary),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: isEft 
+                          ? colors.secondary.withValues(alpha: 0.1)
+                          : colors.primary.withValues(alpha: 0.1),
+                      child: Icon(
+                        isEft ? Icons.account_balance : Icons.money,
+                        color: isEft ? colors.secondary : colors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            payment['learner_name'] ?? payment['customer_name'] ?? 'Unknown',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            payment['course_title'] ?? payment['program_title'] ?? 'N/A',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isEft ? colors.secondary.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isEft ? Icons.account_balance : Icons.money,
+                            size: 12,
+                            color: isEft ? colors.secondary : Colors.orange,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isEft ? 'EFT Online' : 'Cash/In-Person',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: isEft ? colors.secondary : Colors.orange,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Email: ${payment['email'] ?? payment['customer_email'] ?? 'N/A'}',
+                            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Phone: ${payment['phone'] ?? payment['customer_phone'] ?? 'N/A'}',
+                            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          CurrencyService.instance.formatPrice(payment['amount'] ?? 0),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.green,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Ref: ${payment['reference_code'] ?? payment['reference']}',
+                          style: TextStyle(fontSize: 10, color: colors.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (isEft) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: colors.secondary.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: colors.secondary.withValues(alpha: 0.2)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bank Transfer Details',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: colors.secondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (payment['bank_details_submitted'] == true) ...[
+                          Text(
+                            '✓ Customer submitted bank details',
+                            style: TextStyle(fontSize: 11, color: colors.secondary),
+                          ),
+                        ],
+                        if (payment['proof_of_payment_uploaded'] == true) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '✓ Proof of payment uploaded',
+                            style: TextStyle(fontSize: 11, color: colors.secondary),
+                          ),
+                        ],
+                        if (payment['time_remaining'] != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '⏱ ${payment['time_remaining']}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: payment['is_expired'] == true ? Colors.red : Colors.orange,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  title: Text(
-                    payment['learner_name'] ?? 'Unknown Learner',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Course: ${payment['course_title'] ?? 'N/A'}'),
-                      Text('Email: ${payment['email'] ?? 'N/A'}'),
-                      Text('Phone: ${payment['phone'] ?? 'N/A'}'),
-                    ],
-                  ),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        CurrencyService.instance.formatPrice(
-                          payment['amount'] ?? 0,
-                        ),
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green,
-                        ),
-                      ),
-                      Text(
-                        'Ref: ${payment['reference_code']}',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(),
+                ],
+                const Divider(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => _verifyCashPayment(payment['id'], 'verified'),
+                        onPressed: () => _verifyPayment(payment, 'verified'),
                         icon: const Icon(Icons.check, color: Colors.green),
-                        label: const Text('Verify Payment', style: TextStyle(color: Colors.green)),
+                        label: const Text('Verify', style: TextStyle(color: Colors.green)),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: Colors.green),
                           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1096,7 +1234,7 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
                     const SizedBox(width: 16),
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => _verifyCashPayment(payment['id'], 'rejected'),
+                        onPressed: () => _verifyPayment(payment, 'rejected'),
                         icon: const Icon(Icons.close, color: Colors.red),
                         label: const Text('Reject', style: TextStyle(color: Colors.red)),
                         style: OutlinedButton.styleFrom(
@@ -1113,6 +1251,79 @@ class _PaymentAdminPageState extends State<PaymentAdminPage> {
         );
       },
     );
+  }
+
+  // Verification method for both Cash and EFT payments
+  Future<void> _verifyPayment(Map<String, dynamic> payment, String status) async {
+    final isEft = payment['payment_method'] == 'eft_online';
+    final reference = payment['reference_code'] ?? payment['reference'];
+    
+    try {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(status == 'verified' ? 'Verify Payment' : 'Reject Payment'),
+          content: Text(
+            status == 'verified'
+                ? 'Confirm you have verified this payment in your bank statement?\n\nReference: $reference'
+                : 'Are you sure you want to reject this payment?\n\nReference: $reference',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(status == 'verified' ? 'Verify' : 'Reject',
+                style: TextStyle(
+                  color: status == 'verified' ? Colors.green : Colors.red,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (confirm != true) return;
+
+      if (isEft) {
+        // Verify EFT payment via API
+        await ApiClient.post(
+          '/api/v1/payments/admin/eft/verify/$reference/',
+          data: {'notes': 'Verified by admin via payment dashboard'},
+        );
+      } else {
+        // Verify cash/in-person payment
+        await ApiClient.post(
+          '/api/v1/payments/admin/verify/${payment['id']}/',
+          data: {
+            'status': status,
+            'notes': 'Verified by admin via payment dashboard',
+            'payment_method': 'cash',
+          },
+        );
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Payment ${status == 'verified' ? 'verified' : 'rejected'} successfully'),
+            backgroundColor: status == 'verified' ? Colors.green : Colors.red,
+          ),
+        );
+        _loadData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   // ──────────────────────────────────────────────────────────────────────────

@@ -59,6 +59,7 @@ class _MultiStepAICERTSCustomSelectionModalState
   final _companyNameController = TextEditingController();
   final _companyRegistrationController = TextEditingController();
   final _companyTaxNumberController = TextEditingController();
+  final _companyContactPersonController = TextEditingController(); // Contact Person
   final _companyEmailController = TextEditingController();
   final _companyPhoneController = TextEditingController();
   String _companyPhoneIsoCode = 'ZA';
@@ -70,6 +71,8 @@ class _MultiStepAICERTSCustomSelectionModalState
   final _billingContactPhoneController = TextEditingController();
   String _billingPhoneIsoCode = 'ZA';
   final _companyIndustryController = TextEditingController();
+  String _selectedPaymentTerms = 'immediate'; // Payment Terms
+  final _poNumberController = TextEditingController(); // PO Number
 
   // Location selection for company
   location_models.Country? _selectedCompanyCountry;
@@ -184,6 +187,7 @@ class _MultiStepAICERTSCustomSelectionModalState
     _companyNameController.dispose();
     _companyRegistrationController.dispose();
     _companyTaxNumberController.dispose();
+    _companyContactPersonController.dispose();
     _companyEmailController.dispose();
     _companyPhoneController.dispose();
     _companyWebsiteController.dispose();
@@ -193,6 +197,7 @@ class _MultiStepAICERTSCustomSelectionModalState
     _billingContactEmailController.dispose();
     _billingContactPhoneController.dispose();
     _companyIndustryController.dispose();
+    _poNumberController.dispose();
 
     for (var learner in _learners) {
       learner.dispose();
@@ -467,6 +472,7 @@ class _MultiStepAICERTSCustomSelectionModalState
       'company_name': _companyNameController.text.trim(),
       'company_registration': _companyRegistrationController.text.trim(),
       'company_tax_number': _companyTaxNumberController.text.trim(),
+      'company_contact_person': _companyContactPersonController.text.trim(),
       'company_email': _companyEmailController.text.trim(),
       'company_phone': _companyPhoneController.text.trim(),
       'company_phone_iso': _companyPhoneIsoCode,
@@ -481,6 +487,8 @@ class _MultiStepAICERTSCustomSelectionModalState
       'billing_contact_email': _billingContactEmailController.text.trim(),
       'billing_contact_phone': _billingContactPhoneController.text.trim(),
       'billing_phone_iso': _billingPhoneIsoCode,
+      'payment_terms': _selectedPaymentTerms,
+      'po_number': _poNumberController.text.trim(),
     };
   }
 
@@ -1222,6 +1230,69 @@ class _MultiStepAICERTSCustomSelectionModalState
               border: OutlineInputBorder(),
               hintText: 'e.g., Technology, Finance, Healthcare',
             ),
+          ),
+          const SizedBox(height: 16),
+
+          // Contact Person Name *
+          TextFormField(
+            controller: _companyContactPersonController,
+            decoration: const InputDecoration(
+              labelText: 'Contact Person Name *',
+              border: OutlineInputBorder(),
+              hintText: 'Primary contact person for this enrollment',
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Contact Person Name is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Payment Terms Dropdown *
+          DropdownButtonFormField<String>(
+            value: (_selectedPaymentTerms ?? '').isEmpty ? null : _selectedPaymentTerms,
+            decoration: const InputDecoration(
+              labelText: 'Payment Terms *',
+              border: OutlineInputBorder(),
+              hintText: 'Select payment terms',
+            ),
+            items: const [
+              DropdownMenuItem(value: 'immediate', child: Text('Immediate Payment')),
+              DropdownMenuItem(value: 'net7', child: Text('Net 7 Days')),
+              DropdownMenuItem(value: 'net15', child: Text('Net 15 Days')),
+              DropdownMenuItem(value: 'net30', child: Text('Net 30 Days')),
+              DropdownMenuItem(value: 'net60', child: Text('Net 60 Days')),
+            ],
+            onChanged: (value) {
+              setState(() {
+                _selectedPaymentTerms = value;
+              });
+            },
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Payment Terms is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // PO Number *
+          TextFormField(
+            controller: _poNumberController,
+            decoration: const InputDecoration(
+              labelText: 'PO Number *',
+              border: OutlineInputBorder(),
+              hintText: 'Purchase Order number',
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'PO Number is required';
+              }
+              return null;
+            },
           ),
           const SizedBox(height: 16),
 

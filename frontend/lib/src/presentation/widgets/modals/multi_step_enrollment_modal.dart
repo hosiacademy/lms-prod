@@ -794,29 +794,40 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
   Widget _buildQuantityStep(ColorScheme colors) {
     final isCustomSelection = widget.courses != null;
-    final streamType = widget.masterclass?.streamType ?? 
-                       (widget.courses?.isNotEmpty == true 
+    final streamType = widget.masterclass?.streamType ??
+                       (widget.courses?.isNotEmpty == true
                            ? (widget.courses!.first.industry ?? 'professional')
                            : 'professional');
     final isTechnical = streamType == 'technical';
-    
+
     // Get prices based on course type
     final double onlinePrice;
     final double physicalPrice;
-    
+
     if (isCustomSelection) {
       // AICERTS custom selection - online/self-paced only pricing
-      onlinePrice = isTechnical 
-          ? PricingConstants.aicertsTechnical 
+      onlinePrice = isTechnical
+          ? PricingConstants.aicertsTechnical
           : PricingConstants.aicertsProfessional;
       physicalPrice = onlinePrice; // Same price, but physical option won't be shown
+    } else if (widget.masterclass != null) {
+      // Masterclass pricing - use ACTUAL API price from database
+      // For $5 masterclass and other special pricing, use the real price from API
+      onlinePrice = widget.masterclass!.priceOnlineUsd ?? 
+                    (isTechnical
+                        ? PricingConstants.masterclassTechnicalOnline
+                        : PricingConstants.masterclassProfessionalOnline);
+      physicalPrice = widget.masterclass!.pricePhysicalUsd ?? 
+                      (isTechnical
+                          ? PricingConstants.masterclassTechnicalPhysical
+                          : PricingConstants.masterclassProfessionalPhysical);
     } else {
-      // Masterclass pricing
-      onlinePrice = isTechnical 
-          ? PricingConstants.masterclassTechnicalOnline 
+      // Fallback to PricingConstants
+      onlinePrice = isTechnical
+          ? PricingConstants.masterclassTechnicalOnline
           : PricingConstants.masterclassProfessionalOnline;
-      physicalPrice = isTechnical 
-          ? PricingConstants.masterclassTechnicalPhysical 
+      physicalPrice = isTechnical
+          ? PricingConstants.masterclassTechnicalPhysical
           : PricingConstants.masterclassProfessionalPhysical;
     }
     
@@ -1218,6 +1229,11 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
   Widget _buildMasterclassInfoCard(ColorScheme colors) {
     final mc = widget.masterclass;
+    
+    // Check if this is the $5 masterclass
+    final isFiveDollarMasterclass = mc?.priceOnlineUsd != null && 
+        (mc!.priceOnlineUsd! == 5.0 || mc.priceOnlineUsd! == 5);
+    
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -1246,6 +1262,32 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     ),
                   ),
                 ),
+                const Spacer(),
+                // SPECIAL $5 BADGE
+                if (isFiveDollarMasterclass)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.amber, width: 2),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.local_offer_rounded, color: Colors.amber, size: 18),
+                        const SizedBox(width: 6),
+                        Text(
+                          'SPECIAL PRICE',
+                          style: TextStyle(
+                            color: Colors.amber,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -1258,6 +1300,37 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
               Text(
                 mc.focusArea!,
                 style: TextStyle(fontSize: 14, color: colors.onSurface),
+              ),
+            ],
+            // SPECIAL $5 PRICE DISPLAY
+            if (isFiveDollarMasterclass) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Colors.amber.withValues(alpha: 0.2), Colors.orange.withValues(alpha: 0.1)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.5), width: 1.5),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.celebration_rounded, color: Colors.amber, size: 24),
+                    const SizedBox(width: 8),
+                    Text(
+                      'ONLY \$5 USD',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.amber,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.celebration_rounded, color: Colors.amber, size: 24),
+                  ],
+                ),
               ),
             ],
             const SizedBox(height: 12),

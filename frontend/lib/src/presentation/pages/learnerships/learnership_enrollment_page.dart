@@ -251,8 +251,14 @@ class PathwayDetailModal extends StatelessWidget {
 class LearnershipEnrollmentPage extends StatefulWidget {
   final String? initialSpecialization;
   final bool embedMode;
-  const LearnershipEnrollmentPage(
-      {super.key, this.initialSpecialization, this.embedMode = false});
+  final String? categoryFilter;  // NEW: Filter by category (e.g., 'Cybersecurity', 'AI & Blockchain')
+  
+  const LearnershipEnrollmentPage({
+    super.key,
+    this.initialSpecialization,
+    this.embedMode = false,
+    this.categoryFilter,  // Default to null (no filter)
+  });
 
   @override
   State<LearnershipEnrollmentPage> createState() =>
@@ -270,10 +276,11 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
   @override
   void initState() {
     super.initState();
-    // Filter by AI & Blockchain category only
+    // Filter by category if provided, otherwise default to AI & Blockchain for backward compatibility
+    final category = widget.categoryFilter ?? 'AI & Blockchain';
     _dataProvider = LearnershipDataProvider(
         initialSpecialization: widget.initialSpecialization,
-        categoryFilter: 'AI & Blockchain');
+        categoryFilter: category);
     _dataProvider.loadLearnerships();
 
     _searchController.addListener(() {

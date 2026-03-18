@@ -1910,7 +1910,8 @@ class PaymentReference(models.Model):
 
 class AdminRole(models.Model):
     role_type = models.CharField(max_length=50, choices=[
-        ('payment_admin', 'Payment Admin'),
+        ('payment_admin', 'Payment Admin'),  # Legacy - for backward compatibility
+        ('payment_sales_marketing_admin', 'Payment, Sales & Marketing Admin'),  # Unified role
         ('hr_admin', 'HR Admin'),
         ('executive_admin', 'Executive Admin'),
     ], verbose_name=_("Role Type"))
@@ -1937,16 +1938,20 @@ class AdminRole(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user} - {self.role_type}"
+        return f"{self.user} - {self.get_role_type_display()}"
 
     @classmethod
     def is_payment_admin(cls, user):
-        """Check if user has payment admin access"""
+        """Check if user has payment admin access (includes unified role)"""
         if not user.is_authenticated:
             return False
         if user.is_superuser:
             return True
-        return cls.objects.filter(user=user, role_type='payment_admin', is_active=True).exists()
+        return cls.objects.filter(
+            user=user,
+            is_active=True,
+            role_type__in=['payment_admin', 'payment_sales_marketing_admin']
+        ).exists()
 
     @classmethod
     def is_hr_admin(cls, user):
@@ -1967,12 +1972,34 @@ class AdminRole(models.Model):
         return cls.objects.filter(user=user, role_type='executive_admin', is_active=True).exists()
 
     @classmethod
+    def is_payment_sales_marketing_admin(cls, user):
+        """Check if user has unified payment/sales/marketing admin access"""
+        if not user.is_authenticated:
+            return False
+        if user.is_superuser:
+            return True
+        return cls.objects.filter(
+            user=user,
+            is_active=True,
+            role_type__in=['payment_admin', 'payment_sales_marketing_admin']
+        ).exists()
+
+    @classmethod
     def get_admin_role(cls, user, role_type):
         """Get the admin role object for a user and role type"""
         if not user or not user.is_authenticated:
             return None
         if user.is_superuser:
             return None  # Superusers don't need admin role entries
+        
+        # Support legacy payment_admin role type
+        if role_type == 'payment_admin':
+            return cls.objects.filter(
+                user=user,
+                is_active=True,
+                role_type__in=['payment_admin', 'payment_sales_marketing_admin']
+            ).first()
+        
         return cls.objects.filter(user=user, role_type=role_type, is_active=True).first()
 
     def get_allowed_countries(self):
@@ -1996,6 +2023,44 @@ class AdminRole(models.Model):
             return True
         # If no countries are assigned, assume access to all
         return not self.country_accesses.exists()
+
+    def get_role_display_name(self):
+        """Get human-readable role name"""
+        role_display = {
+            'payment_admin': 'Payment Admin',
+            'payment_sales_marketing_admin': 'Payment, Sales & Marketing Admin',
+            'hr_admin': 'HR Admin',
+            'executive_admin': 'Executive Admin',
+        }
+        return role_display.get(self.role_type, self.role_type)
+
+    def get_dashboard_scope(self):
+        """Get dashboard scope based on role type"""
+        if self.role_type == 'payment_sales_marketing_admin':
+            return {
+                'payments': True,
+                'sales': True,
+                'marketing': True,
+            }
+        elif self.role_type == 'payment_admin':
+            # Legacy - also include all for backward compatibility
+            return {
+                'payments': True,
+                'sales': True,
+                'marketing': True,
+            }
+        elif self.role_type == 'hr_admin':
+            return {
+                'hr': True,
+                'instructors': True,
+                'payroll': True,
+            }
+        elif self.role_type == 'executive_admin':
+            return {
+                'executive': True,
+                'all_analytics': True,
+            }
+        return {}
 
 
 class AdminCountryAccess(models.Model):

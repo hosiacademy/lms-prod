@@ -27,18 +27,18 @@ User = get_user_model()
 @permission_classes([IsAuthenticated])
 @require_payment_admin
 def get_admin_payments(request):
-    """Get payments for admin review"""
-    status = request.GET.get('status')  # pending, verified, rejected
+    """Get payments for admin review - includes EFT, Cash, and Card payments"""
+    status_filter = request.GET.get('status')  # pending, verified, rejected
     filter_type = request.GET.get('filter')  # all, today, week, overdue
     search = request.GET.get('search', '')
+    payment_method = request.GET.get('payment_method', 'all')  # all, eft, cash, card
 
     # Base query - get all payment references
-    # Note: Using select_related/prefetch_related could optimize this
     queryset = PaymentReference.objects.all()
 
     # Apply status filter
-    if status:
-        queryset = queryset.filter(status=status)
+    if status_filter:
+        queryset = queryset.filter(status=status_filter)
 
     # Apply time filter
     now = timezone.now()
@@ -81,6 +81,7 @@ def get_admin_payments(request):
             'submitted_at': payment.generated_at.isoformat(),
             'days_remaining': payment.days_until_deadline,
             'company_name': payment.company_name or '',
+            'payment_method': 'cash',  # PaymentReference is for cash/on-site payments
         }
 
         if payment.status == 'pending':
@@ -90,10 +91,125 @@ def get_admin_payments(request):
         elif payment.status in ['cancelled', 'rejected']:
             rejected.append(payment_data)
 
+    # Include EFT Payments if requested
+    if payment_method in ['all', 'eft']:
+        eft_queryset = PaymentTransaction.objects.filter(
+            provider='eft'
+        ).select_related('user').order_by('-created_at')
+
+        # Apply status filter to EFT
+        if status_filter:
+            if status_filter == 'pending':
+                eft_queryset = eft_queryset.filter(status=PaymentStatus.PENDING)
+            elif status_filter == 'verified':
+                eft_queryset = eft_queryset.filter(status=PaymentStatus.SUCCESSFUL)
+            elif status_filter in ['rejected', 'cancelled']:
+                eft_queryset = eft_queryset.filter(status=PaymentStatus.FAILED)
+
+        # Apply time filter to EFT
+        if filter_type == 'today':
+            eft_queryset = eft_queryset.filter(created_at__date=now.date())
+        elif filter_type == 'week':
+            week_ago = now - timedelta(days=7)
+            eft_queryset = eft_queryset.filter(created_at__gte=week_ago)
+
+        # Apply search to EFT
+        if search:
+            eft_queryset = eft_queryset.filter(
+                Q(provider_reference__icontains=search) |
+                Q(individual_email__icontains=search) |
+                Q(individual_name__icontains=search) |
+                Q(company_name__icontains=search)
+            )
+
+        for txn in eft_queryset[:100]:  # Limit to 100 for performance
+            # Get enrollment if exists
+            enrollment = None
+            try:
+                enrollment = ProvisionalEnrollment.objects.get(payment_transaction=txn)
+            except ProvisionalEnrollment.DoesNotExist:
+                pass
+
+            eft_data = {
+                'id': f'eft_{txn.id}',
+                'reference': txn.provider_reference,
+                'learner_name': txn.individual_name or txn.company_name or 'N/A',
+                'learner_email': txn.individual_email or txn.company_email or 'N/A',
+                'training_title': txn.metadata.get('program_title', 'N/A') if txn.metadata else 'N/A',
+                'training_type': txn.metadata.get('program_type', 'N/A') if txn.metadata else 'N/A',
+                'amount': float(txn.amount),
+                'currency': txn.currency,
+                'payment_deadline': enrollment.expires_at.isoformat() if enrollment and enrollment.expires_at else None,
+                'submitted_at': txn.created_at.isoformat(),
+                'days_remaining': None,
+                'company_name': txn.company_name or '',
+                'payment_method': 'eft',
+                'bank_details_submitted': txn.metadata and 'customer_bank_details' in txn.metadata,
+                'proof_of_payment_uploaded': txn.metadata and 'proof_of_payment' in txn.metadata,
+            }
+
+            if txn.status == PaymentStatus.PENDING:
+                pending.append(eft_data)
+            elif txn.status == PaymentStatus.SUCCESSFUL:
+                verified.append(eft_data)
+            elif txn.status == PaymentStatus.FAILED:
+                rejected.append(eft_data)
+
+    # Include Card/Online Payments if requested
+    if payment_method in ['all', 'card']:
+        card_queryset = PaymentTransaction.objects.filter(
+            provider__in=['flutterwave', 'paystack', 'stripe', 'mpesa', 'paynow']
+        ).select_related('user').order_by('-created_at')
+
+        # Apply status filter to Card
+        if status_filter:
+            if status_filter == 'pending':
+                card_queryset = card_queryset.filter(status=PaymentStatus.PENDING)
+            elif status_filter == 'verified':
+                card_queryset = card_queryset.filter(status=PaymentStatus.SUCCESSFUL)
+            elif status_filter in ['rejected', 'cancelled']:
+                card_queryset = card_queryset.filter(status=PaymentStatus.FAILED)
+
+        # Apply time filter to Card
+        if filter_type == 'today':
+            card_queryset = card_queryset.filter(created_at__date=now.date())
+        elif filter_type == 'week':
+            week_ago = now - timedelta(days=7)
+            card_queryset = card_queryset.filter(created_at__gte=week_ago)
+
+        for txn in card_queryset[:100]:  # Limit to 100 for performance
+            card_data = {
+                'id': f'card_{txn.id}',
+                'reference': txn.provider_reference,
+                'learner_name': txn.individual_name or txn.company_name or 'N/A',
+                'learner_email': txn.individual_email or txn.company_email or 'N/A',
+                'training_title': txn.metadata.get('program_title', 'N/A') if txn.metadata else 'N/A',
+                'training_type': txn.metadata.get('program_type', 'N/A') if txn.metadata else 'N/A',
+                'amount': float(txn.amount),
+                'currency': txn.currency,
+                'payment_deadline': None,
+                'submitted_at': txn.created_at.isoformat(),
+                'days_remaining': None,
+                'company_name': txn.company_name or '',
+                'payment_method': txn.provider,  # flutterwave, paystack, mpesa, etc.
+            }
+
+            if txn.status == PaymentStatus.PENDING:
+                pending.append(card_data)
+            elif txn.status == PaymentStatus.SUCCESSFUL:
+                verified.append(card_data)
+            elif txn.status == PaymentStatus.FAILED:
+                rejected.append(card_data)
+
     return JsonResponse({
         'pending': pending,
         'verified': verified,
         'rejected': rejected,
+        'summary': {
+            'total_pending': len(pending),
+            'total_verified': len(verified),
+            'total_rejected': len(rejected),
+        }
     })
 
 
@@ -101,13 +217,92 @@ def get_admin_payments(request):
 @permission_classes([IsAuthenticated])
 @require_payment_admin
 def verify_payment(request, payment_id):
-    """Verify or reject a payment"""
+    """Verify or reject a payment - supports EFT, Cash, and Card payments"""
     try:
         # Use DRF request.data which handles JSON parsing
         data = request.data
         status = data.get('status')  # 'verified' or 'rejected'
         notes = data.get('notes', '')
+        payment_method = data.get('payment_method', 'cash')  # eft, cash, card
 
+        # Handle EFT Payments
+        if payment_method == 'eft' or (isinstance(payment_id, str) and payment_id.startswith('eft_')):
+            # Extract actual ID if prefixed
+            actual_id = payment_id.replace('eft_', '') if isinstance(payment_id, str) and payment_id.startswith('eft_') else payment_id
+            
+            try:
+                # Find transaction by ID or reference
+                if actual_id.isdigit():
+                    transaction = PaymentTransaction.objects.get(id=int(actual_id), provider='eft')
+                else:
+                    transaction = PaymentTransaction.objects.get(provider_reference=actual_id, provider='eft')
+            except PaymentTransaction.DoesNotExist:
+                return JsonResponse({'error': 'EFT transaction not found'}, status=404)
+
+            if status == 'verified':
+                transaction.status = PaymentStatus.SUCCESSFUL
+                transaction.completed_at = timezone.now()
+                transaction.reconciled = True
+                transaction.reconciliation_date = timezone.now().date()
+                
+                metadata = transaction.metadata or {}
+                metadata['verified_by'] = {
+                    'user_id': request.user.id,
+                    'user_email': request.user.email,
+                    'verified_at': timezone.now().isoformat(),
+                    'notes': notes,
+                }
+                transaction.metadata = metadata
+                transaction.save()
+
+                # Update enrollment
+                try:
+                    enrollment = ProvisionalEnrollment.objects.get(payment_transaction=transaction)
+                    enrollment.status = 'confirmed'
+                    enrollment.verified_by = request.user
+                    enrollment.verified_at = timezone.now()
+                    enrollment.save()
+                except ProvisionalEnrollment.DoesNotExist:
+                    pass
+
+                return JsonResponse({
+                    'success': True,
+                    'message': 'EFT payment verified',
+                    'reference': transaction.provider_reference,
+                })
+
+            elif status == 'rejected':
+                transaction.status = PaymentStatus.FAILED
+                transaction.completed_at = timezone.now()
+                
+                metadata = transaction.metadata or {}
+                metadata['rejected_by'] = {
+                    'user_id': request.user.id,
+                    'user_email': request.user.email,
+                    'rejected_at': timezone.now().isoformat(),
+                    'reason': notes,
+                }
+                transaction.metadata = metadata
+                transaction.save()
+
+                # Update enrollment
+                try:
+                    enrollment = ProvisionalEnrollment.objects.get(payment_transaction=transaction)
+                    enrollment.status = 'rejected'
+                    enrollment.verified_by = request.user
+                    enrollment.verified_at = timezone.now()
+                    enrollment.rejection_reason = notes
+                    enrollment.save()
+                except ProvisionalEnrollment.DoesNotExist:
+                    pass
+
+                return JsonResponse({
+                    'success': True,
+                    'message': 'EFT payment rejected',
+                    'reference': transaction.provider_reference,
+                })
+
+        # Handle Cash/On-site Payments (existing logic)
         # Get payment reference
         try:
             payment_ref = PaymentReference.objects.get(id=payment_id)

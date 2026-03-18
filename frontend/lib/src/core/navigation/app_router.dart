@@ -26,6 +26,10 @@ import '../../presentation/pages/student_portal/course_cart_page.dart';
 import '../../presentation/pages/student_portal/student_portal_page.dart';
 import '../../presentation/widgets/common/portal_welcome_screen.dart';
 
+// Learnership category pages
+import '../../presentation/pages/onboarding/cybersecurity_learnerships/cybersecurity_learnerships_page.dart';
+import '../../presentation/pages/onboarding/ai_blockchain_learnerships/ai_blockchain_learnerships_page.dart';
+
 // ──────────────────────────────────────────────────────────────────────────────
 // Session flag — reset to false on every hard refresh (in-memory only)
 // ──────────────────────────────────────────────────────────────────────────────
@@ -62,12 +66,13 @@ Future<String?> _redirectLogic(
       currentPath == '/onboarding' ||
       currentPath.startsWith('/combined-masterclass') ||
       currentPath.startsWith('/learnerships') ||
+      currentPath.startsWith('/enroll/') ||  // NEW: Allow learnership category routes
       currentPath == '/industry-training' ||
       currentPath == '/catalog' || // Course catalog is publicly browseable
       currentPath == '/register' ||
       currentPath.startsWith('/welcome/')) {
     // Allow welcome screens
-    print('✅ Allowing public page access: $currentPath');
+    print('✅ All public page access: $currentPath');
     return null;
   }
 
@@ -397,6 +402,34 @@ final GoRouter router = GoRouter(
           ),
         );
       },
+    ),
+
+    // ──────────────────────────────────────────────────────────────
+    // Learnership Category Routes (from onboarding)
+    // ──────────────────────────────────────────────────────────────
+    GoRoute(
+      path: '/enroll/learnerships',
+      name: 'enroll-learnerships',
+      pageBuilder: (context, state) => MaterialPage(
+        key: state.pageKey,
+        child: const AIBlockchainLearnershipsPage(),
+      ),
+    ),
+    GoRoute(
+      path: '/enroll/cybersecurity',
+      name: 'enroll-cybersecurity',
+      pageBuilder: (context, state) => MaterialPage(
+        key: state.pageKey,
+        child: const CybersecurityLearnershipsPage(),
+      ),
+    ),
+    GoRoute(
+      path: '/enroll/ai-blockchain',
+      name: 'enroll-ai-blockchain',
+      pageBuilder: (context, state) => MaterialPage(
+        key: state.pageKey,
+        child: const AIBlockchainLearnershipsPage(),
+      ),
     ),
 
     // ──────────────────────────────────────────────────────────────
