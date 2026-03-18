@@ -158,16 +158,16 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         final cityName = p['city_name'] as String? ?? '';
 
         if (countryId != null && countryId > 0) {
-          l.selectedCountry = Country(id: countryId, name: countryName);
-          context.read<CountryBloc>().add(CountrySelected(countryId));
+          l.selectedCountry = location_models.Country(id: countryId, name: countryName, code: '');
+          context.read<LocationBloc>().add(SelectCountry(l.selectedCountry!));
         }
         if (stateId != null && stateId > 0 && countryId != null) {
-          l.selectedState = State(id: stateId, name: stateName, countryId: countryId);
-          context.read<StateBloc>().add(StateSelected(countryId));
+          l.selectedState = location_models.State(id: stateId, name: stateName, countryId: countryId);
+          context.read<LocationBloc>().add(SelectState(l.selectedState!));
         }
         if (cityId != null && cityId > 0 && stateId != null) {
-          l.selectedCity = City(id: cityId, name: cityName, stateId: stateId);
-          context.read<CityBloc>().add(CitySelected(stateId));
+          l.selectedCity = location_models.City(id: cityId, name: cityName, stateId: stateId);
+          context.read<LocationBloc>().add(SelectCity(l.selectedCity!));
         }
       }
       // Pre-fill company fields from profile history
