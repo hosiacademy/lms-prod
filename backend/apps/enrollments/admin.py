@@ -111,6 +111,17 @@ class ProvisionalEnrollmentAdmin(admin.ModelAdmin):
                 # For learnership, move to provisional for prerequisite verification
                 enrollment.status = 'provisional'
                 enrollment.save()
+                
+                # Also update LearnershipEnrollment payment status
+                from apps.learnerships.models import LearnershipEnrollment
+                learnership_enrollment = LearnershipEnrollment.objects.filter(
+                    payment_transaction=enrollment.payment_transaction
+                ).first()
+                
+                if learnership_enrollment:
+                    learnership_enrollment.payment_status = 'paid'
+                    learnership_enrollment.amount_paid = enrollment.payment_transaction.amount if enrollment.payment_transaction else 0
+                    learnership_enrollment.save()
             else:
                 # Direct confirmation for other types
                 try:
@@ -133,6 +144,21 @@ class ProvisionalEnrollmentAdmin(admin.ModelAdmin):
             enrollment.prerequisites_verified = True
             enrollment.verified_by = request.user
             enrollment.verified_at = timezone.now()
+            
+            # Also update LearnershipEnrollment
+            from apps.learnerships.models import LearnershipEnrollment, EnrollmentStatus as LearnershipEnrollmentStatus
+            learnership_enrollment = LearnershipEnrollment.objects.filter(
+                payment_transaction=enrollment.payment_transaction
+            ).first()
+            
+            if learnership_enrollment:
+                learnership_enrollment.status = LearnershipEnrollmentStatus.CONFIRMED
+                learnership_enrollment.prerequisites_verified = True
+                learnership_enrollment.verified_by = request.user
+                learnership_enrollment.verified_at = timezone.now()
+                learnership_enrollment.confirmed_at = timezone.now()
+                learnership_enrollment.save()
+            
             try:
                 enrollment.confirm_enrollment()
             except Exception as e:
@@ -156,6 +182,21 @@ class ProvisionalEnrollmentAdmin(admin.ModelAdmin):
             for enrollment in selected:
                 try:
                     enrollment.reject_and_refund(reason)
+                    
+                    # Also update LearnershipEnrollment
+                    from apps.learnerships.models import LearnershipEnrollment, EnrollmentStatus as LearnershipEnrollmentStatus
+                    learnership_enrollment = LearnershipEnrollment.objects.filter(
+                        payment_transaction=enrollment.payment_transaction
+                    ).first()
+                    
+                    if learnership_enrollment:
+                        learnership_enrollment.status = LearnershipEnrollmentStatus.REJECTED
+                        learnership_enrollment.payment_status = 'refunded'
+                        learnership_enrollment.verified_by = request.user
+                        learnership_enrollment.verified_at = timezone.now()
+                        learnership_enrollment.verification_notes = reason
+                        learnership_enrollment.save()
+                        
                 except Exception as e:
                     self.message_user(
                         request,

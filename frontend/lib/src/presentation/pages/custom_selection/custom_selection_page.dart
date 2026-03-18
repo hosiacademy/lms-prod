@@ -6,7 +6,8 @@ import '../../widgets/headers/enrollment_page_header.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/cart_service.dart';
 import '../../../core/services/currency_service.dart';
-import '../../widgets/modals/multi_step_enrollment_modal.dart';
+import '../../../core/services/auth_service.dart';
+import '../../widgets/modals/aicerts/multi_step_aicerts_custom_selection_modal.dart';
 import '../../widgets/common/slide_in_panel.dart';
 import '../../widgets/panels/course_details_panel.dart';
 import '../../../core/services/concierge_service.dart';
@@ -181,7 +182,7 @@ class _CustomSelectionPageState extends State<CustomSelectionPage>
     cartService.removeCourse(course.id);
   }
 
-  void _proceedToEnrollment() {
+  void _proceedToEnrollment() async {
     final currentCourses = cartService.courses;
     if (currentCourses.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -194,16 +195,20 @@ class _CustomSelectionPageState extends State<CustomSelectionPage>
       return;
     }
 
+    // Check if user is authenticated
+    final isAuthenticated = await AuthService.isAuthenticated();
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
-        return MultiStepEnrollmentModal(
+        return MultiStepAICERTSCustomSelectionModal(
           courses: currentCourses,
           onEnrollmentComplete: () {
             cartService.clearCart();
             setState(() {});
           },
+          allowPrefill: isAuthenticated, // Only pre-fill if logged in
         );
       },
     );

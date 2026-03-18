@@ -16,14 +16,14 @@ def enrollment_created_notification(sender, instance, created, **kwargs):
     Send notification to instructor when new enrollment is created
     """
     if created:
-        logger.info(f'New enrollment created: {instance.id}, triggering instructor notification')
+        logger.info(f'New enrollment created: {instance.pk}, triggering instructor notification')
         
         try:
             # Import here to avoid circular imports
             from apps.notifications.instructor_notifications import instructor_notifications
             
             # Send notification asynchronously (in production, use Celery task)
-            instructor_notifications.notify_instructor_on_enrollment(instance.id)
+            instructor_notifications.notify_instructor_on_enrollment(instance.pk)
             
         except Exception as e:
             logger.error(f'Failed to send instructor notification: {e}')

@@ -538,13 +538,57 @@ class PaymentIntegrationService:
     # ========================================================================
     
     def _get_flutterwave_currency(self, country: str) -> str:
-        """Get currency code for country"""
+        """Get currency code for country - CRITICAL: Country-specific currency ONLY"""
         currency_map = {
-            'NG': 'NGN', 'GH': 'GHS', 'KE': 'KES', 'ZA': 'ZAR',
-            'UG': 'UGX', 'TZ': 'TZS', 'RW': 'RWF', 'CM': 'XAF',
-            'CI': 'XOF', 'SN': 'XOF', 'ZM': 'ZMW', 'MW': 'MWK'
+            # Southern Africa
+            'ZA': 'ZAR',  # South African Rand
+            'ZW': 'USD',  # Zimbabwe uses USD
+            'ZM': 'ZMW',  # Zambian Kwacha
+            'BW': 'BWP',  # Botswana Pula
+            'NA': 'NAD',  # Namibian Dollar
+            'LS': 'LSL',  # Lesotho Loti
+            'SZ': 'SZL',  # Swazi Lilangeni
+            'MZ': 'MZN',  # Mozambican Metical
+            'AO': 'AOA',  # Angolan Kwanza
+            # East Africa
+            'KE': 'KES',  # Kenyan Shilling
+            'TZ': 'TZS',  # Tanzanian Shilling
+            'UG': 'UGX',  # Ugandan Shilling
+            'RW': 'RWF',  # Rwandan Franc
+            'BI': 'BIF',  # Burundian Franc
+            # West Africa
+            'NG': 'NGN',  # Nigerian Naira
+            'GH': 'GHS',  # Ghanaian Cedi
+            'CI': 'XOF',  # West African CFA
+            'SN': 'XOF',  # West African CFA
+            'ML': 'XOF',  # West African CFA
+            'BF': 'XOF',  # West African CFA
+            'TG': 'XOF',  # West African CFA
+            'BJ': 'XOF',  # West African CFA
+            # Central Africa
+            'CM': 'XAF',  # Central African CFA
+            'GA': 'XAF',  # Central African CFA
+            'CG': 'XAF',  # Central African CFA
+            'CD': 'CDF',  # Congolese Franc
+            'CF': 'XAF',  # Central African CFA
+            'TD': 'XAF',  # Central African CFA
+            'GQ': 'XAF',  # Central African CFA
+            # Other African
+            'EG': 'EGP',  # Egyptian Pound
+            'MA': 'MAD',  # Moroccan Dirham
+            'DZ': 'DZD',  # Algerian Dinar
+            'TN': 'TND',  # Tunisian Dinar
+            'LY': 'LYD',  # Libyan Dinar
+            'SD': 'SDG',  # Sudanese Pound
+            'SS': 'SSP',  # South Sudanese Pound
+            'ET': 'ETB',  # Ethiopian Birr
+            'SO': 'SOS',  # Somali Shilling
+            'DJ': 'DJF',  # Djiboutian Franc
+            'ER': 'ERN',  # Eritrean Nakfa
+            'MW': 'MWK',  # Malawian Kwacha
         }
-        return currency_map.get(country.upper(), 'NGN')
+        # Return USD as fallback for unknown countries (safer than NGN)
+        return currency_map.get(country.upper(), 'USD')
     
     def get_payment_status(self, provider: str, reference: str) -> Dict:
         """Get unified payment status from any provider"""

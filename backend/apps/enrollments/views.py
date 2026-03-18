@@ -76,16 +76,22 @@ def create_provisional_enrollment(request):
     if request.user and request.user.is_authenticated:
         user = request.user
     
+    metadata = {
+        'corporate_details': serializer.validated_data.get('corporate_details'),
+        'individual_details': serializer.validated_data.get('individual_details'),
+        'payment_method': payment_method,
+    }
+
+    if enrollment_type != 'learnership' and programme_id:
+        metadata['training_id'] = programme_id
+        programme_id = None
+
     provisional = ProvisionalEnrollment.objects.create(
         user=user,
         programme_id=programme_id,
         enrollment_type=enrollment_type,
         status=initial_status,
-        metadata={
-            'corporate_details': serializer.validated_data.get('corporate_details'),
-            'individual_details': serializer.validated_data.get('individual_details'),
-            'payment_method': payment_method,
-        }
+        metadata=metadata
     )
 
     # Send notification email (async task)

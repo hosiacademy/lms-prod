@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>M-Pesa Payment Test - Hosi Academy LMS</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            color: #1a1a1a;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .mpesa-logo {
+            width: 120px;
+            height: 120px;
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            color: white;
+            font-weight: bold;
+            font-size: 24px;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+            font-size: 14px;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .status-box {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+        
+        .status-box.info {
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #90caf9;
+        }
+        
+        .status-box.success {
+            background: #e8f5e9;
+            color: #388e3c;
+            border: 1px solid #81c784;
+        }
+        
+        .status-box.error {
+            background: #ffebee;
+            color: #d32f2f;
+            border: 1px solid #ef5350;
+        }
+        
+        .status-box.warning {
+            background: #fff3e0;
+            color: #f57c00;
+            border: 1px solid #ffb74d;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .test-credentials {
+            margin-top: 30px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        
+        .test-credentials h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        
+        .test-credentials code {
+            background: #e0e0e0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .steps {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff9c4;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        
+        .steps ol {
+            margin-left: 20px;
+        }
+        
+        .steps li {
+            margin-bottom: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="mpesa-logo">M-Pesa</div>
+            <h1>M-Pesa Payment Test</h1>
+            <p>Test your M-Pesa integration</p>
+        </div>
+        
+        <form id="paymentForm">
+            <div class="form-group">
+                <label for="phone">Phone Number</label>
+                <input 
+                    type="tel" 
+                    id="phone" 
+                    name="phone" 
+                    placeholder="254712345678"
+                    value="254708374149"
+                    required
+                >
+            </div>
+            
+            <div class="form-group">
+                <label for="amount">Amount (KES)</label>
+                <input 
+                    type="number" 
+                    id="amount" 
+                    name="amount" 
+                    placeholder="1000"
+                    value="1"
+                    min="1"
+                    required
+                >
+            </div>
+            
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input 
+                    type="email" 
+                    id="email" 
+                    name="email" 
+                    placeholder="test@example.com"
+                    value="test@example.com"
+                    required
+                >
+            </div>
+            
+            <div class="form-group">
+                <label for="provider">Payment Provider</label>
+                <select id="provider" name="provider">
+                    <option value="mpesa">M-Pesa Kenya</option>
+                    <option value="vodacom_mpesa">Vodacom M-Pesa (TZ/MZ/CD/LS)</option>
+                    <option value="vodafone_cash">Vodafone Cash (Egypt)</option>
+                </select>
+            </div>
+            
+            <button type="submit" class="btn" id="submitBtn">
+                Pay with M-Pesa
+            </button>
+        </form>
+        
+        <div id="statusBox" class="status-box"></div>
+        
+        <div class="steps">
+            <h3>📱 How to Test:</h3>
+            <ol>
+                <li>Enter your phone number (or use test number)</li>
+                <li>Enter amount (use 1 KES for testing)</li>
+                <li>Click "Pay with M-Pesa"</li>
+                <li>Check your phone for STK prompt</li>
+                <li>Enter your M-Pesa PIN</li>
+                <li>Wait for payment confirmation</li>
+            </ol>
+        </div>
+        
+        <div class="test-credentials">
+            <h3>🧪 Test Credentials</h3>
+            <p><strong>Sandbox Phone:</strong> <code>254708374149</code></p>
+            <p><strong>Test Amount:</strong> <code>1 KES</code></p>
+            <p><strong>Environment:</strong> <code>Sandbox</code></p>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = window.location.hostname === 'localhost' 
+            ? 'http://localhost:7001/api/v1' 
+            : '/api/v1';
+        
+        document.getElementById('paymentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = document.getElementById('submitBtn');
+            const statusBox = document.getElementById('statusBox');
+            const phone = document.getElementById('phone').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const email = document.getElementById('email').value;
+            const provider = document.getElementById('provider').value;
+            
+            // Validate
+            if (!phone.startsWith('254') && !phone.startsWith('+')) {
+                showStatus('Phone number must start with 254', 'error');
+                return;
+            }
+            
+            if (amount < 1) {
+                showStatus('Amount must be at least 1 KES', 'error');
+                return;
+            }
+            
+            // Disable button
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Processing...';
+            
+            try {
+                // Step 1: Initiate payment
+                showStatus('Initiating payment...', 'info');
+                
+                const response = await fetch(`${API_BASE}/payments/initiate/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        provider: provider,
+                        amount: amount,
+                        currency: 'KES',
+                        country: 'KE',
+                        phone_number: phone,
+                        metadata: {
+                            email: email,
+                            test_mode: true
+                        }
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Payment initiation failed');
+                }
+                
+                console.log('Payment initiated:', data);
+                
+                // Step 2: Show success message
+                if (data.requires_stk_push) {
+                    showStatus(
+                        `✓ STK Push sent to ${phone}!\n\n${data.stk_push_message || 'Check your phone and enter PIN to complete payment.'}\n\nCheckout ID: ${data.checkout_id || 'N/A'}`,
+                        'success'
+                    );
+                } else {
+                    showStatus(
+                        `✓ Payment initiated!\n\nTransaction ID: ${data.transaction?.id || 'N/A'}\nStatus: ${data.transaction?.status || 'pending'}`,
+                        'success'
+                    );
+                }
+                
+                // Step 3: Poll for status (optional)
+                if (data.transaction?.id) {
+                    pollPaymentStatus(data.transaction.id);
+                }
+                
+            } catch (error) {
+                console.error('Payment error:', error);
+                showStatus(`✗ Error: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Pay with M-Pesa';
+            }
+        });
+        
+        async function pollPaymentStatus(transactionId) {
+            const statusBox = document.getElementById('statusBox');
+            let attempts = 0;
+            const maxAttempts = 30; // 30 seconds
+            
+            const poll = async () => {
+                attempts++;
+                
+                try {
+                    const response = await fetch(`${API_BASE}/payments/verify/${transactionId}/`);
+                    const data = await response.json();
+                    
+                    console.log('Payment status:', data);
+                    
+                    if (data.transaction?.status === 'successful') {
+                        showStatus(
+                            `✓✓✓ PAYMENT SUCCESSFUL! ✓✓✓\n\nAmount: ${data.transaction.amount} ${data.transaction.currency}\nReceipt: ${data.transaction.provider_reference || 'N/A'}\nTime: ${new Date().toLocaleString()}`,
+                            'success'
+                        );
+                        return;
+                    }
+                    
+                    if (data.transaction?.status === 'failed') {
+                        showStatus(
+                            `✗ Payment failed\n\nPlease try again or use a different payment method.`,
+                            'error'
+                        );
+                        return;
+                    }
+                    
+                    if (attempts < maxAttempts) {
+                        setTimeout(poll, 2000); // Poll every 2 seconds
+                    } else {
+                        showStatus(
+                            '⏱ Payment is still pending\n\nCheck your phone for the STK prompt.\nYou can also check the transaction status in your account.',
+                            'warning'
+                        );
+                    }
+                    
+                } catch (error) {
+                    console.error('Polling error:', error);
+                    if (attempts < maxAttempts) {
+                        setTimeout(poll, 2000);
+                    }
+                }
+            };
+            
+            poll();
+        }
+        
+        function showStatus(message, type) {
+            const statusBox = document.getElementById('statusBox');
+            statusBox.textContent = message;
+            statusBox.className = `status-box ${type}`;
+            statusBox.style.display = 'block';
+        }
+    </script>
+</body>
+</html>

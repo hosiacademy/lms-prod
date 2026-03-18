@@ -7,7 +7,8 @@ import '../../../../../core/utils/african_phone_validator.dart';
 /// AICERTS-specific form data with additional fields for AI training pathways
 class AicertsLearnerFormData {
   // Core learner information
-  final fullNameController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final lastNameController = TextEditingController();
   final emailController = TextEditingController();
   final phoneController = TextEditingController();
   String phoneIsoCode = 'ZA';
@@ -58,7 +59,8 @@ class AicertsLearnerFormData {
   bool aicertsPlatformAgreement = false; // Specific agreement for AICERTS platform
 
   void dispose() {
-    fullNameController.dispose();
+    firstNameController.dispose();
+    lastNameController.dispose();
     emailController.dispose();
     phoneController.dispose();
     idNumberController.dispose();
@@ -77,7 +79,7 @@ class AicertsLearnerFormData {
 
   bool validate() {
     // Core validation
-    if (fullNameController.text.trim().isEmpty) return false;
+    if (firstNameController.text.trim().isEmpty || lastNameController.text.trim().isEmpty) return false;
     if (emailController.text.trim().isEmpty) return false;
     if (phoneController.text.trim().isEmpty) return false;
 
@@ -107,7 +109,9 @@ class AicertsLearnerFormData {
   /// Get AICERTS-specific form data for API submission
   Map<String, dynamic> toJson() {
     return {
-      'full_name': fullNameController.text.trim(),
+      'first_name': firstNameController.text.trim(),
+      'last_name': lastNameController.text.trim(),
+      'full_name': '${firstNameController.text.trim()} ${lastNameController.text.trim()}',
       'email': emailController.text.trim(),
       'phone': phoneController.text.trim(),
       'phone_iso_code': phoneIsoCode,
@@ -141,18 +145,20 @@ class AicertsLearnerFormData {
 
 /// Corporate enrollment data for AICERTS courses
 class AicertsCorporateLearnerData {
-  final fullNameController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final lastNameController = TextEditingController();
   final emailController = TextEditingController();
   String? selectedRole; // Role in company
   String? selectedDepartment; // Department
   
   void dispose() {
-    fullNameController.dispose();
+    firstNameController.dispose();
+    lastNameController.dispose();
     emailController.dispose();
   }
   
   bool validate() {
-    return fullNameController.text.trim().isNotEmpty &&
+    return firstNameController.text.trim().isNotEmpty && lastNameController.text.trim().isNotEmpty &&
            emailController.text.trim().isNotEmpty;
   }
 }

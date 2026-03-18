@@ -2136,9 +2136,8 @@ class BulkEnrollment(models.Model):
 
 
 class Enrollment(models.Model):
-    # Primary key - renamed from 'id' to 'enrollment_id' to match database
-    enrollment_id = models.BigAutoField(primary_key=True, auto_created=True)
-    
+    enrollment_id = models.BigAutoField(primary_key=True, verbose_name=_("Enrollment ID"))
+
     enrollment_type = models.CharField(max_length=20, choices=EnrollmentType.choices, verbose_name=_("Enrollment Type"))
 
     # ContentType relation
@@ -2155,10 +2154,11 @@ class Enrollment(models.Model):
     instructor_id = models.BigIntegerField(null=True, blank=True, verbose_name=_("Instructor ID"), help_text=_("Instructor teaching this course"))
 
     # Pathway-specific foreign keys (link to specific enrollment pathway tables)
-    learnership_enrollment_id = models.IntegerField(null=True, blank=True, verbose_name=_("Learnership Enrollment ID"), help_text=_("FK to learnerships_learnershipenrollment.id"))
-    masterclass_enrollment_id = models.IntegerField(null=True, blank=True, verbose_name=_("Masterclass Enrollment ID"), help_text=_("FK to masterclasses_masterclassenrollment.id"))
-    aicerts_enrollment_id = models.IntegerField(null=True, blank=True, verbose_name=_("AICerts Enrollment ID"), help_text=_("FK to aicerts_enrollments.id"))
-    industry_enrollment_id = models.IntegerField(null=True, blank=True, verbose_name=_("Industry Enrollment ID"), help_text=_("FK to industry_based_training_industrytrainingenrollment.id"))
+    # Default=0 means "no enrollment" - null allows empty values in DB
+    learnership_enrollment_id = models.IntegerField(null=True, blank=True, default=None, verbose_name=_("Learnership Enrollment ID"), help_text=_("FK to learnerships_learnershipenrollment.id"))
+    masterclass_enrollment_id = models.IntegerField(null=True, blank=True, default=None, verbose_name=_("Masterclass Enrollment ID"), help_text=_("FK to masterclasses_masterclassenrollment.id"))
+    aicerts_enrollment_id = models.IntegerField(null=True, blank=True, default=None, verbose_name=_("AICerts Enrollment ID"), help_text=_("FK to aicerts_enrollments.id"))
+    industry_enrollment_id = models.IntegerField(null=True, blank=True, default=None, verbose_name=_("Industry Enrollment ID"), help_text=_("FK to industry_based_training_industrytrainingenrollment.id"))
     
     # Learner details snapshot
     learner_full_name = models.CharField(max_length=255, verbose_name=_("Full Name"))
@@ -2188,20 +2188,90 @@ class Enrollment(models.Model):
     accessibility_needs = models.TextField(blank=True, null=True, verbose_name=_("Accessibility Needs"), help_text=_("Any accessibility requirements"))
     additional_notes = models.TextField(blank=True, null=True, verbose_name=_("Additional Notes"))
 
-    # Financials - SIMPLIFIED PRICING (Course price = Total, no VAT, no fees)
-    final_amount = models.DecimalField(max_digits=12, decimal_places=2, db_column='final_amount', verbose_name=_("Total Amount"), help_text=_("Exact course price - no VAT, no additional fees"))
+    # Financials
+    enrollment_fee = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name=_("Enrollment Fee"))
+    discount_applied = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name=_("Discount Applied"))
+    final_amount = models.DecimalField(max_digits=12, decimal_places=2, db_column='final_amount', null=True, blank=True, default=0, verbose_name=_("Total Amount"))
     currency = models.CharField(max_length=5, default='USD', verbose_name=_("Currency"))
     order = models.ForeignKey(Order, on_delete=models.SET_NULL, null=True, blank=True, related_name='enrollments', verbose_name=_("Order"))
-    
+
+    # Employment & Qualifications
+    highest_qualification = models.CharField(max_length=255, blank=True, null=True, verbose_name=_("Highest Qualification"))
+    qualification_institution = models.CharField(max_length=255, blank=True, null=True, verbose_name=_("Institution"))
+    qualification_year = models.CharField(max_length=10, blank=True, null=True, verbose_name=_("Qualification Year"))
+    employer = models.CharField(max_length=255, blank=True, null=True, verbose_name=_("Employer"))
+    job_title = models.CharField(max_length=255, blank=True, null=True, verbose_name=_("Job Title"))
+    employment_status = models.CharField(max_length=50, blank=True, null=True, verbose_name=_("Employment Status"))
+    monthly_income = models.CharField(max_length=50, blank=True, null=True, verbose_name=_("Monthly Income"))
+    existing_skills = models.TextField(blank=True, null=True, verbose_name=_("Existing Skills"))
+
+    # Demographics
+    race = models.CharField(max_length=50, blank=True, null=True, verbose_name=_("Race"))
+    disability = models.CharField(max_length=10, blank=True, null=True, verbose_name=_("Disability"))
+    nationality = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Nationality"))
+
+    # Next of Kin
+    next_of_kin_name = models.CharField(max_length=255, blank=True, null=True, verbose_name=_("Next of Kin Name"))
+    next_of_kin_phone = models.CharField(max_length=50, blank=True, null=True, verbose_name=_("Next of Kin Phone"))
+    next_of_kin_relationship = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Next of Kin Relationship"))
+    next_of_kin_email = models.EmailField(blank=True, null=True, verbose_name=_("Next of Kin Email"))
+    next_of_kin_address = models.TextField(blank=True, null=True, verbose_name=_("Next of Kin Address"))
+
+    # Medical & Accessibility
+    medical_conditions = models.TextField(blank=True, null=True, verbose_name=_("Medical Conditions"))
+    allergies = models.TextField(blank=True, null=True, verbose_name=_("Allergies"))
+    medications = models.TextField(blank=True, null=True, verbose_name=_("Medications"))
+
+    # Learning Support
+    requires_learning_support = models.CharField(max_length=10, blank=True, null=True, verbose_name=_("Requires Learning Support"))
+    learning_support_details = models.TextField(blank=True, null=True, verbose_name=_("Learning Support Details"))
+    has_previous_learnership_experience = models.CharField(max_length=10, blank=True, null=True, verbose_name=_("Previous Learnership Experience"))
+    previous_learnership_details = models.TextField(blank=True, null=True, verbose_name=_("Previous Learnership Details"))
+
+    # Documentation Checklist
+    has_id_copy = models.BooleanField(default=False, verbose_name=_("Has ID Copy"))
+    has_qualification_certificates = models.BooleanField(default=False, verbose_name=_("Has Qualification Certificates"))
+    has_proof_of_residence = models.BooleanField(default=False, verbose_name=_("Has Proof of Residence"))
+    has_cv = models.BooleanField(default=False, verbose_name=_("Has CV"))
+    has_motivational_letter = models.BooleanField(default=False, verbose_name=_("Has Motivational Letter"))
+
+    # Funding & Banking
+    funding_source = models.CharField(max_length=50, blank=True, null=True, verbose_name=_("Funding Source"))
+    company_vat_number = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Company VAT Number"))
+    purchase_order_number = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Purchase Order Number"))
+    requires_debit_order = models.CharField(max_length=10, blank=True, null=True, verbose_name=_("Requires Debit Order"))
+    bank_name = models.CharField(max_length=100, blank=True, null=True, verbose_name=_("Bank Name"))
+    bank_account_number = models.CharField(max_length=50, blank=True, null=True, verbose_name=_("Bank Account Number"))
+    bank_branch_code = models.CharField(max_length=20, blank=True, null=True, verbose_name=_("Bank Branch Code"))
+    bank_account_type = models.CharField(max_length=20, blank=True, null=True, verbose_name=_("Bank Account Type"))
+    bank_account_holder_name = models.CharField(max_length=255, blank=True, null=True, verbose_name=_("Bank Account Holder Name"))
+
+    # Declarations
+    data_protection_accepted = models.BooleanField(default=False, verbose_name=_("Data Protection Accepted"))
+    certification_declaration_accepted = models.BooleanField(default=False, verbose_name=_("Certification Declaration Accepted"))
+    seta_declaration_accepted = models.BooleanField(default=False, verbose_name=_("SETA Declaration Accepted"))
+    referral_source = models.CharField(max_length=255, blank=True, null=True, verbose_name=_("Referral Source"))
+
+    # Verification Workflow
+    prerequisites_verified = models.BooleanField(default=False, verbose_name=_("Prerequisites Verified"))
+    verification_notes = models.TextField(blank=True, null=True, verbose_name=_("Verification Notes"))
+    verified_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='verified_enrollments', db_column='verified_by_id', verbose_name=_("Verified By"))
+    verified_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Verified At"))
+    confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Confirmed At"))
+    dropped_out_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Dropped Out At"))
+
+    # Provider
+    provider_id = models.BigIntegerField(null=True, blank=True, verbose_name=_("Provider ID"))
+
     # Metadata
-    enrollment_data = models.JSONField(default=dict, blank=True, verbose_name=_("Enrollment Data"), help_text=_("Additional enrollment metadata"))
+    enrollment_data = models.JSONField(default=dict, blank=True, verbose_name=_("Enrollment Data"))
     ip_address = models.GenericIPAddressField(blank=True, null=True, verbose_name=_("IP Address"))
     user_agent = models.TextField(blank=True, verbose_name=_("User Agent"))
-    
+
     # Terms
     terms_accepted = models.BooleanField(default=False, verbose_name=_("Terms & Conditions Accepted"))
     terms_accepted_at = models.DateTimeField(blank=True, null=True, verbose_name=_("Terms Accepted At"))
-    
+
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Created At"))
     updated_at = models.DateTimeField(auto_now=True, verbose_name=_("Updated At"))
@@ -2460,3 +2530,61 @@ from .models_admin import (
     AdminChatRelationship,
     SystemAdminChatAccess,
 )
+
+
+# ==================== PAYMENT OTP VERIFICATION ====================
+
+class PaymentOTPVerification(models.Model):
+    """
+    OTP verification for payment security
+    Users must verify email OTP before initiating payment
+    """
+    email = models.EmailField(db_index=True)
+    otp = models.CharField(max_length=6)
+    
+    # Payment details
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3, default='USD')
+    country = models.CharField(max_length=2, default='ZA')
+    
+    # Verification status
+    verified = models.BooleanField(default=False)
+    is_valid = models.BooleanField(default=True)  # Can be invalidated
+    verified_at = models.DateTimeField(null=True, blank=True)
+    
+    # Payment token (generated after OTP verification)
+    payment_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    
+    # Expiry
+    expires_at = models.DateTimeField()
+    
+    # Tracking
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.TextField(blank=True)
+    
+    # Timestamps
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = _("Payment OTP Verification")
+        verbose_name_plural = _("Payment OTP Verifications")
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['email', 'verified']),
+            models.Index(fields=['payment_token']),
+            models.Index(fields=['expires_at']),
+        ]
+    
+    def __str__(self):
+        return f"OTP for {self.email} - {'Verified' if self.verified else 'Pending'}"
+    
+    def is_expired(self):
+        """Check if OTP has expired"""
+        from django.utils import timezone
+        return timezone.now() > self.expires_at
+    
+    def mark_as_used(self):
+        """Mark OTP as used/invalidated"""
+        self.is_valid = False
+        self.save()

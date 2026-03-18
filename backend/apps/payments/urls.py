@@ -31,6 +31,13 @@ from .executive_views import (
     executive_financial_insights,
     executive_country_comparison,
 )
+from .sentry_views import (
+    sentry_payment_analytics,
+    sentry_provider_performance,
+    sentry_revenue_analytics,
+    sentry_error_report,
+    sentry_funnel_analytics,
+)
 from .views.eft_views import (
     initiate_eft_payment,
     submit_bank_details,
@@ -40,6 +47,17 @@ from .views.eft_views import (
     verify_eft_payment,
     reject_eft_payment,
     get_eft_statistics,
+)
+from .views.on_site_payment_views import (
+    create_on_site_enrollment,
+    get_on_site_enrollment,
+    settle_on_site_payment,
+    get_pending_on_site_payments,
+)
+from .views.otp_views import (
+    SendPaymentOTPView,
+    VerifyPaymentOTPView,
+    ResendPaymentOTPView,
 )
 
 urlpatterns = [
@@ -160,6 +178,33 @@ urlpatterns = [
         name='executive-country-comparison',
     ),
 
+    # Sentry Analytics APIs (for all dashboards)
+    path(
+        'admin/sentry/analytics/',
+        sentry_payment_analytics,
+        name='sentry-payment-analytics',
+    ),
+    path(
+        'admin/sentry/provider-performance/',
+        sentry_provider_performance,
+        name='sentry-provider-performance',
+    ),
+    path(
+        'admin/sentry/revenue-analytics/',
+        sentry_revenue_analytics,
+        name='sentry-revenue-analytics',
+    ),
+    path(
+        'admin/sentry/error-report/',
+        sentry_error_report,
+        name='sentry-error-report',
+    ),
+    path(
+        'admin/sentry/funnel-analytics/',
+        sentry_funnel_analytics,
+        name='sentry-funnel-analytics',
+    ),
+
     # Failed Provisioning Admin APIs
     path(
         'admin/failed-provisioning/',
@@ -237,6 +282,28 @@ urlpatterns = [
         admin_reject_eft_payment,
         name='admin-reject-eft',
     ),
+
+    # On-Site / Cash Payment Endpoints
+    path(
+        'on-site/create/',
+        create_on_site_enrollment,
+        name='create-on-site-enrollment',
+    ),
+    path(
+        'on-site/<str:reference_code>/',
+        get_on_site_enrollment,
+        name='get-on-site-enrollment',
+    ),
+    path(
+        'on-site/<str:reference_code>/settle/',
+        settle_on_site_payment,
+        name='settle-on-site-payment',
+    ),
+    path(
+        'on-site/admin/pending/',
+        get_pending_on_site_payments,
+        name='get-pending-on-site-payments',
+    ),
     
     # Learnership Payment Calculation
     path(
@@ -248,6 +315,23 @@ urlpatterns = [
         'validate-learnership-payment/',
         ValidateLearnershipPaymentView.as_view(),
         name='validate-learnership-payment',
+    ),
+
+    # Payment OTP Verification Endpoints
+    path(
+        'send-otp/',
+        SendPaymentOTPView.as_view(),
+        name='send-payment-otp',
+    ),
+    path(
+        'verify-otp/',
+        VerifyPaymentOTPView.as_view(),
+        name='verify-payment-otp',
+    ),
+    path(
+        'resend-otp/',
+        ResendPaymentOTPView.as_view(),
+        name='resend-payment-otp',
     ),
 ]
 

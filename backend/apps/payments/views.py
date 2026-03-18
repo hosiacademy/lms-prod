@@ -74,7 +74,7 @@ class InitiatePaymentView(views.APIView):
                 amount = request.data.get('amount')
                 currency = request.data.get('currency', 'USD')
 
-                if program_id and amount:
+                if program_id and amount is not None:
                     # Create Order on the fly
                     import uuid
                     tracking_id = f"ORD-{uuid.uuid4().hex[:12].upper()}"

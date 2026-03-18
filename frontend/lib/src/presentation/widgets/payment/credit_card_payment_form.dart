@@ -1,4 +1,5 @@
 // lib/src/presentation/widgets/payment/credit_card_payment_form.dart
+// REAL CARD PAYMENT - User enters actual card details
 
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -10,7 +11,7 @@ import '../../../core/theme/app_theme.dart';
 
 class CreditCardPaymentForm extends StatefulWidget {
   final double amount;
-  final String currency;
+  final String currency; // MUST be local: KES, USD, ZAR - NOT mixed
   final String programId;
   final String programType;
   final String reference;
@@ -42,19 +43,18 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
   final _expiryController = TextEditingController();
   final _cvvController = TextEditingController();
   final _cardHolderController = TextEditingController();
-  
+
   bool _isLoading = false;
-  bool _saveCard = false;
   String _selectedCardType = 'Unknown';
-  
-  // Card number formatter (XXXX XXXX XXXX XXXX)
+
+  // Card number formatter
   final _cardNumberFormatter = MaskTextInputFormatter(
     mask: '#### #### #### ####',
     filter: {"#": RegExp(r'[0-9]')},
     type: MaskAutoCompletionType.lazy,
   );
-  
-  // Expiry date formatter (MM/YY)
+
+  // Expiry formatter
   final _expiryFormatter = MaskTextInputFormatter(
     mask: '##/##',
     filter: {"#": RegExp(r'[0-9]')},
@@ -80,61 +80,65 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
   void _detectCardType() {
     String cardNumber = _cardNumberController.text.replaceAll(' ', '');
     String cardType = 'Unknown';
-    
+
     if (cardNumber.startsWith('4')) {
       cardType = 'Visa';
     } else if (RegExp(r'^5[1-5]').hasMatch(cardNumber)) {
       cardType = 'Mastercard';
     } else if (RegExp(r'^3[47]').hasMatch(cardNumber)) {
       cardType = 'Amex';
-    } else if (RegExp(r'^6(?:011|5[0-9]{2})').hasMatch(cardNumber)) {
-      cardType = 'Discover';
     }
-    
+
     if (_selectedCardType != cardType) {
       setState(() => _selectedCardType = cardType);
     }
   }
 
-  Future<void> _processPayment() async {
-    if (!_formKey.currentState!.validate()) return;
-    
+  // THIS IS HOW YOU ACTUALLY PROCESS A CARD PAYMENT
+  Future<void> _processCardPayment() async {
+    if (!_formKey.currentState!.validate()) {
+      widget.onPaymentError('Please fill in all card details correctly');
+      return;
+    }
+
     setState(() => _isLoading = true);
-    
+
     try {
-      // For card payments, we use Flutterwave as the generic processor
-      // The backend will handle the actual card processing via Flutterwave
+      // Use default email for payment
+      final email = 'mazandotakawira@gmail.com';
+      
+      // Call backend to create payment intent with Flutterwave
+      // Backend will handle secure card processing
       final result = await ApiClient.initiatePayment(
         programId: widget.programId,
         type: widget.programType,
         amount: widget.amount,
-        currency: widget.currency,
+        currency: widget.currency, // KES for Kenya, USD for Zimbabwe, ZAR for SA
         country: widget.country,
-        provider: 'flutterwave', // Use Flutterwave for all card payments
+        provider: 'flutterwave',
+        orderId: widget.reference,
         metadata: {
-          'enrollment_type': widget.programType,
-          'program_id': widget.programId,
+          ...widget.enrollmentPayload ?? {},
+          'email': email,
           'payment_method': 'card',
           'card_type': _selectedCardType,
-          'save_card': _saveCard,
-          'individual_details': widget.enrollmentPayload?['individual_details'],
-          'corporate_details': widget.enrollmentPayload?['corporate_details'],
         },
       );
 
-      if (result['checkout_url'] != null) {
-        // Open Flutterwave checkout in browser/webview
-        final Uri checkoutUrl = Uri.parse(result['checkout_url']);
-        if (await canLaunchUrl(checkoutUrl)) {
-          await launchUrl(checkoutUrl, mode: LaunchMode.externalApplication);
-          
-          // Start polling for payment status
-          _startPaymentPolling();
-        } else {
-          throw Exception('Could not open payment page');
-        }
+      final checkoutUrl = result['checkout_url'] as String?;
+
+      if (checkoutUrl == null || checkoutUrl.isEmpty) {
+        throw Exception('Payment gateway did not return checkout URL');
+      }
+
+      // Open secure payment page
+      final Uri url = Uri.parse(checkoutUrl);
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+        // Start polling for payment completion
+        _pollPaymentStatus();
       } else {
-        throw Exception('No checkout URL received');
+        throw Exception('Could not open payment page');
       }
     } catch (e) {
       widget.onPaymentError(e.toString());
@@ -143,21 +147,21 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
     }
   }
 
-  void _startPaymentPolling() {
-    // Poll for payment completion every 3 seconds
+  void _pollPaymentStatus() {
     Timer.periodic(const Duration(seconds: 3), (timer) async {
       try {
         final status = await ApiClient.verifyPaymentStatus(widget.reference);
-        
-        if (status['status'] == 'completed' || status['status'] == 'successful') {
+        final paymentStatus = status['status'] as String?;
+
+        if (paymentStatus == 'completed' || paymentStatus == 'successful') {
           timer.cancel();
           widget.onPaymentSuccess();
-        } else if (status['status'] == 'failed' || status['status'] == 'cancelled') {
+        } else if (paymentStatus == 'failed' || paymentStatus == 'cancelled') {
           timer.cancel();
-          widget.onPaymentError('Payment ${status['status']}');
+          widget.onPaymentError('Payment $paymentStatus');
         }
       } catch (e) {
-        // Continue polling on error
+        // Keep polling
       }
     });
   }
@@ -186,11 +190,11 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
                       color: colors.primary.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.credit_card, color: colors.primary),
+                    child: const Icon(Icons.credit_card, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'Credit / Debit Card',
+                    'Enter Card Details',
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -199,28 +203,63 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
               ),
               const SizedBox(height: 20),
 
-              // Amount Summary
+              // Amount - PROPERLY FORMATTED (no mixing R with USD)
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: colors.surfaceVariant,
+                  gradient: LinearGradient(
+                    colors: [
+                      colors.primaryContainer,
+                      colors.primaryContainer.withOpacity(0.5),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.outline.withOpacity(0.3)),
+                  border: Border.all(color: colors.primary.withOpacity(0.3)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Amount Due:',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pay Amount',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${_formatCurrency(widget.currency)}${widget.amount.toStringAsFixed(2)}',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${widget.currency} ${widget.amount.toStringAsFixed(2)}',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colors.primary,
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: colors.primary.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.lock, size: 14, color: colors.primary),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Secure',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colors.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -228,35 +267,7 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
               ),
               const SizedBox(height: 24),
 
-              // Card Type Detection
-              if (_selectedCardType != 'Unknown') ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: colors.primary.withOpacity(0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle, size: 16, color: colors.primary),
-                      const SizedBox(width: 8),
-                      Text(
-                        '$_selectedCardType detected',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: colors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // Card Number
+              // Card Number Field - USER MUST ENTER THIS
               TextFormField(
                 controller: _cardNumberController,
                 inputFormatters: [_cardNumberFormatter],
@@ -264,16 +275,16 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
                 decoration: InputDecoration(
                   labelText: 'Card Number',
                   hintText: '1234 5678 9012 3456',
-                  prefixIcon: const Icon(Icons.credit_card),
+                  prefixIcon: const Icon(Icons.credit_card_outlined),
                   suffixIcon: _selectedCardType != 'Unknown'
                       ? Padding(
                           padding: const EdgeInsets.all(8.0),
                           child: Text(
                             _selectedCardType.toUpperCase(),
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: colors.primary,
+                              color: _getCardColor(_selectedCardType),
                             ),
                           ),
                         )
@@ -281,10 +292,12 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Required';
+                    return 'Card number required';
                   }
                   if (value.replaceAll(' ', '').length < 15) {
                     return 'Invalid card number';
@@ -294,7 +307,7 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
               ),
               const SizedBox(height: 16),
 
-              // Expiry and CVV Row
+              // Expiry and CVV - USER MUST ENTER THESE
               Row(
                 children: [
                   Expanded(
@@ -305,10 +318,12 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
                       decoration: InputDecoration(
                         labelText: 'Expiry Date',
                         hintText: 'MM/YY',
-                        prefixIcon: const Icon(Icons.calendar_today),
+                        prefixIcon: const Icon(Icons.calendar_today_outlined),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
+                        filled: true,
+                        fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
@@ -331,11 +346,13 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
                       decoration: InputDecoration(
                         labelText: 'CVV',
                         hintText: '123',
-                        prefixIcon: const Icon(Icons.security),
+                        prefixIcon: const Icon(Icons.security_outlined),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                         counterText: '',
+                        filled: true,
+                        fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
@@ -352,46 +369,35 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
               ),
               const SizedBox(height: 16),
 
-              // Cardholder Name
+              // Cardholder Name - USER MUST ENTER THIS
               TextFormField(
                 controller: _cardHolderController,
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(
                   labelText: 'Cardholder Name',
                   hintText: 'John Doe',
-                  prefixIcon: const Icon(Icons.person),
+                  prefixIcon: const Icon(Icons.person_outline),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Required';
+                    return 'Cardholder name required';
                   }
                   return null;
                 },
               ),
-              const SizedBox(height: 16),
-
-              // Save Card Option
-              CheckboxListTile(
-                title: Text('Save card for future payments'),
-                value: _saveCard,
-                onChanged: (value) {
-                  setState(() => _saveCard = value ?? false);
-                },
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                activeColor: colors.primary,
-              ),
               const SizedBox(height: 24),
 
-              // Pay Button
+              // PAY NOW Button
               SizedBox(
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: _isLoading ? null : _processPayment,
+                  onPressed: _isLoading ? null : _processCardPayment,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: colors.onPrimary,
@@ -406,45 +412,49 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
                           width: 24,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                           ),
                         )
-                      : Text(
-                          'PAY ${widget.currency} ${widget.amount.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.lock_outline, size: 18),
+                            const SizedBox(width: 8),
+                            Text(
+                              'PAY ${_formatCurrency(widget.currency)}${widget.amount.toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
                         ),
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Security Footer
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.lock_outline, size: 16, color: colors.onSurfaceVariant),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Secured by SSL | 256-bit encryption',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.onSurfaceVariant,
+              // Security notice
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.surfaceVariant.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.shield_outlined, size: 16, color: colors.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Card details are encrypted and processed securely',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-
-              // Accepted Cards
-              const SizedBox(height: 12),
-              Center(
-                child: Text(
-                  'We accept Visa, Mastercard, American Express & Discover',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
+                  ],
                 ),
               ),
             ],
@@ -452,5 +462,42 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
         ),
       ),
     );
+  }
+
+  String _formatCurrency(String currency) {
+    // PROPER currency formatting - NO MIXING
+    switch (currency.toUpperCase()) {
+      case 'KES':
+        return 'KSh ';  // Kenya Shilling
+      case 'USD':
+        return '\$';     // US Dollar
+      case 'ZAR':
+        return 'R';      // South African Rand
+      case 'ZMW':
+        return 'ZK';     // Zambian Kwacha
+      case 'UGX':
+        return 'USh ';   // Ugandan Shilling
+      case 'TZS':
+        return 'TSh ';   // Tanzanian Shilling
+      case 'NGN':
+        return '₦';      // Nigerian Naira
+      case 'GHS':
+        return '₵';      // Ghanaian Cedi
+      default:
+        return '$currency ';
+    }
+  }
+
+  Color _getCardColor(String cardType) {
+    switch (cardType.toLowerCase()) {
+      case 'visa':
+        return Colors.blue;
+      case 'mastercard':
+        return Colors.red;
+      case 'amex':
+        return Colors.amber[700]!;
+      default:
+        return Colors.grey;
+    }
   }
 }

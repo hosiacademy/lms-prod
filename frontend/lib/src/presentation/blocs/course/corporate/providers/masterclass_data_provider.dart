@@ -119,10 +119,8 @@ class MasterclassDataProvider {
         state: _stateNotifier.value.copyWith(isLoading: true, error: null));
 
     try {
-      final data = await ApiClient.getMasterclasses(
-        streamType: null,
-        page: 1,
-      );
+      // Fetch ALL masterclasses (no pagination - page_size=500 in API client)
+      final data = await ApiClient.getMasterclasses(streamType: null);
 
       if (_isDisposed) return;
       print('Loaded ${data.length} masterclasses from API');

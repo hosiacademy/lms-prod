@@ -18,12 +18,12 @@ class PaystackAdapter(BasePaymentAdapter):
         return ['NGN', 'GHS', 'KES', 'ZAR', 'USD']
 
     def get_supported_methods(self):
+        # QR code removed from options
         return [
             'card',         # Visa/Mastercard/Verve
             'bank_transfer', # Nigerian bank transfers
             'ussd',         # Nigeria USSD
             'mobile_money', # Ghana & Kenya mobile money
-            'qr',           # QR payments
             'bank',         # Direct bank debit
         ]
 

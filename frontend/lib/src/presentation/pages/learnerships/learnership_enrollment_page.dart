@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/services/auth_service.dart';
 
 import 'components/learnership_filters.dart';
 import 'components/learnership_marquee.dart';
@@ -269,8 +270,10 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
   @override
   void initState() {
     super.initState();
+    // Filter by AI & Blockchain category only
     _dataProvider = LearnershipDataProvider(
-        initialSpecialization: widget.initialSpecialization);
+        initialSpecialization: widget.initialSpecialization,
+        categoryFilter: 'AI & Blockchain');
     _dataProvider.loadLearnerships();
 
     _searchController.addListener(() {
@@ -524,7 +527,7 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
                       _showPathwayDetails(context,
                           learnership); // Card body click → descriptive modal
                     },
-                    onEnroll: () => _handleEnroll(learnership),
+                    onEnroll: () => _showEnrollmentModal(learnership),
                   );
                 },
               );
@@ -735,7 +738,10 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
     );
   }
 
-  void _handleEnroll(Learnership learnership) {
+  void _showEnrollmentModal(Learnership learnership) async {
+    // Check if user is authenticated
+    final isAuthenticated = await AuthService.isAuthenticated();
+    
     // Show the correct multi-step learnership enrollment modal
     showDialog(
       context: context,
@@ -753,6 +759,7 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
               ),
             );
           },
+          allowPrefill: isAuthenticated, // Only pre-fill if logged in
         );
       },
     );

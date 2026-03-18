@@ -7,14 +7,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/config/payment_config.dart';
-import '../../../core/config/payment_sandbox_data.dart';
 import '../../../core/config/african_banks.dart';
 import 'payment_result_pages.dart';
 import 'payment_result_page.dart' as result_page;
 import 'cash_payment_instructions_page.dart';
-import '../../widgets/payment/credit_card_payment_form.dart';
-import '../../widgets/payment/mobile_money_form.dart';
-import '../../widgets/payment/qr_payment_widget.dart';
+import '../../widgets/payment/hosted_checkout_widget.dart';
 import '../../widgets/payment/eft_payment_widget.dart';
 
 class PaymentProviderSelectionPage extends StatefulWidget {
@@ -210,9 +207,12 @@ class _PaymentProviderSelectionPageState
     setState(() => _isProcessing = true);
 
     try {
+      // Use programType directly — enrollment_type is carried in paymentMetadata
+      String backendEnrollmentType = widget.programType;
+
       final result = await ApiClient.initiatePayment(
         programId: widget.programId,
-        type: widget.programType,
+        type: backendEnrollmentType,  // Use mapped type
         amount: widget.amount,
         currency: widget.currency,
         country: widget.country,
@@ -838,10 +838,14 @@ class _PaymentProviderSelectionPageState
           colorScheme,
           icon: Icons.credit_card,
           title: 'Card Payment (Credit/Debit)',
-          subtitle: 'Visa, Mastercard, American Express, Discover',
+          subtitle: 'Secure checkout via payment gateway',
         ),
         const SizedBox(height: 16),
-        CreditCardPaymentForm(
+        // REAL PAYMENT: Use hosted checkout widget
+        // Customer will be redirected to payment gateway's secure page
+        // where they enter card details (NOT on our form - PCI compliant!)
+        HostedCheckoutWidget(
+          provider: _selectedProviderCode ?? 'flutterwave',
           amount: widget.amount,
           currency: widget.currency,
           programId: widget.programId,
@@ -954,24 +958,54 @@ class _PaymentProviderSelectionPageState
     }
 
     // ✅ Group providers by category
-    final cardProviders = _providers.where((p) => 
-      p['category'] == 'aggregator' || 
+    final cardProviders = _providers.where((p) =>
+      p['category'] == 'aggregator' ||
       p['category'] == 'international' ||
-      p['name'].toString().toLowerCase().contains('pay') || 
+      p['name'].toString().toLowerCase().contains('pay') ||
       p['name'].toString().toLowerCase().contains('flutterwave') ||
       p['name'].toString().toLowerCase().contains('stripe') ||
       p['name'].toString().toLowerCase().contains('yoco') ||
       p['methods']?.contains('card') == true
     ).toList();
-    
-    final mobileMoneyProviders = _providers.where((p) => 
-      p['category'] == 'mobile_money' || 
-      p['name'].toString().toLowerCase().contains('mpesa') || 
-      p['name'].toString().toLowerCase().contains('ecocash') ||
-      p['name'].toString().toLowerCase().contains('mtn') ||
-      p['name'].toString().toLowerCase().contains('airtel') ||
-      p['name'].toString().toLowerCase().contains('orange')
-    ).toList();
+
+    // Country-specific mobile money providers
+    // Kenya → M-Pesa, Zimbabwe → PayNow/EcoCash, Others → All mobile money
+    final mobileMoneyProviders = _providers.where((p) {
+      final code = p['code'].toString().toLowerCase();
+      final category = p['category'].toString().toLowerCase();
+      final name = p['name'].toString().toLowerCase();
+      final country = widget.country.toUpperCase();
+      
+      // Kenya: Show only M-Pesa
+      if (country == 'KE') {
+        return code == 'mpesa' || name.contains('mpesa');
+      }
+      // Zimbabwe: Show PayNow and EcoCash
+      if (country == 'ZW') {
+        return code == 'paynow' || code == 'ecocash' || 
+               code == 'onemoney' || code == 'telecash' ||
+               name.contains('paynow') || name.contains('ecocash');
+      }
+      // Other countries: Show all mobile money
+      return category == 'mobile_money' ||
+             name.contains('mpesa') || name.contains('ecocash') ||
+             name.contains('mtn') || name.contains('airtel') || name.contains('orange');
+    }).toList();
+
+    // Auto-select appropriate provider based on country
+    if (_selectedProviderCode == null && mobileMoneyProviders.isNotEmpty) {
+      final country = widget.country.toUpperCase();
+      if (country == 'KE') {
+        // Auto-select M-Pesa for Kenya
+        _selectedProviderCode = 'mpesa';
+      } else if (country == 'ZW') {
+        // Auto-select PayNow for Zimbabwe
+        _selectedProviderCode = 'paynow';
+      } else {
+        // Default to first mobile money provider
+        _selectedProviderCode = mobileMoneyProviders.first['code'] as String?;
+      }
+    }
     
     final eftProviders = _providers.where((p) => 
       p['category'] == 'bank_api' || 
@@ -1001,10 +1035,12 @@ class _PaymentProviderSelectionPageState
           colorScheme,
           icon: Icons.credit_card,
           title: 'Card Payment (Credit/Debit)',
-          subtitle: 'Visa, Mastercard, American Express, Discover',
+          subtitle: 'Secure checkout via payment gateway',
         ),
-        // Show generic card payment form instead of individual providers
-        CreditCardPaymentForm(
+        // REAL PAYMENT: Use hosted checkout widget
+        // Customer will be redirected to payment gateway's secure page
+        HostedCheckoutWidget(
+          provider: _selectedProviderCode ?? 'flutterwave',
           amount: widget.amount,
           currency: widget.currency,
           programId: widget.programId,
@@ -1033,18 +1069,20 @@ class _PaymentProviderSelectionPageState
           },
         ),
         const SizedBox(height: 24),
-        
+
         // ✅ Mobile Money Section (if available)
         if (mobileMoneyProviders.isNotEmpty) ...[
           _buildSectionHeader(
             theme,
             colorScheme,
             icon: Icons.phone_android,
-            title: 'Mobile Money',
-            subtitle: 'M-Pesa, EcoCash, MTN MoMo, Airtel, Orange',
+            title: _getCountrySpecificMobileMoneyTitle(),
+            subtitle: _getCountrySpecificMobileMoneySubtitle(),
           ),
-          // Show mobile money form instead of individual providers
-          MobileMoneyForm(
+          // REAL PAYMENT: Use country-specific provider
+          // Kenya → M-Pesa, Zimbabwe → PayNow, Others → Flutterwave
+          HostedCheckoutWidget(
+            provider: _getCountrySpecificProvider(),
             amount: widget.amount,
             currency: widget.currency,
             programId: widget.programId,
@@ -1061,7 +1099,7 @@ class _PaymentProviderSelectionPageState
                 programId: widget.programId,
                 amount: widget.amount,
                 currency: widget.currency,
-                
+
               );
             },
             onPaymentError: (error) {
@@ -1127,33 +1165,15 @@ class _PaymentProviderSelectionPageState
             title: 'QR Code Payment',
             subtitle: 'SnapScan, Zapper, PayFast, M-Pesa QR',
           ),
-          // Show QR payment widget
-          QRPaymentWidget(
-            amount: widget.amount,
-            currency: widget.currency,
-            programId: widget.programId,
-            programType: widget.programType,
-            reference: widget.reference,
-            onPaymentSuccess: () {
-              Navigator.pop(context);
-              result_page.PaymentResultPage.show(
-                context,
-                reference: widget.reference,
-                programType: widget.programType,
-                programId: widget.programId,
-                amount: widget.amount,
-                currency: widget.currency,
-                
-              );
-            },
-            onPaymentError: (error) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Payment failed: $error'),
-                  backgroundColor: Colors.red,
-                ),
-              );
-            },
+          // QR codes available through payment gateway
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'QR Code payment available through payment gateway. Select a payment provider above to proceed.',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
           ),
           const SizedBox(height: 24),
         ],
@@ -1800,6 +1820,40 @@ class _PaymentProviderSelectionPageState
     );
   }
 
+  /// Get country-specific provider code
+  /// Kenya → M-Pesa, Zimbabwe → PayNow, Others → flutterwave
+  String _getCountrySpecificProvider() {
+    final country = widget.country.toUpperCase();
+    if (country == 'KE') {
+      return 'mpesa';  // M-Pesa for Kenya
+    } else if (country == 'ZW') {
+      return 'paynow'; // PayNow for Zimbabwe
+    }
+    return 'flutterwave'; // Default for other countries
+  }
+
+  /// Get country-specific mobile money title
+  String _getCountrySpecificMobileMoneyTitle() {
+    final country = widget.country.toUpperCase();
+    if (country == 'KE') {
+      return 'M-Pesa (Kenya)';
+    } else if (country == 'ZW') {
+      return 'PayNow (Zimbabwe)';
+    }
+    return 'Mobile Money';
+  }
+
+  /// Get country-specific mobile money subtitle
+  String _getCountrySpecificMobileMoneySubtitle() {
+    final country = widget.country.toUpperCase();
+    if (country == 'KE') {
+      return 'Lipa Na M-Pesa - Instant STK Push';
+    } else if (country == 'ZW') {
+      return 'EcoCash, OneMoney, Telecash, Visa, Mastercard';
+    }
+    return 'M-Pesa, EcoCash, MTN MoMo, Airtel, Orange';
+  }
+
   Future<void> _selectProviderAndPay(String providerCode, List<String> methods) async {
     setState(() {
       _selectedProviderCode = providerCode;
@@ -1982,144 +2036,30 @@ class _PaymentProviderSelectionPageState
       decoration: BoxDecoration(
         color: Colors.orange.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.5)),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.bug_report, color: Colors.orange),
+          Icon(Icons.payment, color: colorScheme.primary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Sandbox Mode Active',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold, color: Colors.orange),
+                Text(
+                  'Real Payment Processing',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold, color: colorScheme.primary),
                 ),
                 Text(
-                  'Payments are in test mode.',
+                  'Secure checkout via payment gateway',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
             ),
           ),
-          TextButton(
-            onPressed: _showSandboxDialog,
-            child: const Text('Get Test Cards'),
-          ),
-          const SizedBox(width: 8),
-          FilledButton.tonal(
-            onPressed: _simulateSuccess,
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.green.withValues(alpha: 0.1),
-              foregroundColor: Colors.green,
-            ),
-            child: const Text('Simulate Success'),
-          ),
         ],
       ),
-    );
-  }
-
-  Future<void> _simulateSuccess() async {
-    setState(() => _isProcessing = true);
-    try {
-      // We need the transaction ID (uuid). The widget.reference might be the provider reference.
-      // Actually initiatePayment returns the internal transaction.
-      // But verifyPaymentStatus also works.
-
-      await ApiClient.simulatePaymentSuccess(widget.reference);
-
-      if (mounted) {
-        setState(() {
-          _isProcessing = false;
-          _showSuccess = true;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Simulation failed: $e'),
-              backgroundColor: Colors.red),
-        );
-      }
-    }
-  }
-
-  void _showSandboxDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sandbox Test Credentials'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: DefaultTabController(
-            length: 2,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const TabBar(
-                  tabs: [
-                    Tab(text: 'Cards'),
-                    Tab(text: 'Mobile Money'),
-                  ],
-                ),
-                SizedBox(
-                  height: 300,
-                  child: TabBarView(
-                    children: [
-                      _buildCredentialList(
-                          PaymentSandboxData.testCards['generic']!),
-                      _buildCredentialList(
-                          PaymentSandboxData.testMobileMoney[widget.country] ??
-                              PaymentSandboxData.testMobileMoney['KE']!),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCredentialList(List<SandboxCredential> credentials) {
-    if (credentials.isEmpty) {
-      return const Center(
-          child: Text('No specific credentials for this region.'));
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: credentials.length,
-      separatorBuilder: (_, __) => const Divider(),
-      itemBuilder: (context, index) {
-        final cred = credentials[index];
-        return ListTile(
-          title: Text(cred.type,
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text('${cred.value}\n${cred.details}'),
-          isThreeLine: true,
-          trailing: IconButton(
-            icon: const Icon(Icons.copy),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: cred.value));
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Copied ${cred.value}')),
-              );
-            },
-          ),
-        );
-      },
     );
   }
 }

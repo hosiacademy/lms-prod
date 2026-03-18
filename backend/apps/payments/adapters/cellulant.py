@@ -43,7 +43,7 @@ class CellulantAdapter(BasePaymentAdapter):
         return ['KES', 'NGN', 'GHS', 'UGX', 'TZS', 'ZMW', 'USD']
 
     def get_supported_methods(self) -> List[str]:
-        return ['card', 'mobile_money', 'bank_transfer', 'ussd', 'qr_code']
+        return ['card', 'mobile_money', 'bank_transfer', 'ussd']  # QR code removed
 
     def initiate_payment(self, transaction, callback_url: str, **kwargs) -> Dict[str, Any]:
         """

@@ -206,18 +206,29 @@ class ApiClient {
     String? country,
     String? currency,
     String? phoneNumber,
+    String? email,
   }) async {
+    // Backend expects email in metadata.individual_details.email
+    final emailToUse = email ?? 'mazandotakawira@gmail.com';
+    final updatedMetadata = {
+      ...metadata,
+      'individual_details': {
+        ...metadata['individual_details'] ?? {},
+        'email': emailToUse,
+      },
+    };
+    
     final payload = {
       'program_id': programId,
       'type': type,
       'amount': amount,
-      'metadata': metadata,
+      'email': emailToUse, // Also send at top level for payment_views.py
+      'metadata': updatedMetadata,
       if (orderId != null) 'order_id': orderId,
       if (provider != null) 'provider_code': provider,
       if (country != null) 'country': country,
       if (currency != null) 'currency': currency,
       if (phoneNumber != null) 'phone_number': phoneNumber,
-      ...metadata,
     };
 
     final response = await post('/api/v1/payments/initiate/', data: payload);
@@ -986,9 +997,13 @@ class ApiClient {
     String? focusArea,
     double? minPrice,
     double? maxPrice,
-    int page = 1,
   }) async {
-    final query = <String, dynamic>{'page': page};
+    // Fetch ALL masterclasses by using large page_size
+    // This avoids pagination issues in the frontend
+    final query = <String, dynamic>{
+      'page': 1,
+      'page_size': 500, // Fetch all in one request
+    };
 
     if (streamType != null) query['stream_type'] = streamType;
     if (tier != null) query['tier'] = tier;
@@ -1000,7 +1015,7 @@ class ApiClient {
         await get('/api/v1/courses/masterclasses/', queryParameters: query);
     final items = _extractList(response.data);
     final masterclasses = items.map((e) => Masterclass.fromJson(e)).toList();
-    
+
     // Deduplicate by ID (in case of backend data issues)
     final seenIds = <dynamic>{};
     return masterclasses.where((m) {
@@ -1045,6 +1060,7 @@ class ApiClient {
 
   static Future<List<Learnership>> getLearnerships({
     String? specialization,
+    String? category,
     String? country,
     String? status,
     String? nqfLevel,
@@ -1057,6 +1073,7 @@ class ApiClient {
       'page_size': pageSize,
     };
     if (specialization != null) query['specialization'] = specialization;
+    if (category != null) query['category'] = category;
     if (country != null) query['country'] = country;
     if (status != null) query['status'] = status;
     if (nqfLevel != null) query['nqf_level'] = nqfLevel;
@@ -1066,7 +1083,7 @@ class ApiClient {
         await get('/api/v1/learnerships/programmes/', queryParameters: query);
     final items = _extractList(response.data);
     final learnerships = items.map((e) => Learnership.fromJson(e)).toList();
-    
+
     // Deduplicate by ID
     final seenIds = <dynamic>{};
     return learnerships.where((l) {
@@ -1318,6 +1335,14 @@ class ApiClient {
     return response.data as Map<String, dynamic>;
   }
 
+  static Future<void> updateStudentProfile(Map<String, dynamic> data) async {
+    try {
+      await post('/api/v1/student-portal/profile/update/', data: data);
+    } catch (_) {
+      // Profile update is best-effort — never block enrollment flow
+    }
+  }
+
   // --- Wishlist ---
 
   static Future<List<dynamic>> getWishlist({String? trainingType}) async {
@@ -1484,5 +1509,46 @@ class ApiClient {
       print('Error fetching African countries: $e');
       return [];
     }
+  }
+
+  // ========== PAYMENT OTP VERIFICATION ==========
+
+  /// Send OTP to email for payment verification
+  static Future<Map<String, dynamic>> sendPaymentOTP({
+    required String email,
+    required double amount,
+    required String currency,
+    required String country,
+  }) async {
+    final payload = {
+      'email': email,
+      'amount': amount,
+      'currency': currency,
+      'country': country,
+    };
+    final response = await post('/api/v1/payments/send-otp/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Verify OTP for payment
+  static Future<Map<String, dynamic>> verifyPaymentOTP({
+    required String email,
+    required String otp,
+  }) async {
+    final payload = {
+      'email': email,
+      'otp': otp,
+    };
+    final response = await post('/api/v1/payments/verify-otp/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Resend OTP
+  static Future<Map<String, dynamic>> resendPaymentOTP({
+    required String email,
+  }) async {
+    final payload = {'email': email};
+    final response = await post('/api/v1/payments/resend-otp/', data: payload);
+    return response.data as Map<String, dynamic>;
   }
 }

@@ -8,8 +8,9 @@ import '../../widgets/headers/enrollment_page_header.dart';
 import '../../../core/services/concierge_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/currency_service.dart';
+import '../../../core/services/auth_service.dart';
 import '../../widgets/aicerts/aicerts_image_widget.dart';
-import '../../widgets/modals/multi_step_enrollment_modal.dart';
+import '../../widgets/modals/aicerts/multi_step_aicerts_industry_training_modal.dart';
 
 class IndustryTrainingEnrollmentPage extends StatefulWidget {
   final bool embedMode;
@@ -164,13 +165,16 @@ class _IndustryTrainingEnrollmentPageState
     return courses;
   }
 
-  void _showEnrollmentModal(Course course) {
-    // Show the multi-step enrollment modal for industry/role-based courses
+  void _showEnrollmentModal(Course course) async {
+    // Check if user is authenticated
+    final isAuthenticated = await AuthService.isAuthenticated();
+    
+    // Show the industry-specific AICERTS enrollment modal
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
-        return MultiStepEnrollmentModal(
+        return MultiStepAICERTSIndustryTrainingModal(
           courses: [course],
           industry: _selectedIndustry,
           role: _selectedRole,
@@ -183,6 +187,7 @@ class _IndustryTrainingEnrollmentPageState
               ),
             );
           },
+          allowPrefill: isAuthenticated, // Only pre-fill if logged in
         );
       },
     );

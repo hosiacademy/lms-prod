@@ -19,40 +19,52 @@ class MpesaAdapter(BasePaymentAdapter):
     STK_PUSH_URL = "/mpesa/stkpush/v1/processrequest"
     QUERY_URL = "/mpesa/stkpushquery/v1/query"
     
-    def __init__(self):
-        super().__init__()
-        self.base_url = self.SANDBOX_URL if self.config.get('sandbox') else self.PRODUCTION_URL
+    def __init__(self, provider_config=None):
+        super().__init__(provider_config)
+        # M-Pesa config comes from Django settings, not provider_config
+        self.sandbox = getattr(settings, 'MPESA_SANDBOX', True)
+        self.base_url = self.SANDBOX_URL if self.sandbox else self.PRODUCTION_URL
         self.access_token = None
         self.token_expiry = None
     
-    def get_config(self) -> Dict[str, Any]:
-        return {
-            'consumer_key': getattr(settings, 'MPESA_CONSUMER_KEY', ''),
-            'consumer_secret': getattr(settings, 'MPESA_CONSUMER_SECRET', ''),
-            'business_shortcode': getattr(settings, 'MPESA_BUSINESS_SHORTCODE', ''),
-            'passkey': getattr(settings, 'MPESA_PASSKEY', ''),
-            'callback_url': getattr(settings, 'MPESA_CALLBACK_URL', ''),
-            'sandbox': getattr(settings, 'MPESA_SANDBOX', True),
-        }
+    @property
+    def consumer_key(self):
+        return getattr(settings, 'MPESA_CONSUMER_KEY', '')
+    
+    @property
+    def consumer_secret(self):
+        return getattr(settings, 'MPESA_CONSUMER_SECRET', '')
+    
+    @property
+    def business_shortcode(self):
+        return getattr(settings, 'MPESA_BUSINESS_SHORTCODE', '')
+    
+    @property
+    def passkey(self):
+        return getattr(settings, 'MPESA_PASSKEY', '')
+    
+    @property
+    def callback_url(self):
+        return getattr(settings, 'MPESA_CALLBACK_URL', '')
     
     def validate_config(self):
         required = ['consumer_key', 'consumer_secret', 'business_shortcode', 'passkey']
         for key in required:
-            if not self.config.get(key):
+            if not getattr(self, key):
                 raise ValueError(f"M-Pesa {key} is required")
-    
+
     def _get_access_token(self) -> str:
         """Get OAuth access token"""
         if self.access_token and self.token_expiry and self.token_expiry > datetime.now():
             return self.access_token
-        
-        auth_string = f"{self.config['consumer_key']}:{self.config['consumer_secret']}"
+
+        auth_string = f"{self.consumer_key}:{self.consumer_secret}"
         encoded_auth = base64.b64encode(auth_string.encode()).decode()
-        
+
         headers = {
             'Authorization': f"Basic {encoded_auth}"
         }
-        
+
         try:
             response = requests.get(
                 f"{self.base_url}{self.OAUTH_URL}",
@@ -61,27 +73,24 @@ class MpesaAdapter(BasePaymentAdapter):
             )
             response.raise_for_status()
             data = response.json()
-            
+
             self.access_token = data['access_token']
             # Set expiry 5 minutes before actual expiry for safety
             expires_in = data.get('expires_in', 3599)
             self.token_expiry = datetime.now().timestamp() + expires_in - 300
-            
+
             return self.access_token
-            
+
         except requests.exceptions.RequestException as e:
             raise Exception(f"Failed to get M-Pesa access token: {str(e)}")
-    
+
     def _generate_password(self, timestamp: str) -> str:
         """Generate M-Pesa API password"""
         import hashlib
-        
-        business_shortcode = self.config['business_shortcode']
-        passkey = self.config['passkey']
-        
-        string_to_encode = f"{business_shortcode}{passkey}{timestamp}"
+
+        string_to_encode = f"{self.business_shortcode}{self.passkey}{timestamp}"
         encoded = base64.b64encode(string_to_encode.encode()).decode()
-        
+
         return encoded
     
     def initiate_payment(self, transaction: PaymentTransaction, **kwargs) -> Dict[str, Any]:
@@ -107,18 +116,18 @@ class MpesaAdapter(BasePaymentAdapter):
         
         # Generate timestamp
         timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
-        
+
         # Prepare payload
         payload = {
-            'BusinessShortCode': self.config['business_shortcode'],
+            'BusinessShortCode': self.business_shortcode,
             'Password': self._generate_password(timestamp),
             'Timestamp': timestamp,
             'TransactionType': 'CustomerPayBillOnline',
             'Amount': int(transaction.amount),
             'PartyA': phone_number,
-            'PartyB': self.config['business_shortcode'],
+            'PartyB': self.business_shortcode,
             'PhoneNumber': phone_number,
-            'CallBackURL': self.config['callback_url'],
+            'CallBackURL': self.callback_url,
             'AccountReference': transaction.provider_reference,
             'TransactionDesc': transaction.description[:20]  # Max 20 chars
         }
@@ -229,4 +238,42 @@ class MpesaAdapter(BasePaymentAdapter):
         return transaction
     
     def check_status(self, checkout_id: str) -> Dict[str, Any]:
-        """Query M-Pesa """
+        """Query M-Pesa STK push status"""
+        token = self._get_access_token()
+        timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+        
+        payload = {
+            'BusinessShortCode': self.business_shortcode,
+            'Password': self._generate_password(timestamp),
+            'Timestamp': timestamp,
+            'CheckoutRequestID': checkout_id,
+        }
+        
+        headers = {
+            'Authorization': f"Bearer {token}",
+            'Content-Type': 'application/json',
+        }
+        
+        try:
+            response = requests.post(
+                f"{self.base_url}{self.QUERY_URL}",
+                headers=headers,
+                json=payload,
+                timeout=30,
+            )
+            response.raise_for_status()
+            return response.json()
+        except requests.exceptions.RequestException as e:
+            raise Exception(f"Failed to query M-Pesa status: {str(e)}")
+
+    def get_supported_countries(self) -> list:
+        """Get list of supported country codes."""
+        return ['KE']  # Kenya
+
+    def get_supported_currencies(self) -> list:
+        """Get list of supported currency codes."""
+        return ['KES']  # Kenyan Shilling
+
+    def get_supported_methods(self) -> list:
+        """Get list of supported payment methods."""
+        return ['stk_push', 'paybill', 'till_number']

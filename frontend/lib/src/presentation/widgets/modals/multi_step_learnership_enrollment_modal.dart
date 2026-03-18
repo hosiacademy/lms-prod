@@ -36,11 +36,13 @@ import '../../pages/payment/payment_provider_selection_page.dart';
 class MultiStepLearnershipEnrollmentModal extends StatefulWidget {
   final Learnership learnership;
   final VoidCallback? onEnrollmentComplete;
+  final bool allowPrefill; // NEW: Control pre-population from profile
 
   const MultiStepLearnershipEnrollmentModal({
     super.key,
     required this.learnership,
     this.onEnrollmentComplete,
+    this.allowPrefill = true, // Default true for backward compatibility
   });
 
   @override
@@ -53,34 +55,112 @@ class _MultiStepLearnershipEnrollmentModalState
   int _currentStep = 0;
   bool _isCorporate = false;
   bool _isSubmitting = false;
-  
+
   // Payment option: 'upfront' or 'installments'
   String _paymentOption = 'upfront';
-  
+
   // Corporate data
   Map<String, dynamic>? _companyData;
   
+  // Company location for auto-filling learner location
+  Map<String, dynamic>? _companyLocation;
+
   // Individual learner data (for individual enrollment)
   final _individualLearnerData = LearnerFormData();
-  
+
   // Corporate learners - ONLY name and email
   final List<CorporateLearnerData> _corporateLearners = [];
-  
+
   // Uploaded evidence files (individual only)
   final List<EvidenceUploadData> _uploadedEvidence = [];
+
+  String? _prefillEmail;
 
   @override
   void initState() {
     super.initState();
     _corporateLearners.add(CorporateLearnerData());
-    
-    // Initialize evidence uploads based on programme prerequisites
+
     if (widget.learnership.prerequisites != null &&
         widget.learnership.prerequisites!.isNotEmpty) {
       for (var prereq in widget.learnership.prerequisites!) {
         _uploadedEvidence.add(EvidenceUploadData(prerequisiteName: prereq));
       }
     }
+
+    // NEW: Only pre-fill from profile if allowPrefill is true
+    if (widget.allowPrefill) {
+      _prefillFromProfile();
+    }
+  }
+
+  Future<void> _prefillFromProfile() async {
+    try {
+      final p = await ApiClient.getStudentProfile();
+      if (!mounted) return;
+      final fullName = (p['user_full_name'] as String? ?? '').trim();
+      final email = (p['user_email'] as String? ?? '').trim();
+      if (email.isNotEmpty) _prefillEmail = email;
+      final l = _individualLearnerData;
+      if (fullName.isNotEmpty) {
+        final parts = fullName.split(' ');
+        l.firstNameController.text = parts.first;
+        l.lastNameController.text =
+            parts.length > 1 ? parts.sublist(1).join(' ') : '';
+      }
+      if (email.isNotEmpty) l.emailController.text = email;
+      _fillString(l.phoneController, p['phone']);
+      _fillString(l.idNumberController, p['id_number']);
+      _fillString(l.dobController, p['date_of_birth']);
+      _fillString(l.addressController, p['address']);
+      _fillString(l.postalCodeController, p['postal_code']);
+      _fillString(l.occupationController, p['job_title'] ?? p['employer']);
+      _fillString(l.institutionController, p['qualification_institution']);
+      _fillString(l.emergencyNameController, p['emergency_contact_name']);
+      _fillString(l.emergencyPhoneController, p['emergency_contact_phone']);
+      _fillString(l.bankNameController, p['bank_name']);
+      _fillString(l.bankAccountNumberController, p['bank_account_number']);
+      _fillString(l.bankBranchCodeController, p['bank_branch_code']);
+      _fillString(l.bankAccountTypeController, p['bank_account_type']);
+      _fillString(l.bankAccountHolderNameController, p['bank_account_holder_name']);
+      if ((p['gender'] as String? ?? '').isNotEmpty) l.selectedGender = p['gender'] as String;
+      if ((p['emergency_contact_relationship'] as String? ?? '').isNotEmpty)
+        l.selectedEmergencyRelationship = p['emergency_contact_relationship'] as String;
+      if ((p['highest_qualification'] as String? ?? '').isNotEmpty)
+        l.selectedEducationLevel = p['highest_qualification'] as String;
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  void _fillString(TextEditingController ctrl, dynamic value) {
+    final s = (value as String? ?? '').trim();
+    if (s.isNotEmpty) ctrl.text = s;
+  }
+
+  Future<void> _cascadeProfileUpdate() async {
+    final l = _individualLearnerData;
+    final data = <String, dynamic>{};
+    if (l.phoneController.text.trim().isNotEmpty) data['phone'] = l.phoneController.text.trim();
+    if (l.idNumberController.text.trim().isNotEmpty) data['id_number'] = l.idNumberController.text.trim();
+    if (l.dobController.text.trim().isNotEmpty) data['date_of_birth'] = l.dobController.text.trim();
+    if (l.addressController.text.trim().isNotEmpty) data['address'] = l.addressController.text.trim();
+    if (l.postalCodeController.text.trim().isNotEmpty) data['postal_code'] = l.postalCodeController.text.trim();
+    if (l.occupationController.text.trim().isNotEmpty) data['job_title'] = l.occupationController.text.trim();
+    if (l.institutionController.text.trim().isNotEmpty) data['qualification_institution'] = l.institutionController.text.trim();
+    if (l.emergencyNameController.text.trim().isNotEmpty) data['emergency_contact_name'] = l.emergencyNameController.text.trim();
+    if (l.emergencyPhoneController.text.trim().isNotEmpty) data['emergency_contact_phone'] = l.emergencyPhoneController.text.trim();
+    if (l.selectedGender != null) data['gender'] = l.selectedGender;
+    if (l.selectedEmergencyRelationship != null) data['emergency_contact_relationship'] = l.selectedEmergencyRelationship;
+    if (l.selectedEducationLevel != null) data['highest_qualification'] = l.selectedEducationLevel;
+    if (l.selectedCountry != null) data['country'] = l.selectedCountry!.id;
+    if (l.selectedState != null) data['state'] = l.selectedState!.id;
+    if (l.selectedCity != null) data['city'] = l.selectedCity!.id;
+    if (l.bankNameController.text.trim().isNotEmpty) data['bank_name'] = l.bankNameController.text.trim();
+    if (l.bankAccountNumberController.text.trim().isNotEmpty) data['bank_account_number'] = l.bankAccountNumberController.text.trim();
+    if (l.bankBranchCodeController.text.trim().isNotEmpty) data['bank_branch_code'] = l.bankBranchCodeController.text.trim();
+    if (l.bankAccountTypeController.text.trim().isNotEmpty) data['bank_account_type'] = l.bankAccountTypeController.text.trim();
+    if (l.bankAccountHolderNameController.text.trim().isNotEmpty) data['bank_account_holder_name'] = l.bankAccountHolderNameController.text.trim();
+    if (data.isNotEmpty) await ApiClient.updateStudentProfile(data);
   }
 
   @override
@@ -466,6 +546,15 @@ class _MultiStepLearnershipEnrollmentModalState
       onSubmit: (companyData) {
         setState(() {
           _companyData = companyData;
+          
+          // Extract and store company location for auto-filling learner forms
+          _companyLocation = {
+            'country_id': companyData['selected_country'],
+            'state_id': companyData['selected_state'],
+            'city_id': companyData['selected_city'],
+            'country_code': companyData['country_code'],
+          };
+          
           _currentStep++;
         });
       },
@@ -583,13 +672,29 @@ class _MultiStepLearnershipEnrollmentModalState
               ],
             ),
             const SizedBox(height: 16),
-            TextField(
-              controller: learner.fullNameController,
-              decoration: const InputDecoration(
-                labelText: 'Full Name *',
-                prefixIcon: Icon(Icons.person_outline),
-                border: OutlineInputBorder(),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: learner.firstNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'First Name *',
+                      prefixIcon: Icon(Icons.person_outline),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: TextField(
+                    controller: learner.lastNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Last Name *',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             TextField(
@@ -736,7 +841,10 @@ class _MultiStepLearnershipEnrollmentModalState
           ),
         ),
         const SizedBox(height: 24),
-        LearnerInformationForm(learnerData: _individualLearnerData),
+        LearnerInformationForm(
+          learnerData: _individualLearnerData,
+          companyLocation: _isCorporate ? _companyLocation : null,
+        ),
       ],
     );
   }
@@ -1422,7 +1530,7 @@ class _MultiStepLearnershipEnrollmentModalState
                 ),
               ),
               const SizedBox(height: 12),
-              _buildReviewRow('Name', _individualLearnerData.fullNameController.text),
+              _buildReviewRow('Name', '${_individualLearnerData.firstNameController.text} ${_individualLearnerData.lastNameController.text}'),
               _buildReviewRow('Email', _individualLearnerData.emailController.text),
               _buildReviewRow('Phone', _individualLearnerData.phoneController.text),
               _buildReviewRow('ID Number', _individualLearnerData.idNumberController.text),
@@ -1998,7 +2106,7 @@ class _MultiStepLearnershipEnrollmentModalState
     if (_corporateLearners.isEmpty) return false;
     
     for (var learner in _corporateLearners) {
-      if (learner.fullNameController.text.trim().isEmpty ||
+      if (learner.firstNameController.text.trim().isEmpty || learner.lastNameController.text.trim().isEmpty ||
           learner.emailController.text.trim().isEmpty) {
         return false;
       }
@@ -2048,7 +2156,9 @@ class _MultiStepLearnershipEnrollmentModalState
       // Prepare learners data (name + email only)
       final learnersData = _corporateLearners.map((learner) {
         return {
-          'full_name': learner.fullNameController.text.trim(),
+          'first_name': learner.firstNameController.text.trim(),
+          'last_name': learner.lastNameController.text.trim(),
+          'full_name': '${learner.firstNameController.text.trim()} ${learner.lastNameController.text.trim()}',
           'email': learner.emailController.text.trim(),
         };
       }).toList();
@@ -2193,7 +2303,9 @@ class _MultiStepLearnershipEnrollmentModalState
         },
 
         // ===== LEARNER PERSONAL INFORMATION =====
-        'learner_full_name': _individualLearnerData.fullNameController.text.trim(),
+        'learner_first_name': _individualLearnerData.firstNameController.text.trim(),
+        'learner_last_name': _individualLearnerData.lastNameController.text.trim(),
+        'learner_full_name': '${_individualLearnerData.firstNameController.text.trim()} ${_individualLearnerData.lastNameController.text.trim()}',
         'learner_email': _individualLearnerData.emailController.text.trim(),
         'learner_phone': _individualLearnerData.phoneController.text.trim(),
         'learner_id_number': _individualLearnerData.idNumberController.text.trim(),
@@ -2301,6 +2413,9 @@ class _MultiStepLearnershipEnrollmentModalState
         'currency': widget.learnership.currency ?? 'USD',
       };
 
+      // Cascade form data back to student profile (best-effort)
+      await _cascadeProfileUpdate();
+
       // Initiate payment flow
       final response = await ApiClient.initiatePayment(
         programId: widget.learnership.id.toString(),
@@ -2344,7 +2459,6 @@ class _MultiStepLearnershipEnrollmentModalState
 
 class LearnerFormData {
   // ===== PERSONAL DETAILS =====
-  final fullNameController = TextEditingController();
   final firstNameController = TextEditingController();
   final lastNameController = TextEditingController();
   final emailController = TextEditingController();
@@ -2446,7 +2560,7 @@ class LearnerFormData {
 
   bool validate() {
     // Personal Details
-    if (fullNameController.text.isEmpty ||
+    if (firstNameController.text.isEmpty || lastNameController.text.isEmpty ||
         emailController.text.isEmpty ||
         phoneController.text.isEmpty ||
         idNumberController.text.isEmpty ||
@@ -2519,7 +2633,6 @@ class LearnerFormData {
 
   void dispose() {
     // Personal
-    fullNameController.dispose();
     firstNameController.dispose();
     lastNameController.dispose();
     emailController.dispose();
@@ -2589,11 +2702,13 @@ class LearnerFormData {
 }
 
 class CorporateLearnerData {
-  final fullNameController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final lastNameController = TextEditingController();
   final emailController = TextEditingController();
 
   void dispose() {
-    fullNameController.dispose();
+    firstNameController.dispose();
+    lastNameController.dispose();
     emailController.dispose();
   }
 }
@@ -2617,10 +2732,12 @@ class EvidenceUploadData {
 
 class LearnerInformationForm extends StatefulWidget {
   final LearnerFormData learnerData;
+  final Map<String, dynamic>? companyLocation; // Company location for auto-fill
 
   const LearnerInformationForm({
     super.key,
     required this.learnerData,
+    this.companyLocation,
   });
 
   @override
@@ -2628,6 +2745,61 @@ class LearnerInformationForm extends StatefulWidget {
 }
 
 class _LearnerInformationFormState extends State<LearnerInformationForm> {
+  bool _companyLocationApplied = false;
+  
+  @override
+  void initState() {
+    super.initState();
+    
+    // Auto-fill location from company if provided
+    if (widget.companyLocation != null && !_companyLocationApplied) {
+      _applyCompanyLocation();
+    }
+  }
+  
+  void _applyCompanyLocation() {
+    final companyLoc = widget.companyLocation;
+    if (companyLoc == null) return;
+    
+    setState(() {
+      // Apply country, state, city from company location
+      final countryId = companyLoc['country_id'] as int?;
+      final stateId = companyLoc['state_id'] as int?;
+      final cityId = companyLoc['city_id'] as int?;
+      final countryCode = companyLoc['country_code'] as String?;
+      
+      if (countryId != null) {
+        widget.learnerData.selectedCountry = location_models.Country(
+          id: countryId,
+          name: '',
+          code: countryCode ?? '',
+        );
+      }
+      if (stateId != null) {
+        widget.learnerData.selectedState = location_models.State(
+          id: stateId!,
+          name: '',
+          countryId: countryId!,
+        );
+      }
+      if (cityId != null) {
+        widget.learnerData.selectedCity = location_models.City(
+          id: cityId!,
+          name: '',
+          stateId: stateId!,
+        );
+      }
+      
+      // Update phone ISO code based on company's country
+      if (countryCode != null && countryCode.isNotEmpty) {
+        widget.learnerData.phoneIsoCode = countryCode;
+        widget.learnerData.emergencyPhoneIsoCode = countryCode;
+      }
+      
+      _companyLocationApplied = true;
+    });
+  }
+  
   @override
   Widget build(BuildContext context) {
     final learnerData = widget.learnerData;
@@ -2639,11 +2811,26 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
       children: [
         _buildSectionHeader('Personal Information', Icons.person, colors),
         const SizedBox(height: 16),
-        _buildTextField(
-          controller: learnerData.fullNameController,
-          label: 'Full Name *',
-          icon: Icons.person_outline,
-          colors: colors,
+        Row(
+          children: [
+            Expanded(
+              child: _buildTextField(
+                controller: learnerData.firstNameController,
+                label: 'First Name *',
+                icon: Icons.person_outline,
+                colors: colors,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildTextField(
+                controller: learnerData.lastNameController,
+                label: 'Last Name *',
+                icon: Icons.person_outline,
+                colors: colors,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         _buildTextField(

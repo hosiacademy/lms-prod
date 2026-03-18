@@ -31,18 +31,42 @@ COMPANY_ACCOUNTS = {
             "notes": "Primary South African business account"
         },
     ],
-    "KE": [  # Kenya
+    "KE": [  # Kenya - HOSI TECHNOLOGIES KENYA LIMITED
         {
             "bank_name": "Kenya Commercial Bank (KCB)",
             "branch_code": "01100",
-            "account_number": "987654321",
-            "account_name": "HosiTech East Africa Ltd",
+            "account_number": "05808133206350",
+            "account_name": "HOSI TECHNOLOGIES KENYA LIMITED",
             "account_type": "Current Account",
             "currency": "KES",
             "is_default": True,
             "is_active": True,
             "priority": 1,
-            "notes": "Primary Kenyan business account"
+            "notes": "Primary Kenyan business account - KES Account"
+        },
+        {
+            "bank_name": "Kenya Commercial Bank (KCB)",
+            "branch_code": "01100",
+            "account_number": "05808133201250",
+            "account_name": "HOSI TECHNOLOGIES KENYA LIMITED",
+            "account_type": "Current Account",
+            "currency": "USD",
+            "is_default": False,
+            "is_active": True,
+            "priority": 2,
+            "notes": "USD Account for international payments"
+        },
+        {
+            "bank_name": "M-Pesa (Safaricom)",
+            "branch_code": "542542",
+            "account_number": "542542",
+            "account_name": "HOSI TECHNOLOGIES KENYA LIMITED",
+            "account_type": "Paybill",
+            "currency": "KES",
+            "is_default": False,
+            "is_active": True,
+            "priority": 3,
+            "notes": "M-Pesa Paybill 542542 for mobile money payments"
         },
     ],
     "NG": [  # Nigeria

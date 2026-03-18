@@ -3,11 +3,15 @@ import requests
 import hashlib
 import hmac
 import json
+import logging
 from typing import Dict, Any, Optional
 from django.conf import settings
 from django.utils import timezone
 from .base import BasePaymentAdapter, PaymentError, SignatureVerificationError
 from ..models import PaymentProvider, PaymentMethod, Currency, CountryCode
+from ..services.flutterwave_oauth import flutterwave_oauth
+
+logger = logging.getLogger(__name__)
 
 
 class FlutterwaveAdapter(BasePaymentAdapter):
@@ -20,20 +24,54 @@ class FlutterwaveAdapter(BasePaymentAdapter):
     PRODUCTION_URL = "https://api.flutterwave.com/v3"
     SANDBOX_URL = "https://api.flutterwave.com/v3"
     
-    # Country-specific configurations
+    # Country-specific configurations - CRITICAL: Each country uses its official currency ONLY
     COUNTRY_CONFIGS = {
-        'NG': {'currency': Currency.NGN, 'methods': ['card', 'bank_transfer', 'ussd']},
-        'KE': {'currency': Currency.KES, 'methods': ['card', 'mobile_money', 'mpesa']},
-        'GH': {'currency': Currency.GHS, 'methods': ['card', 'mobile_money', 'bank_transfer']},
-        'ZA': {'currency': Currency.ZAR, 'methods': ['card', 'bank_transfer']},
-        'UG': {'currency': Currency.UGX, 'methods': ['card', 'mobile_money']},
-        'TZ': {'currency': Currency.TZS, 'methods': ['card', 'mobile_money']},
-        'RW': {'currency': Currency.RWF, 'methods': ['card', 'mobile_money']},
-        'CM': {'currency': Currency.XAF, 'methods': ['card', 'mobile_money']},
-        'CI': {'currency': Currency.XOF, 'methods': ['card', 'mobile_money']},
-        'SN': {'currency': Currency.XOF, 'methods': ['card', 'mobile_money']},
-        'ZM': {'currency': Currency.ZMW, 'methods': ['card', 'mobile_money']},
-        'MW': {'currency': Currency.MWK, 'methods': ['card', 'mobile_money']},
+        # Southern Africa
+        'ZA': {'currency': 'ZAR', 'methods': ['card', 'bank_transfer', 'eft']},  # South African Rand
+        'ZW': {'currency': 'USD', 'methods': ['card', 'mobile_money', 'paynow']},  # Zimbabwe uses USD
+        'ZM': {'currency': 'ZMW', 'methods': ['card', 'mobile_money']},  # Zambian Kwacha
+        'BW': {'currency': 'BWP', 'methods': ['card', 'bank_transfer']},  # Botswana Pula
+        'NA': {'currency': 'NAD', 'methods': ['card', 'bank_transfer']},  # Namibian Dollar
+        'LS': {'currency': 'LSL', 'methods': ['card', 'mobile_money']},  # Lesotho Loti
+        'SZ': {'currency': 'SZL', 'methods': ['card', 'mobile_money']},  # Swazi Lilangeni
+        'MZ': {'currency': 'MZN', 'methods': ['card', 'mobile_money', 'mpesa']},  # Mozambican Metical
+        'AO': {'currency': 'AOA', 'methods': ['card', 'bank_transfer']},  # Angolan Kwanza
+        # East Africa - M-Pesa region
+        'KE': {'currency': 'KES', 'methods': ['card', 'mobile_money', 'mpesa', 'paybill']},  # Kenyan Shilling - M-Pesa PRIMARY
+        'TZ': {'currency': 'TZS', 'methods': ['card', 'mobile_money', 'mpesa']},  # Tanzanian Shilling
+        'UG': {'currency': 'UGX', 'methods': ['card', 'mobile_money', 'mtn_momo', 'airtel_money']},  # Ugandan Shilling
+        'RW': {'currency': 'RWF', 'methods': ['card', 'mobile_money', 'mtn_momo']},  # Rwandan Franc
+        'BI': {'currency': 'BIF', 'methods': ['card', 'mobile_money']},  # Burundian Franc
+        # West Africa
+        'NG': {'currency': 'NGN', 'methods': ['card', 'bank_transfer', 'ussd']},  # Nigerian Naira
+        'GH': {'currency': 'GHS', 'methods': ['card', 'mobile_money', 'bank_transfer']},  # Ghanaian Cedi
+        'CI': {'currency': 'XOF', 'methods': ['card', 'mobile_money', 'orange_money']},  # West African CFA
+        'SN': {'currency': 'XOF', 'methods': ['card', 'mobile_money', 'orange_money']},  # West African CFA
+        'ML': {'currency': 'XOF', 'methods': ['card', 'mobile_money']},  # West African CFA
+        'BF': {'currency': 'XOF', 'methods': ['card', 'mobile_money']},  # West African CFA
+        'TG': {'currency': 'XOF', 'methods': ['card', 'mobile_money']},  # West African CFA
+        'BJ': {'currency': 'XOF', 'methods': ['card', 'mobile_money']},  # West African CFA
+        # Central Africa
+        'CM': {'currency': 'XAF', 'methods': ['card', 'mobile_money', 'mtn_momo', 'orange_money']},  # Central African CFA
+        'GA': {'currency': 'XAF', 'methods': ['card', 'mobile_money']},  # Central African CFA
+        'CG': {'currency': 'XAF', 'methods': ['card', 'mobile_money']},  # Central African CFA
+        'CD': {'currency': 'CDF', 'methods': ['card', 'mobile_money', 'mpesa']},  # Congolese Franc
+        'CF': {'currency': 'XAF', 'methods': ['card', 'mobile_money']},  # Central African CFA
+        'TD': {'currency': 'XAF', 'methods': ['card', 'mobile_money']},  # Central African CFA
+        'GQ': {'currency': 'XAF', 'methods': ['card', 'mobile_money']},  # Central African CFA
+        # Other African
+        'EG': {'currency': 'EGP', 'methods': ['card', 'bank_transfer', 'fawry']},  # Egyptian Pound
+        'MA': {'currency': 'MAD', 'methods': ['card', 'bank_transfer']},  # Moroccan Dirham
+        'DZ': {'currency': 'DZD', 'methods': ['card', 'bank_transfer']},  # Algerian Dinar
+        'TN': {'currency': 'TND', 'methods': ['card', 'bank_transfer']},  # Tunisian Dinar
+        'LY': {'currency': 'LYD', 'methods': ['card', 'bank_transfer']},  # Libyan Dinar
+        'SD': {'currency': 'SDG', 'methods': ['card', 'bank_transfer']},  # Sudanese Pound
+        'SS': {'currency': 'SSP', 'methods': ['card', 'mobile_money']},  # South Sudanese Pound
+        'ET': {'currency': 'ETB', 'methods': ['card', 'bank_transfer']},  # Ethiopian Birr
+        'SO': {'currency': 'SOS', 'methods': ['card', 'mobile_money']},  # Somali Shilling
+        'DJ': {'currency': 'DJF', 'methods': ['card', 'bank_transfer']},  # Djiboutian Franc
+        'ER': {'currency': 'ERN', 'methods': ['card', 'bank_transfer']},  # Eritrean Nakfa
+        'MW': {'currency': 'MWK', 'methods': ['card', 'mobile_money', 'airtel_money']},  # Malawian Kwacha
     }
     
     def __init__(self, provider_config=None):
@@ -48,12 +86,24 @@ class FlutterwaveAdapter(BasePaymentAdapter):
         return getattr(settings, 'FLUTTERWAVE_SANDBOX', True)
     
     def _get_headers(self) -> Dict[str, str]:
-        """Get API headers"""
+        """Get API headers with OAuth 2.0 token or secret key"""
+        # Flutterwave v3 API uses secret key directly
+        # OAuth 2.0 is for v4 API
         secret_key = self._get_secret_key()
-        return {
-            'Authorization': f'Bearer {secret_key}',
-            'Content-Type': 'application/json',
-        }
+        
+        # Check if we have a valid secret key
+        if secret_key and secret_key.startswith('FLWSECK_'):
+            return {
+                'Authorization': f'Bearer {secret_key}',
+                'Content-Type': 'application/json',
+            }
+        
+        # Fallback to OAuth 2.0 for v4 API
+        try:
+            return flutterwave_oauth.get_headers()
+        except Exception as e:
+            logger.error(f"Flutterwave authentication failed: {e}")
+            raise PaymentError("Flutterwave authentication failed. Please check your credentials.")
     
     def _get_secret_key(self) -> str:
         """Get secret key from config or settings"""
@@ -80,10 +130,19 @@ class FlutterwaveAdapter(BasePaymentAdapter):
         Initiate Flutterwave payment
         Docs: https://developer.flutterwave.com/docs/payments/accept-payments
         """
-        # Get customer details from user or metadata
+        # Get customer details from user or metadata - check MULTIPLE locations
         user = transaction.user
-        email = getattr(user, 'email', None) or kwargs.get('email') or transaction.metadata.get('email') or transaction.metadata.get('learner_email')
-        
+        email = (
+            getattr(user, 'email', None) or
+            kwargs.get('email') or
+            transaction.metadata.get('email') or
+            transaction.metadata.get('learner_email') or
+            transaction.individual_email or
+            transaction.company_email or
+            (transaction.metadata.get('individual_details', {}) or {}).get('email') or
+            (transaction.metadata.get('corporate_details', {}) or {}).get('contact_email')
+        )
+
         if not email:
             raise PaymentError("Email is required for payment initiation")
             
@@ -279,8 +338,13 @@ class FlutterwaveAdapter(BasePaymentAdapter):
         return list(currencies)
     
     def get_supported_methods(self) -> list:
-        methods = set()
-        for config in self.COUNTRY_CONFIGS.values():
-            for method in config.get('methods', []):
-                methods.add(method)
-        return list(methods)
+        """
+        Flutterwave supports ALL major payment methods:
+        - Card (Visa, Mastercard, Amex)
+        - Mobile Money (M-Pesa, MTN, Airtel, Orange, etc.)
+        - Bank Transfer / EFT
+        - USSD (Nigeria, Ghana)
+        QR code is NOT supported/removed.
+        """
+        # Return explicit list without QR code
+        return ['card', 'mobile_money', 'bank_transfer', 'eft', 'ussd', 'mtn_momo', 'airtel_money', 'orange_money', 'mpesa']

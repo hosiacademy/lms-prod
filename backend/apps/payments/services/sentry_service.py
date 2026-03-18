@@ -1,18 +1,35 @@
 """
 Sentry Integration for Payment System
 Provides comprehensive error tracking, performance monitoring, and debugging
+
+Features:
+- Payment transaction performance monitoring
+- Payment funnel analysis (initiation → completion)
+- Error tracking with full payment context
+- Provider performance comparison
+- Revenue tracking and alerts
+- User experience monitoring
+- Webhook delivery tracking
+- SMS/Email notification monitoring
 """
 import logging
-from typing import Dict, Optional, Any
+import time
+from typing import Dict, Optional, Any, Callable
 from functools import wraps
+from decimal import Decimal
 from django.conf import settings
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
 # Check if Sentry is available
 try:
     import sentry_sdk
-    from sentry_sdk import capture_exception, capture_message, set_context, set_tag, set_user
+    from sentry_sdk import (
+        capture_exception, capture_message, set_context, set_tag, 
+        set_user, add_breadcrumb, start_transaction, start_span
+    )
+    from sentry_sdk.tracing import Transaction
     SENTRY_AVAILABLE = True
 except ImportError:
     SENTRY_AVAILABLE = False
@@ -381,3 +398,327 @@ def monitor_payment_performance(operation_name: str):
 
 # Singleton instance
 sentry_monitor = SentryPaymentMonitor()
+
+
+# ============================================================
+# PAYMENT FLOW MONITORING - Full Stack Integration
+# ============================================================
+
+class PaymentFlowTracker:
+    """
+    Comprehensive payment flow tracking with Sentry
+    
+    Tracks the entire payment journey:
+    1. User clicks "Pay Now"
+    2. Payment initiation
+    3. Redirect to gateway (if applicable)
+    4. Payment processing
+    5. Webhook/callback received
+    6. Payment completion/failure
+    7. Enrollment confirmation
+    """
+    
+    def __init__(self):
+        self.monitor = sentry_monitor
+    
+    def track_payment_funnel(self, func: Callable) -> Callable:
+        """
+        Decorator to track payment funnel metrics
+        
+        Usage:
+            @track_payment_funnel
+            def initiate_payment(request):
+                ...
+        """
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            if not SENTRY_AVAILABLE:
+                return func(*args, **kwargs)
+            
+            # Start transaction
+            transaction = start_transaction(
+                op="payment.funnel",
+                name="payment.initiate_to_complete"
+            )
+            
+            try:
+                # Set initial tags
+                transaction.set_tag("payment.stage", "initiation")
+                
+                # Execute function
+                result = func(*args, **kwargs)
+                
+                # Mark success
+                transaction.set_tag("payment.success", "true")
+                transaction.set_status("ok")
+                
+                return result
+                
+            except Exception as e:
+                # Mark failure
+                transaction.set_tag("payment.success", "false")
+                transaction.set_status("internal_error")
+                capture_exception(e)
+                raise
+                
+            finally:
+                transaction.finish()
+        
+        return wrapper
+    
+    def start_payment_span(self, provider: str, amount: Decimal, currency: str) -> Optional[Transaction]:
+        """
+        Start a payment tracking span
+        
+        Returns transaction object for manual control
+        """
+        if not SENTRY_AVAILABLE:
+            return None
+        
+        transaction = start_transaction(
+            op="payment.processing",
+            name=f"payment.{provider}"
+        )
+        
+        # Set payment details
+        transaction.set_tag("payment.provider", provider)
+        transaction.set_tag("payment.amount", str(amount))
+        transaction.set_tag("payment.currency", currency)
+        transaction.set_data("payment.amount_float", float(amount))
+        
+        return transaction
+    
+    def track_provider_performance(self, provider: str, duration_ms: float, success: bool):
+        """
+        Track payment provider performance metrics
+        
+        This helps identify slow or unreliable providers
+        """
+        if not SENTRY_AVAILABLE:
+            return
+        
+        # Add breadcrumb for tracking
+        add_breadcrumb(
+            category="payment.performance",
+            message=f"{provider} payment {'successful' if success else 'failed'}",
+            level="info" if success else "warning",
+            data={
+                "provider": provider,
+                "duration_ms": duration_ms,
+                "success": success,
+                "performance_tier": self._get_performance_tier(duration_ms),
+            }
+        )
+        
+        # Set metrics as tags
+        set_tag(f"provider.{provider}.duration_ms", str(duration_ms))
+        set_tag(f"provider.{provider}.success", str(success))
+    
+    def track_revenue(self, amount: Decimal, currency: str, provider: str, country: str):
+        """
+        Track revenue metrics in Sentry
+        
+        Useful for business analytics and alerts
+        """
+        if not SENTRY_AVAILABLE:
+            return
+        
+        # Add revenue breadcrumb
+        add_breadcrumb(
+            category="payment.revenue",
+            message=f"Revenue: {currency} {amount}",
+            level="info",
+            data={
+                "amount": str(amount),
+                "currency": currency,
+                "provider": provider,
+                "country": country,
+                "amount_usd": self._convert_to_usd(float(amount), currency),
+            }
+        )
+        
+        # Set revenue tags
+        set_tag("revenue.currency", currency)
+        set_tag("revenue.provider", provider)
+        set_tag("revenue.country", country)
+    
+    def track_checkout_redirect(self, provider: str, checkout_url: str, success: bool):
+        """
+        Track redirect to payment gateway checkout
+        
+        Important for identifying redirect failures
+        """
+        if not SENTRY_AVAILABLE:
+            return
+        
+        add_breadcrumb(
+            category="payment.redirect",
+            message=f"Redirect to {provider} {'successful' if success else 'failed'}",
+            level="info" if success else "error",
+            data={
+                "provider": provider,
+                "checkout_url": checkout_url[:50] + "..." if len(checkout_url) > 50 else checkout_url,
+                "success": success,
+            }
+        )
+        
+        set_tag("checkout.provider", provider)
+        set_tag("checkout.success", str(success))
+    
+    def track_webhook_processing(self, provider: str, event_type: str, processing_time_ms: float, success: bool):
+        """
+        Track webhook processing performance
+        
+        Helps identify webhook delivery issues
+        """
+        if not SENTRY_AVAILABLE:
+            return
+        
+        add_breadcrumb(
+            category="payment.webhook",
+            message=f"Webhook {event_type} processed in {processing_time_ms}ms",
+            level="info" if success else "warning",
+            data={
+                "provider": provider,
+                "event_type": event_type,
+                "processing_time_ms": processing_time_ms,
+                "success": success,
+            }
+        )
+        
+        set_tag("webhook.provider", provider)
+        set_tag("webhook.event_type", event_type)
+        set_tag("webhook.processing_time_ms", str(processing_time_ms))
+    
+    def track_enrollment_confirmation(self, enrollment_id: str, program_type: str, payment_provider: str):
+        """
+        Track successful enrollment confirmation after payment
+        
+        Final step in the payment funnel
+        """
+        if not SENTRY_AVAILABLE:
+            return
+        
+        add_breadcrumb(
+            category="payment.enrollment",
+            message=f"Enrollment confirmed: {enrollment_id}",
+            level="info",
+            data={
+                "enrollment_id": enrollment_id,
+                "program_type": program_type,
+                "payment_provider": payment_provider,
+            }
+        )
+        
+        set_tag("enrollment.program_type", program_type)
+        set_tag("enrollment.provider", payment_provider)
+        
+        # Capture confirmation message
+        capture_message(
+            f"Enrollment confirmed via {payment_provider}: {enrollment_id}",
+            level="info"
+        )
+    
+    def _get_performance_tier(self, duration_ms: float) -> str:
+        """Categorize payment processing time"""
+        if duration_ms < 1000:
+            return "excellent"
+        elif duration_ms < 3000:
+            return "good"
+        elif duration_ms < 10000:
+            return "acceptable"
+        elif duration_ms < 30000:
+            return "slow"
+        else:
+            return "critical"
+    
+    def _convert_to_usd(self, amount: float, currency: str) -> float:
+        """Rough USD conversion for reporting"""
+        # Simplified conversion rates (in production, use real-time rates)
+        rates = {
+            'USD': 1.0,
+            'ZAR': 0.053,
+            'KES': 0.0077,
+            'NGN': 0.0012,
+            'GHS': 0.083,
+            'EGP': 0.032,
+            'TZS': 0.00038,
+            'ZWL': 0.0031,
+        }
+        return amount * rates.get(currency.upper(), 0.05)
+
+
+# Decorator for payment flow tracking
+payment_flow_tracker = PaymentFlowTracker()
+
+
+def track_payment_flow(operation_name: str):
+    """
+    Decorator to track complete payment flow in Sentry
+    
+    Usage:
+        @track_payment_flow('initiate_payment')
+        def initiate_payment(request):
+            ...
+    """
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            if not SENTRY_AVAILABLE:
+                return func(*args, **kwargs)
+            
+            # Start transaction
+            with start_transaction(
+                op="payment.flow",
+                name=f"payment.{operation_name}"
+            ) as transaction:
+                start_time = time.time()
+                
+                try:
+                    # Execute function
+                    result = func(*args, **kwargs)
+                    
+                    # Track success
+                    duration_ms = (time.time() - start_time) * 1000
+                    transaction.set_tag("payment.duration_ms", str(duration_ms))
+                    transaction.set_tag("payment.success", "true")
+                    transaction.set_status("ok")
+                    
+                    # Add success breadcrumb
+                    add_breadcrumb(
+                        category="payment.flow",
+                        message=f"{operation_name} completed in {duration_ms:.2f}ms",
+                        level="info",
+                        data={
+                            "operation": operation_name,
+                            "duration_ms": duration_ms,
+                        }
+                    )
+                    
+                    return result
+                    
+                except Exception as e:
+                    # Track failure
+                    duration_ms = (time.time() - start_time) * 1000
+                    transaction.set_tag("payment.duration_ms", str(duration_ms))
+                    transaction.set_tag("payment.success", "false")
+                    transaction.set_status("internal_error")
+                    
+                    # Add failure breadcrumb
+                    add_breadcrumb(
+                        category="payment.flow",
+                        message=f"{operation_name} failed after {duration_ms:.2f}ms",
+                        level="error",
+                        data={
+                            "operation": operation_name,
+                            "duration_ms": duration_ms,
+                            "error": str(e),
+                        }
+                    )
+                    
+                    # Capture exception
+                    capture_exception(e)
+                    raise
+        
+        return wrapper
+    return decorator

@@ -40,6 +40,25 @@ class CurrencyService extends ChangeNotifier {
   String get countryCode => _countryCode;
   String get currencyCode => _currencyCode;
 
+  /// Set country manually (user selects country for training/payment)
+  /// This allows a user in SA to pay for Kenyan training in KES
+  Future<void> setCountry(String countryCode) async {
+    final upper = countryCode.toUpperCase();
+    final currency = AfricanCurrencies.getCurrencyCode(upper);
+    final country = AfricanCurrencies.getCountryByCode(upper);
+    
+    _isManualOverride = true;
+    _countryCode = upper;
+    _currencyCode = currency;
+    _countryName = country?.name ?? upper;
+    
+    // Fetch exchange rates for the selected country
+    await _fetchExchangeRates();
+    
+    notifyListeners();
+    debugPrint('CurrencyService: Country set to $upper ($currency)');
+  }
+
   /// Alias kept for backward compatibility with existing callers
   String get userCurrency => _currencyCode;
 
@@ -234,23 +253,26 @@ class CurrencyService extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Synchronous conversion using fetched backend rates.
-  /// If backend says we're in Zimbabwe with USD, we show USD (correct!)
-  /// If backend says we're in SA with ZAR, we convert USD to ZAR using rates
+  /// CRITICAL: Currency is ALWAYS country-specific - NO mixing of currencies
+  /// Kenya = KES only, Zimbabwe = USD only, South Africa = ZAR only
   double convertFromUSD(double amountUSD) {
     // Get the exchange rate for the detected currency
     final rate = getExchangeRate(_currencyCode);
-    
+
     // Convert: USD × rate = local currency
-    // For ZW: rate = 1.0 (USD = USD)
+    // For ZW: rate = 1.0 (USD = USD, Zimbabwe uses USD)
     // For ZA: rate = 16.74 (USD × 16.74 = ZAR)
     // For KE: rate = 129.23 (USD × 129.23 = KES)
     return amountUSD * rate;
   }
 
   /// Asynchronous variant kept for backward compatibility.
+  /// CRITICAL: Returns currency-specific conversion - never mixes currencies
   Future<double> convertFromUSDAsync(
       double amountUSD, String targetCurrency) async {
-    if (targetCurrency.toUpperCase() == 'USD') return amountUSD;
+    final upper = targetCurrency.toUpperCase();
+    // For USD-based countries (Zimbabwe), no conversion needed
+    if (upper == 'USD') return amountUSD;
     final rate = getExchangeRate(targetCurrency);
     return amountUSD * rate;
   }
@@ -260,51 +282,53 @@ class CurrencyService extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Converts a USD amount to the user's currency and formats it.
-  /// HARDENED: Always converts, even for USD-based countries (multiply by 1)
-  /// Returns "Contact us" if rates not loaded and currency is USD-based
+  /// CRITICAL: Always converts to local currency - NEVER shows USD for non-USD countries
+  /// Kenya shows KES, Zimbabwe shows USD, South Africa shows ZAR
   String formatUSDAmount(double amountUSD) {
-    // HARDENED: Always go through conversion, even for USD
-    // This ensures consistent behavior and proper localization
+    // Always go through conversion to ensure country-specific currency
     final convertedAmount = convertFromUSD(amountUSD);
     return formatPrice(convertedAmount);
   }
 
   /// Formats [price] with a currency symbol and thousands separator.
   ///
-  /// HARDENED: If price is in USD and we're in a USD-based country,
-  /// still format with local currency symbol (e.g., ZWL $ for Zimbabwe)
+  /// CRITICAL: Uses country-specific currency ONLY
+  /// - Kenya (KE) = KES (Kenyan Shilling) - NEVER USD
+  /// - Zimbabwe (ZW) = USD (US Dollar) - local currency
+  /// - South Africa (ZA) = ZAR (South African Rand) - NEVER USD
   /// Optionally pass [currencyCode] to override the detected currency.
-  /// 
+  ///
   /// NO COMMAS: Shows 10000 instead of 1,000
   /// WHOLE NUMBERS: Rounds to nearest integer
   String formatPrice(double price, {String? currencyCode}) {
     final code = (currencyCode ?? _currencyCode).toUpperCase();
 
-    // HARDENED: For USD-based countries, use local currency representation
-    // Zimbabwe uses USD but we still format it as local currency
+    // Use the country's official currency
+    // Backend already handles country-specific currency correctly
     final displayCode = _getDisplayCurrencyCode(code);
     final symbol = _symbolForCurrency(displayCode);
-    
+
     // Round to nearest whole number (no decimals)
     final roundedPrice = price.round();
-    
+
     // Format WITHOUT commas - just plain numbers
     final formatter = NumberFormat('#,###', 'en_US');
     final formatted = formatter.format(roundedPrice);
-    
+
     // Remove commas from the formatted string
     final noCommas = formatted.replaceAll(',', '');
-    
+
     return '$symbol$noCommas';
   }
 
   /// Get the display currency code - Use what backend returns
-  /// Backend already handles country-specific currency correctly
+  /// CRITICAL: Backend handles country-specific currency correctly
+  /// - KE (Kenya) -> KES (Kenyan Shilling)
+  /// - ZW (Zimbabwe) -> USD (US Dollar - Zimbabwe's official currency)
+  /// - ZA (South Africa) -> ZAR (South African Rand)
   String _getDisplayCurrencyCode(String code) {
     // Trust the backend's currency detection
-    // ZW -> USD (Zimbabwe uses USD) - correct!
-    // ZA -> ZAR (South Africa uses Rand) - correct!
-    // KE -> KES (Kenya uses Shilling) - correct!
+    // This ensures each country uses its official currency
     return code;
   }
 

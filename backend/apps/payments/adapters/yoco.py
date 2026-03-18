@@ -16,7 +16,8 @@ class YocoAdapter(BasePaymentAdapter):
         return ['ZAR']
 
     def get_supported_methods(self):
-        return ['card', 'qr', 'payment_link']
+        # QR code removed - only card and payment link supported
+        return ['card', 'payment_link']
 
     def _get_secret_key(self):
         if self.config and getattr(self.config, 'secret_key', None):

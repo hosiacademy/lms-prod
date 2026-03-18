@@ -201,8 +201,8 @@ class ProvisionalEnrollment(models.Model):
             else:
                 self.expires_at = timezone.now() + timedelta(days=30)  # Default
 
-        # Generate reference code for cash payments
-        if not self.reference_code and self.status == 'cash_pending':
+        # Generate reference code if missing
+        if not self.reference_code:
             self.reference_code = self.generate_reference_code()
 
         super().save(*args, **kwargs)

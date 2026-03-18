@@ -98,18 +98,42 @@ def insert_bank_accounts():
             "is_active": True,
             "priority": 1
         },
-        # Kenya (KE)
+        # Kenya (KE) - HOSI TECHNOLOGIES KENYA LIMITED
         {
             "country_code": "KE",
             "bank_name": "Kenya Commercial Bank (KCB)",
             "branch_code": "01100",
-            "account_number": "101112131",
-            "account_name": "HosiTech East Africa Ltd",
+            "account_number": "05808133206350",
+            "account_name": "HOSI TECHNOLOGIES KENYA LIMITED",
             "account_type": "Current Account",
             "currency": "KES",
             "is_default": True,
             "is_active": True,
             "priority": 1
+        },
+        {
+            "country_code": "KE",
+            "bank_name": "Kenya Commercial Bank (KCB) - USD",
+            "branch_code": "01100",
+            "account_number": "05808133201250",
+            "account_name": "HOSI TECHNOLOGIES KENYA LIMITED",
+            "account_type": "Current Account",
+            "currency": "USD",
+            "is_default": False,
+            "is_active": True,
+            "priority": 2
+        },
+        {
+            "country_code": "KE",
+            "bank_name": "M-Pesa Paybill",
+            "branch_code": "542542",
+            "account_number": "542542",
+            "account_name": "HOSI TECHNOLOGIES KENYA LIMITED",
+            "account_type": "Paybill",
+            "currency": "KES",
+            "is_default": False,
+            "is_active": True,
+            "priority": 3
         },
         # Nigeria (NG)
         {

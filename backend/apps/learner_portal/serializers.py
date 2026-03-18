@@ -9,7 +9,7 @@ from apps.payments.serializer_fields import LocalizedPriceField, CurrencyField, 
 
 
 class LearnerProfileSerializer(serializers.ModelSerializer):
-    """Serializer for learner profile with previous payment details"""
+    """Serializer for learner profile with all personal and payment details"""
 
     user_email = serializers.EmailField(source='user.email', read_only=True)
     user_full_name = serializers.CharField(source='user.get_full_name', read_only=True)
@@ -18,18 +18,43 @@ class LearnerProfileSerializer(serializers.ModelSerializer):
     preferred_state_name = serializers.CharField(source='preferred_state.name', read_only=True)
     preferred_city_name = serializers.CharField(source='preferred_city.name', read_only=True)
 
+    country_name = serializers.CharField(source='country.name', read_only=True)
+    state_name = serializers.CharField(source='state.name', read_only=True)
+    city_name = serializers.CharField(source='city.name', read_only=True)
+
     company_details = serializers.SerializerMethodField()
 
     class Meta:
         model = StudentProfile
         fields = [
             'id', 'user', 'user_email', 'user_full_name',
+            # Personal identification
+            'phone', 'id_number', 'date_of_birth', 'gender',
+            # Address
+            'address', 'postal_code',
+            'country', 'country_name', 'state', 'state_name', 'city', 'city_name',
+            # Employment & Education
+            'employer', 'job_title', 'employment_status',
+            'highest_qualification', 'qualification_institution', 'qualification_year',
+            # Demographics
+            'race', 'disability', 'nationality',
+            # Emergency contact
+            'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relationship',
+            # Banking
+            'bank_name', 'bank_account_number', 'bank_branch_code',
+            'bank_account_type', 'bank_account_holder_name',
+            # Mobile money
+            'mobile_money_number', 'mobile_money_provider',
+            # Company history
             'last_used_company_name', 'last_used_company_email',
             'last_used_company_phone', 'last_used_company_address',
             'last_used_vat_number', 'has_company_payment_history',
+            # Location preferences
             'preferred_country', 'preferred_country_name',
             'preferred_state', 'preferred_state_name',
             'preferred_city', 'preferred_city_name',
+            # Payment preferences
+            'preferred_payment_provider', 'preferred_payment_method',
             'company_details', 'created_at', 'updated_at'
         ]
         read_only_fields = ['user', 'has_company_payment_history', 'created_at', 'updated_at']

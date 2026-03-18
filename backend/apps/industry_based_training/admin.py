@@ -1,11 +1,40 @@
 ﻿from django.contrib import admin
-from .models import Industry, AiCertsCourse, Offering
+from .models import Industry, AiCertsCourse, Offering, IndustryTrainingEnrollment
 
 class CourseInline(admin.TabularInline):
     model = Offering.courses.through
     extra = 1
     verbose_name = 'Course in Offering'
     verbose_name_plural = 'Courses in Offering'
+
+@admin.register(IndustryTrainingEnrollment)
+class IndustryTrainingEnrollmentAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user', 'enrollment_type', 'content_object', 'status', 'payment_status', 'amount_paid', 'created_at']
+    list_filter = ['enrollment_type', 'status', 'payment_status']
+    search_fields = ['user__email', 'user__username', 'content_type__model']
+    readonly_fields = ['created_at', 'updated_at']
+    
+    fieldsets = (
+        ('User & Type', {
+            'fields': ('user', 'enrollment_type')
+        }),
+        ('Content', {
+            'fields': ('content_type', 'object_id', 'content_object')
+        }),
+        ('Payment', {
+            'fields': ('payment_transaction', 'status', 'payment_status', 'amount_paid', 'currency')
+        }),
+        ('AICerts', {
+            'fields': ('aicerts_enrollment_ids', 'aicerts_already_enrolled')
+        }),
+        ('Metadata', {
+            'fields': ('metadata',)
+        }),
+        ('Timestamps', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',)
+        }),
+    )
 
 @admin.register(Industry)
 class IndustryAdmin(admin.ModelAdmin):

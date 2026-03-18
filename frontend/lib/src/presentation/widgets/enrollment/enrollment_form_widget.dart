@@ -20,6 +20,7 @@ class EnrollmentFormWidget extends StatefulWidget {
   final VoidCallback? onCancel;
   final bool isCompanyEnrollment;
   final int? companyId;
+  final Map<String, dynamic>? companyLocation; // Company location data for auto-fill
 
   const EnrollmentFormWidget({
     super.key,
@@ -32,6 +33,7 @@ class EnrollmentFormWidget extends StatefulWidget {
     this.onCancel,
     this.isCompanyEnrollment = false,
     this.companyId,
+    this.companyLocation,
   });
 
   @override
@@ -90,11 +92,104 @@ class _EnrollmentFormWidgetState extends State<EnrollmentFormWidget> {
   bool _termsAccepted = false;
 
   DateTime? _selectedDob;
+  
+  // Track if company location has been applied
+  bool _companyLocationApplied = false;
+  // Tracks the logged-in user's own email so we skip the "already registered" check
+  String? _currentUserEmail;
 
   @override
   void initState() {
     super.initState();
     // Countries loaded by CascadingLocationDropdowns
+
+    // Auto-fill location from company if provided
+    if (widget.isCompanyEnrollment &&
+        widget.companyLocation != null &&
+        !_companyLocationApplied) {
+      _applyCompanyLocation();
+    }
+
+    // Pre-fill personal details from the student's existing profile
+    _prefillFromProfile();
+  }
+
+  Future<void> _prefillFromProfile() async {
+    try {
+      final p = await ApiClient.getStudentProfile();
+      if (!mounted) return;
+      setState(() {
+        final fullName = (p['user_full_name'] as String? ?? '').trim();
+        final email = (p['user_email'] as String? ?? '').trim();
+
+        if (fullName.isNotEmpty) _fullNameController.text = fullName;
+        if (email.isNotEmpty) {
+          _emailController.text = email;
+          _currentUserEmail = email;
+        }
+        _fillString(_phoneController, p['phone']);
+        _fillString(_idNumberController, p['id_number']);
+        _fillString(_dobController, p['date_of_birth']);
+        _fillString(_addressController, p['address']);
+        _fillString(_postalCodeController, p['postal_code']);
+        _fillString(_occupationController, p['job_title'] ?? p['employer']);
+        _fillString(_institutionController, p['qualification_institution']);
+        _fillString(_emergencyNameController, p['emergency_contact_name']);
+        _fillString(_emergencyPhoneController, p['emergency_contact_phone']);
+        if ((p['gender'] as String? ?? '').isNotEmpty) _selectedGender = p['gender'] as String;
+        if ((p['highest_qualification'] as String? ?? '').isNotEmpty)
+          _selectedEducationLevel = p['highest_qualification'] as String;
+
+        // Location — only if company location hasn't overridden it
+        if (!_companyLocationApplied) {
+          final countryId = p['country'] as int? ?? p['preferred_country'] as int?;
+          final stateId = p['state'] as int? ?? p['preferred_state'] as int?;
+          final cityId = p['city'] as int? ?? p['preferred_city'] as int?;
+          if (countryId != null) _selectedCountryId = countryId;
+          if (stateId != null) _selectedStateId = stateId;
+          if (cityId != null) _selectedCityId = cityId;
+        }
+      });
+    } catch (e) {
+      // Not logged in or profile unavailable — leave form blank
+      debugPrint('Profile pre-fill skipped: $e');
+    }
+  }
+
+  void _fillString(TextEditingController ctrl, dynamic value) {
+    final s = (value as String? ?? '').trim();
+    if (s.isNotEmpty) ctrl.text = s;
+  }
+  
+  void _applyCompanyLocation() {
+    final companyLoc = widget.companyLocation;
+    if (companyLoc == null) return;
+    
+    setState(() {
+      // Apply country, state, city from company location
+      final countryId = companyLoc['country_id'] as int?;
+      final stateId = companyLoc['state_id'] as int?;
+      final cityId = companyLoc['city_id'] as int?;
+      final countryCode = companyLoc['country_code'] as String?;
+      
+      if (countryId != null) {
+        _selectedCountryId = countryId;
+      }
+      if (stateId != null) {
+        _selectedStateId = stateId;
+      }
+      if (cityId != null) {
+        _selectedCityId = cityId;
+      }
+      
+      // Update phone ISO code based on company's country
+      if (countryCode != null && countryCode.isNotEmpty) {
+        _phoneIsoCode = countryCode;
+        _emergencyPhoneIsoCode = countryCode;
+      }
+      
+      _companyLocationApplied = true;
+    });
   }
 
   @override
@@ -863,19 +958,24 @@ class _EnrollmentFormWidgetState extends State<EnrollmentFormWidget> {
           setState(() => _isSubmitting = true);
           try {
             final email = _emailController.text.trim().toLowerCase();
-            final exists = await ApiClient.checkEmailExists(email);
-            if (exists) {
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                        'This email is already registered. Please sign in or use a different email.'),
-                    backgroundColor: Colors.orange,
-                  ),
-                );
+            // Skip the check if this is the logged-in user's own pre-filled email
+            final isOwnEmail = _currentUserEmail != null &&
+                email == _currentUserEmail!.toLowerCase();
+            if (!isOwnEmail) {
+              final exists = await ApiClient.checkEmailExists(email);
+              if (exists) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                          'This email is already registered. Please sign in or use a different email.'),
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
+                }
+                setState(() => _isSubmitting = false);
+                return;
               }
-              setState(() => _isSubmitting = false);
-              return;
             }
           } catch (e) {
             debugPrint('Error checking email: $e');

@@ -25,6 +25,7 @@ class LearnershipProgrammeViewSet(viewsets.ModelViewSet):
         queryset = LearnershipProgramme.objects.filter(active=True, is_offered=True)
 
         specialization = self.request.query_params.get('specialization')
+        category = self.request.query_params.get('category')
         country = self.request.query_params.get('country')
         status = self.request.query_params.get('status')
         nqf_level = self.request.query_params.get('nqf_level')
@@ -35,6 +36,8 @@ class LearnershipProgrammeViewSet(viewsets.ModelViewSet):
             if instructor_param == 'me':
                 queryset = queryset.filter(instructor=self.request.user)
 
+        if category:
+            queryset = queryset.filter(category=category)
         if specialization:
             queryset = queryset.filter(specialization=specialization)
         if country:

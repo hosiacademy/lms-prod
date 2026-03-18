@@ -64,9 +64,11 @@ class LearnershipState {
 class LearnershipDataProvider {
   final ValueNotifier<LearnershipState> stateNotifier;
   List<Learnership> _allLearnerships = [];
+  final String? _categoryFilter; // Optional category filter
 
-  LearnershipDataProvider({String? initialSpecialization})
-      : stateNotifier = ValueNotifier(LearnershipState(
+  LearnershipDataProvider({String? initialSpecialization, String? categoryFilter})
+      : _categoryFilter = categoryFilter,
+        stateNotifier = ValueNotifier(LearnershipState(
           learnerships: [],
           upcoming: [],
           enrollmentOpen: [],
@@ -88,8 +90,9 @@ class LearnershipDataProvider {
 
     try {
       // Use a 15-second timeout to fail fast if the backend is slow/unreachable
-      final learnerships = await ApiClient.getLearnerships()
-          .timeout(const Duration(seconds: 15));
+      final learnerships = await ApiClient.getLearnerships(
+        category: _categoryFilter,
+      ).timeout(const Duration(seconds: 15));
 
       _allLearnerships = learnerships;
 

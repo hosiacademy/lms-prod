@@ -5,7 +5,7 @@ import '../../../../../core/services/currency_service.dart';
 import '../../../../../data/models/course.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../widgets/aicerts/aicerts_image_widget.dart';
-import '../../../../widgets/modals/multi_step_enrollment_modal.dart';
+import '../../../../widgets/modals/aicerts/aicerts_modals.dart';
 
 /// AICERTS Enrollment Cart Overlay
 /// Shows AICERTS courses added to the session cart, per-pathway subtotal,
@@ -37,13 +37,10 @@ class _AICERTSEnrollmentOverlayState extends State<AICERTSEnrollmentOverlay> {
 
   void _proceedToEnrollment() {
     Navigator.pop(context);
-    showDialog(
+    AicertsModals.showEnrollmentModal(
       context: context,
-      barrierDismissible: false,
-      builder: (_) => MultiStepEnrollmentModal(
-        courses: cartService.courses,
-        onEnrollmentComplete: () => cartService.clearCart(),
-      ),
+      courses: cartService.courses,
+      onEnrollmentComplete: () => cartService.clearCart(),
     );
   }
 

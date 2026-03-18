@@ -31,8 +31,11 @@ class MultiStepEnrollmentModal extends StatefulWidget {
     this.industry,
     this.role,
     this.onEnrollmentComplete,
+    this.allowPrefill = true, // NEW: Control pre-population from profile
   }) : assert(masterclass != null || courses != null,
             'Either masterclass or courses must be provided');
+
+  final bool allowPrefill; // NEW: If false, no pre-population from profile (for onboarding enrollments)
 
   @override
   State<MultiStepEnrollmentModal> createState() =>
@@ -84,6 +87,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   // Learners data
   List<LearnerFormData> _learners = [];
   int _currentLearnerIndex = 0;
+  String? _prefillEmail; // skip duplicate-email check for the signed-in user
 
   @override
   void initState() {
@@ -92,7 +96,6 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     CurrencyService.instance.addListener(_onCurrencyChanged);
     _learners.add(LearnerFormData());
 
-    // Set initial ISO codes from masterclass/course if available
     final initialIso = widget.masterclass?.countryCode ??
         (widget.courses?.isNotEmpty == true
             ? widget.courses![0].countryCode
@@ -105,15 +108,114 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       learner.emergencyPhoneIsoCode = initialIso;
     }
 
-    // Default to Physical attendance mode
     _isOnline = false;
+    if (widget.courses != null) _isOnline = true;
 
-    if (widget.courses != null) {
-      _isOnline = true; // Custom selection is online only
+    // NEW: Only pre-fill from profile if allowPrefill is true
+    // For onboarding enrollments (not from dashboard), allowPrefill should be false
+    if (widget.allowPrefill) {
+      _prefillFromProfile();
     }
+  }
 
-    // REMOVED: _prepopulateLearnerData() - Users should manually enter their details
-    // No pre-filling of emails or names - every enrollee is a fresh entry
+  Future<void> _prefillFromProfile() async {
+    try {
+      final p = await ApiClient.getStudentProfile();
+      if (!mounted) return;
+      final fullName = (p['user_full_name'] as String? ?? '').trim();
+      final email = (p['user_email'] as String? ?? '').trim();
+      if (email.isNotEmpty) _prefillEmail = email;
+      if (_learners.isNotEmpty) {
+        final l = _learners[0];
+        if (fullName.isNotEmpty) {
+          final parts = fullName.split(' ');
+          l.firstNameController.text = parts.first;
+          l.lastNameController.text =
+              parts.length > 1 ? parts.sublist(1).join(' ') : '';
+        }
+        if (email.isNotEmpty) l.emailController.text = email;
+        _fillString(l.phoneController, p['phone']);
+        _fillString(l.idNumberController, p['id_number']);
+        _fillString(l.dobController, p['date_of_birth']);
+        _fillString(l.addressController, p['address']);
+        _fillString(l.postalCodeController, p['postal_code']);
+        _fillString(l.occupationController, p['job_title'] ?? p['employer']);
+        _fillString(l.institutionController, p['qualification_institution']);
+        _fillString(l.emergencyNameController, p['emergency_contact_name']);
+        _fillString(l.emergencyPhoneController, p['emergency_contact_phone']);
+        if ((p['gender'] as String? ?? '').isNotEmpty) l.selectedGender = p['gender'] as String;
+        if ((p['emergency_contact_relationship'] as String? ?? '').isNotEmpty)
+          l.selectedEmergencyRelationship = p['emergency_contact_relationship'] as String;
+        if ((p['highest_qualification'] as String? ?? '').isNotEmpty)
+          l.selectedEducationLevel = p['highest_qualification'] as String;
+
+        // Pre-fill location cascading dropdowns
+        final countryId = p['country'] as int?;
+        final stateId = p['state'] as int?;
+        final cityId = p['city'] as int?;
+        final countryName = p['country_name'] as String? ?? '';
+        final stateName = p['state_name'] as String? ?? '';
+        final cityName = p['city_name'] as String? ?? '';
+
+        if (countryId != null && countryId > 0) {
+          l.selectedCountry = Country(id: countryId, name: countryName);
+          context.read<CountryBloc>().add(CountrySelected(countryId));
+        }
+        if (stateId != null && stateId > 0 && countryId != null) {
+          l.selectedState = State(id: stateId, name: stateName, countryId: countryId);
+          context.read<StateBloc>().add(StateSelected(countryId));
+        }
+        if (cityId != null && cityId > 0 && stateId != null) {
+          l.selectedCity = City(id: cityId, name: cityName, stateId: stateId);
+          context.read<CityBloc>().add(CitySelected(stateId));
+        }
+      }
+      // Pre-fill company fields from profile history
+      _fillString(_companyNameController, p['last_used_company_name']);
+      _fillString(_companyEmailController, p['last_used_company_email']);
+      _fillString(_companyPhoneController, p['last_used_company_phone']);
+      _fillString(_companyAddressController, p['last_used_company_address']);
+      if (mounted) setState(() {});
+    } catch (e) {
+      print('❌ Error pre-filling from profile: $e');
+    }
+  }
+
+  void _fillString(TextEditingController ctrl, dynamic value) {
+    final s = (value as String? ?? '').trim();
+    if (s.isNotEmpty) ctrl.text = s;
+  }
+
+  /// Called after successful enrollment to cascade any changed data back to profile
+  Future<void> _cascadeProfileUpdate(LearnerFormData l) async {
+    final data = <String, dynamic>{};
+    if (l.phoneController.text.trim().isNotEmpty)
+      data['phone'] = l.phoneController.text.trim();
+    if (l.idNumberController.text.trim().isNotEmpty)
+      data['id_number'] = l.idNumberController.text.trim();
+    if (l.dobController.text.trim().isNotEmpty)
+      data['date_of_birth'] = l.dobController.text.trim();
+    if (l.addressController.text.trim().isNotEmpty)
+      data['address'] = l.addressController.text.trim();
+    if (l.postalCodeController.text.trim().isNotEmpty)
+      data['postal_code'] = l.postalCodeController.text.trim();
+    if (l.occupationController.text.trim().isNotEmpty)
+      data['job_title'] = l.occupationController.text.trim();
+    if (l.institutionController.text.trim().isNotEmpty)
+      data['qualification_institution'] = l.institutionController.text.trim();
+    if (l.emergencyNameController.text.trim().isNotEmpty)
+      data['emergency_contact_name'] = l.emergencyNameController.text.trim();
+    if (l.emergencyPhoneController.text.trim().isNotEmpty)
+      data['emergency_contact_phone'] = l.emergencyPhoneController.text.trim();
+    if (l.selectedGender != null) data['gender'] = l.selectedGender;
+    if (l.selectedEmergencyRelationship != null)
+      data['emergency_contact_relationship'] = l.selectedEmergencyRelationship;
+    if (l.selectedEducationLevel != null)
+      data['highest_qualification'] = l.selectedEducationLevel;
+    if (l.selectedCountry != null) data['country'] = l.selectedCountry!.id;
+    if (l.selectedState != null) data['state'] = l.selectedState!.id;
+    if (l.selectedCity != null) data['city'] = l.selectedCity!.id;
+    if (data.isNotEmpty) await ApiClient.updateStudentProfile(data);
   }
 
   @override
@@ -160,14 +262,18 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         try {
           final learner = _learners[_currentLearnerIndex];
           final email = learner.emailController.text.trim().toLowerCase();
-          final exists = await ApiClient.checkEmailExists(email);
-          if (exists) {
-            if (mounted) {
-              _showError(
-                  'Learner email "$email" is already registered. Please sign in or use a different email.');
+          final isOwnEmail = _prefillEmail != null &&
+              email == _prefillEmail!.toLowerCase();
+          if (!isOwnEmail) {
+            final exists = await ApiClient.checkEmailExists(email);
+            if (exists) {
+              if (mounted) {
+                _showError(
+                    'Learner email "$email" is already registered. Please sign in or use a different email.');
+              }
+              setState(() => _isProcessing = false);
+              return;
             }
-            setState(() => _isProcessing = false);
-            return;
           }
         } catch (e) {
           debugPrint('Error checking email: $e');
@@ -266,8 +372,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       case 2: // Learner details
         final learner = _learners[_currentLearnerIndex];
         if (!learner.validate()) {
-          if (learner.fullNameController.text.trim().isEmpty) {
-            _showError('Full Name is required');
+          if (learner.firstNameController.text.trim().isEmpty || learner.lastNameController.text.trim().isEmpty) {
+            _showError('First and Last Name are required');
           } else if (learner.emailController.text.trim().isEmpty) {
             _showError('Email is required');
           } else if (learner.phoneController.text.trim().isEmpty) {
@@ -347,7 +453,9 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         else
           'individual_details': {
             'email': firstLearner.emailController.text.trim(),
-            'full_name': firstLearner.fullNameController.text.trim(),
+            'first_name': firstLearner.firstNameController.text.trim(),
+            'last_name': firstLearner.lastNameController.text.trim(),
+            'full_name': '${firstLearner.firstNameController.text.trim()} ${firstLearner.lastNameController.text.trim()}',
           }
       };
 
@@ -364,6 +472,11 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         'role': widget.role,
       };
 
+      // Cascade form data back to student profile (best-effort)
+      if (!_isCorporate && _learners.isNotEmpty) {
+        await _cascadeProfileUpdate(_learners.first);
+      }
+
       final response = await ApiClient.initiatePayment(
         programId: programId,
         type: type,
@@ -375,7 +488,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
       // Convert amount to local currency for display consistency
       final displayAmount = CurrencyService.instance.convertFromUSD(finalAmount);
-      
+
       await PaymentProviderSelectionPage.show(
         context,
         reference: response['reference'] as String,
@@ -398,24 +511,40 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     }
   }
 
-  /// HARDENED: Get base amount using explicit masterclass price
-  /// Prioritizes database price (e.g., $5 special) over calculated pricing
+  /// Get base amount using masterclass price based on attendance mode (online/physical)
+  /// CRITICAL: Uses priceOnlineUsd or pricePhysicalUsd from API based on _isOnline selection
   double get _baseAmount {
     if (widget.masterclass != null) {
-      // CRITICAL: Check explicit database price first (handles $5 special masterclass)
-      // The priceUsd field now reads from price_online_usd API field with fallback to price_physical_usd
-      final explicitPriceUsd = widget.masterclass!.priceUsd;
+      // CRITICAL: Use correct price field based on attendance mode selection
+      // When _isOnline = true → use priceOnlineUsd from API
+      // When _isOnline = false → use pricePhysicalUsd from API
+      final masterclass = widget.masterclass!;
       
-      if (explicitPriceUsd != null && explicitPriceUsd > 0) {
-        return explicitPriceUsd;
+      if (_isOnline) {
+        // Online mode: use priceOnlineUsd from API
+        final onlinePriceUsd = masterclass.priceOnlineUsd;
+        if (onlinePriceUsd != null && onlinePriceUsd > 0) {
+          return onlinePriceUsd;
+        }
+        // Fallback to calculated price
+        final streamType = masterclass.streamType ?? 'professional';
+        return PricingConstants.getMasterclassPrice(
+          streamType: streamType,
+          isOnline: true,
+        );
+      } else {
+        // Physical mode: use pricePhysicalUsd from API
+        final physicalPriceUsd = masterclass.pricePhysicalUsd;
+        if (physicalPriceUsd != null && physicalPriceUsd > 0) {
+          return physicalPriceUsd;
+        }
+        // Fallback to calculated price
+        final streamType = masterclass.streamType ?? 'professional';
+        return PricingConstants.getMasterclassPrice(
+          streamType: streamType,
+          isOnline: false,
+        );
       }
-      
-      // Fallback: Use calculated price based on masterclass stream type and attendance mode
-      final streamType = widget.masterclass!.streamType ?? 'professional';
-      return PricingConstants.getMasterclassPrice(
-        streamType: streamType,
-        isOnline: _isOnline,
-      );
     }
     // For custom course selection, use AICERTS pricing (online/self-paced only)
     return widget.courses
@@ -428,15 +557,23 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         0.0;
   }
 
-  /// HARDENED: Calculate total (NO discount - same price for online/offline)
+  /// Calculate total amount: base amount × quantity
+  /// Base amount changes based on online/physical selection
   double get _totalAmount {
     return _baseAmount * _quantity;
+  }
+
+  /// Get unit price label showing attendance mode
+  String get _unitPriceLabel {
+    return _isOnline ? 'Online Price per Participant' : 'Physical Price per Participant';
   }
 
   Map<String, dynamic> _collectAllFormData() {
     final learners = _learners.map((learner) {
       return {
-        'full_name': learner.fullNameController.text.trim(),
+        'first_name': learner.firstNameController.text.trim(),
+        'last_name': learner.lastNameController.text.trim(),
+        'full_name': '${learner.firstNameController.text.trim()} ${learner.lastNameController.text.trim()}',
         'email': learner.emailController.text.trim(),
         'phone': AfricanPhoneValidator.formatWithCountryCode(
             learner.phoneController.text.trim(), learner.phoneIsoCode),
@@ -794,7 +931,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            'Price per participant',
+                            _unitPriceLabel,
                             style: TextStyle(
                               fontSize: 12,
                               color: colors.onSurface.withValues(alpha: 0.7),
@@ -885,7 +1022,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 if (_quantity > 1) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Price per participant: ${CurrencyService.instance.formatUSDAmount(_baseAmount)}',
+                    '$_unitPriceLabel: ${CurrencyService.instance.formatUSDAmount(_baseAmount)}',
                     style: TextStyle(
                       fontSize: 12,
                       color: colors.onSurface,
@@ -949,7 +1086,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          'Unit Price',
+                          _unitPriceLabel,
                           style: TextStyle(
                             fontSize: 12,
                             color: colors.onSurface.withValues(alpha: 0.7),
@@ -1567,18 +1704,40 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // ✅ Always show input fields - Clean, simple input
-                TextFormField(
-                  controller: learner.fullNameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Full Name *',
-                    border: OutlineInputBorder(),
-                    hintText: 'Enter your full name',
-                  ),
-                  textCapitalization: TextCapitalization.words,
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return 'Required';
-                    return null;
-                  },
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: learner.firstNameController,
+                        decoration: const InputDecoration(
+                          labelText: 'First Name *',
+                          border: OutlineInputBorder(),
+                          hintText: 'First name',
+                        ),
+                        textCapitalization: TextCapitalization.words,
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) return 'Required';
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: TextFormField(
+                        controller: learner.lastNameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Last Name *',
+                          border: OutlineInputBorder(),
+                          hintText: 'Last name',
+                        ),
+                        textCapitalization: TextCapitalization.words,
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) return 'Required';
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -1924,7 +2083,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   return Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      '${index + 1}. ${learner.fullNameController.text} (${learner.emailController.text})',
+                      '${index + 1}. ${learner.firstNameController.text} ${learner.lastNameController.text} (${learner.emailController.text})',
                       style: const TextStyle(fontSize: 14),
                     ),
                   );
@@ -2076,7 +2235,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 }
 
 class LearnerFormData {
-  final fullNameController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final lastNameController = TextEditingController();
   final emailController = TextEditingController();
   final phoneController = TextEditingController();
   String phoneIsoCode = 'ZA';
@@ -2118,7 +2278,8 @@ class LearnerFormData {
   bool termsAccepted = false;
 
   void dispose() {
-    fullNameController.dispose();
+    firstNameController.dispose();
+    lastNameController.dispose();
     emailController.dispose();
     phoneController.dispose();
     idNumberController.dispose();
@@ -2136,7 +2297,7 @@ class LearnerFormData {
   }
 
   bool validate() {
-    if (fullNameController.text.trim().isEmpty) return false;
+    if (firstNameController.text.trim().isEmpty || lastNameController.text.trim().isEmpty) return false;
     if (emailController.text.trim().isEmpty) return false;
     if (phoneController.text.trim().isEmpty) return false;
 

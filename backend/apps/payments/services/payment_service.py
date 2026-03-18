@@ -16,7 +16,7 @@ from ..adapters import get_adapter, ADAPTER_REGISTRY, PaymentError, SignatureVer
 from .sentry_service import sentry_monitor, monitor_payment_performance
 from apps.enrollments.models import ProvisionalEnrollment
 from apps.masterclasses.models import Masterclass
-from apps.learnerships.models import LearnershipProgramme
+from apps.learnerships.models import LearnershipProgramme, LearnershipEnrollment, EnrollmentStatus
 
 logger = logging.getLogger(__name__)
 
@@ -36,27 +36,73 @@ class PaymentService:
             self.adapters[provider_code] = get_adapter(provider_code, provider_config)
         return self.adapters[provider_code]
     
-    def get_available_providers(self, country: str, amount: float = None, 
+    def get_available_providers(self, country: str, amount: float = None,
                                currency: str = None) -> List[Dict[str, Any]]:
         """
         Get available payment providers for a country
-        
+
         Args:
             country: Country code (ISO 3166-1 alpha-2)
             amount: Transaction amount (for validation)
             currency: Preferred currency
-            
+
         Returns:
             List of available providers with details
         """
         providers = []
-        
+
+        # SPECIAL CASE: Zimbabwe - PayNow is the ONLY provider (gateway with all methods)
+        # PayNow includes: EcoCash, OneMoney, Telecash, Cards, ZimSwitch, Bank Transfer
+        if country.upper() == 'ZW':
+            logger.info("Zimbabwe detected - returning PayNow as exclusive provider")
+            try:
+                paynow_config = ProviderCountryConfig.objects.get(
+                    provider__code='paynow',
+                    country=country,
+                    is_active=True,
+                )
+                adapter = self.get_adapter_for_provider('paynow', paynow_config)
+                integration = PaymentProviderIntegration.objects.filter(
+                    provider=paynow_config.provider
+                ).first()
+
+                providers.append({
+                    'code': 'paynow',
+                    'name': 'PayNow Zimbabwe',
+                    'category': 'mobile_money',
+                    'methods': adapter.get_supported_methods(),
+                    'currencies': adapter.get_supported_currencies(),
+                    'min_amount': float(paynow_config.min_amount),
+                    'max_amount': float(paynow_config.max_amount),
+                    'fee_percentage': float(paynow_config.fee_percentage),
+                    'fixed_fee': float(paynow_config.fixed_fee),
+                    'integration_status': integration.integration_status if integration else 'not_started',
+                    'is_recommended': True,
+                    'priority': 1,
+                    'description': 'All payment methods: EcoCash, OneMoney, Telecash, Cards, Bank Transfer',
+                    'is_exclusive': True,  # Flag to indicate this is the only option
+                })
+                logger.info("PayNow returned as exclusive provider for Zimbabwe")
+            except Exception as e:
+                logger.error(f"Error getting PayNow for Zimbabwe: {e}")
+                # Fallback: return empty list if PayNow not configured
+                providers.append({
+                    'code': 'paynow',
+                    'name': 'PayNow Zimbabwe',
+                    'category': 'mobile_money',
+                    'methods': ['ecocash', 'onemoney', 'telecash', 'card', 'bank_transfer'],
+                    'currencies': ['USD', 'ZWL'],
+                    'description': 'All payment methods in Zimbabwe',
+                    'is_exclusive': True,
+                })
+            return providers
+
         # Get country landscape
         try:
             landscape = CountryPaymentLandscape.objects.get(country_code=country)
         except CountryPaymentLandscape.DoesNotExist:
             landscape = None
-        
+
         # Get active provider configs for country
         configs = ProviderCountryConfig.objects.filter(
             country=country,
@@ -670,7 +716,11 @@ class PaymentService:
         program_id = transaction.metadata.get('program_id')
         course_ids = transaction.metadata.get('course_ids', [])
 
-        has_content = program_id or (enrollment_type == 'custom_selection' and course_ids)
+        has_content = (
+            program_id or
+            (enrollment_type == 'custom_selection' and course_ids) or
+            (enrollment_type in ['industry_training', 'role_training'] and course_ids)
+        )
 
         if enrollment_type and has_content:
             # Queue async provisioning task with automatic retries
@@ -737,31 +787,378 @@ class PaymentService:
                 logger.error(f"custom_selection enrollment has no course_ids in metadata for tx {transaction.id}")
                 return
 
+            from apps.payments.models import Enrollment as GenericEnrollment, EnrollmentType, EnrollmentStatus as GenericEnrollmentStatus
+            from django.contrib.contenttypes.models import ContentType
+            import uuid
+
+            # Extract demographic data sent from the enrollment form
+            individual_details = transaction.metadata.get('individual_details', {})
+            terms_accepted_flag = transaction.metadata.get('terms_accepted', True)
+
+            # Parse date of birth safely
+            dob_value = None
+            dob_raw = individual_details.get('date_of_birth', '')
+            if dob_raw:
+                try:
+                    from datetime import datetime
+                    dob_value = datetime.strptime(dob_raw, '%d/%m/%Y').date()
+                except (ValueError, TypeError):
+                    try:
+                        from datetime import date
+                        dob_value = date.fromisoformat(dob_raw)
+                    except (ValueError, TypeError):
+                        pass
+
             for course_id in course_ids:
                 try:
                     course = AiCertsCourse.objects.get(id=course_id)
-                    EnrollmentSyncService.enroll_user_in_course(user, course)
+
+                    # Enroll on AICerts (creates AICertsEnrollment)
+                    aicerts_enrollment, aicerts_result = EnrollmentSyncService.enroll_user_in_course(user, course)
                     logger.info(f"Enrolled {user.email} in AICerts course {course.title} (custom_selection)")
+
+                    # Create generic Enrollment record for unified tracking
+                    try:
+                        GenericEnrollment.objects.create(
+                            enrollment_type=EnrollmentType.CUSTOM_SELECTION,
+                            content_type=ContentType.objects.get_for_model(course),
+                            object_id=course.id,
+                            enrollment_code=f"CUSTOM_{uuid.uuid4().hex[:8].upper()}",
+                            user=user,
+                            status=GenericEnrollmentStatus.ENROLLED,
+                            aicerts_enrollment_id=aicerts_enrollment.id,
+                            learner_full_name=individual_details.get('full_name') or user.get_full_name() or user.username,
+                            learner_email=individual_details.get('email') or user.email,
+                            learner_phone=individual_details.get('phone') or getattr(user, 'phone', '') or '+1234567890',
+                            learner_id_number=individual_details.get('id_number') or None,
+                            learner_dob=dob_value,
+                            learner_gender=individual_details.get('gender') or None,
+                            learner_address=individual_details.get('address') or None,
+                            learner_city=individual_details.get('city') or None,
+                            learner_country=individual_details.get('country_id') and str(individual_details['country_id']) or transaction.country,
+                            learner_postal_code=individual_details.get('postal_code') or None,
+                            current_occupation=individual_details.get('occupation') or None,
+                            education_level=individual_details.get('education_level') or None,
+                            institution=individual_details.get('institution') or None,
+                            emergency_contact_name=individual_details.get('emergency_name') or None,
+                            emergency_contact_phone=individual_details.get('emergency_phone') or None,
+                            emergency_contact_relationship=individual_details.get('emergency_relationship') or None,
+                            dietary_requirements=individual_details.get('dietary_requirements') or None,
+                            accessibility_needs=individual_details.get('accessibility_requirements') or None,
+                            additional_notes=individual_details.get('additional_notes') or None,
+                            final_amount=transaction.amount,
+                            currency=transaction.currency,
+                            order=transaction.order,
+                            terms_accepted=terms_accepted_flag,
+                            terms_accepted_at=timezone.now() if terms_accepted_flag else None,
+                            enrolled_at=timezone.now(),
+                            enrollment_data={
+                                'transaction_id': str(transaction.id),
+                                'provider_reference': transaction.provider_reference,
+                                'payment_status': transaction.status,
+                                'stream_type': transaction.metadata.get('stream_type'),
+                                'ai_tools': individual_details.get('ai_tools_interested', []),
+                            }
+                        )
+                        logger.info(f"Created generic Enrollment for course {course.title}")
+                    except Exception as e:
+                        logger.error(f"Failed to create generic Enrollment: {e}")
+                        import traceback
+                        traceback.print_exc()
+
                 except AiCertsCourse.DoesNotExist:
                     logger.error(f"AiCertsCourse id={course_id} not found (custom_selection tx {transaction.id})")
                 except Exception as e:
                     logger.error(f"Failed to enroll {user.email} in course {course_id}: {e}")
+                    import traceback
+                    traceback.print_exc()
 
         elif enrollment_type == 'learnership':
-            # Create a provisional enrollment that requires prerequisite verification
+            # Create both ProvisionalEnrollment and LearnershipEnrollment
+            # ProvisionalEnrollment is the source of truth for Sales Admin workflow
+            # LearnershipEnrollment holds SETA compliance data
             try:
                 programme = LearnershipProgramme.objects.get(id=program_id)
-                ProvisionalEnrollment.objects.create(
+                
+                # Extract SETA/demographic data from transaction metadata
+                # This data is collected during checkout and stored in metadata
+                metadata = transaction.metadata or {}
+                individual_details = metadata.get('individual_details', {})
+                demographics = metadata.get('demographics', {})
+                employment = metadata.get('employment', {})
+                next_of_kin = metadata.get('next_of_kin', {})
+                medical = metadata.get('medical', {})
+                learning_support = metadata.get('learning_support', {})
+                banking = metadata.get('banking', {})
+                declarations = metadata.get('declarations', {})
+                
+                # Create ProvisionalEnrollment FIRST - this is what Sales Admin uses
+                # Status 'provisional' indicates pending prerequisite verification
+                provisional = ProvisionalEnrollment.objects.create(
                     user=user,
                     programme=programme,
                     payment_transaction=transaction,
                     enrollment_type='learnership',
-                    status='provisional',
-                    metadata=transaction.metadata
+                    status='provisional',  # Pending prerequisite verification
+                    metadata=metadata
                 )
-                logger.info(f"Created provisional learnership enrollment for user {user.email}")
+                
+                # Create LearnershipEnrollment with SETA compliance data
+                # This is linked to ProvisionalEnrollment via payment_transaction
+                # Status is set to PROVISIONAL pending admin verification
+                learnership_enrollment = LearnershipEnrollment.objects.create(
+                    programme=programme,
+                    user=user,
+                    payment_transaction=transaction,
+                    enrollment_type='individual',  # Default to individual, can be updated
+                    status=EnrollmentStatus.PROVISIONAL,  # Pending verification
+                    payment_status='pending',
+                    
+                    # Personal details from checkout
+                    highest_qualification=individual_details.get('highest_qualification', ''),
+                    qualification_institution=individual_details.get('qualification_institution', ''),
+                    qualification_year=individual_details.get('qualification_year', ''),
+                    education_level=individual_details.get('education_level', ''),
+                    
+                    # Employment information
+                    employer=employment.get('employer', ''),
+                    job_title=employment.get('job_title', ''),
+                    employment_status=employment.get('employment_status', ''),
+                    monthly_income=employment.get('monthly_income', ''),
+                    existing_skills=employment.get('existing_skills', ''),
+                    
+                    # Demographics for SETA reporting
+                    race=demographics.get('race', ''),
+                    disability=demographics.get('disability', ''),
+                    nationality=demographics.get('nationality', ''),
+                    
+                    # Next of kin
+                    next_of_kin_name=next_of_kin.get('name', ''),
+                    next_of_kin_phone=next_of_kin.get('phone', ''),
+                    next_of_kin_relationship=next_of_kin.get('relationship', ''),
+                    next_of_kin_email=next_of_kin.get('email', ''),
+                    next_of_kin_address=next_of_kin.get('address', ''),
+                    
+                    # Medical & accessibility
+                    medical_conditions=medical.get('medical_conditions', ''),
+                    allergies=medical.get('allergies', ''),
+                    medications=medical.get('medications', ''),
+                    accessibility_needs=medical.get('accessibility_needs', ''),
+                    
+                    # Learning support
+                    requires_learning_support=learning_support.get('requires_learning_support', ''),
+                    learning_support_details=learning_support.get('learning_support_details', ''),
+                    has_previous_learnership_experience=learning_support.get('has_previous_learnership_experience', ''),
+                    previous_learnership_details=learning_support.get('previous_learnership_details', ''),
+                    
+                    # Banking details for debit orders
+                    requires_debit_order=banking.get('requires_debit_order', ''),
+                    bank_name=banking.get('bank_name', ''),
+                    bank_account_number=banking.get('bank_account_number', ''),
+                    bank_branch_code=banking.get('bank_branch_code', ''),
+                    bank_account_type=banking.get('bank_account_type', ''),
+                    bank_account_holder_name=banking.get('bank_account_holder_name', ''),
+                    
+                    # Declarations
+                    terms_accepted=declarations.get('terms_accepted', False),
+                    data_protection_accepted=declarations.get('data_protection_accepted', False),
+                    certification_declaration_accepted=declarations.get('certification_declaration_accepted', False),
+                    seta_declaration_accepted=declarations.get('seta_declaration_accepted', False),
+                    
+                    # Payment tracking
+                    total_amount=transaction.amount,
+                    currency=transaction.currency,
+                    amount_paid=transaction.amount if transaction.status == PaymentStatus.SUCCESSFUL else 0,
+                    
+                    # Metadata for additional data
+                    metadata=metadata
+                )
+                
+                logger.info(
+                    f"Created learnership enrollment (provisional) for user {user.email}: "
+                    f"ProvisionalEnrollment={provisional.id}, LearnershipEnrollment={learnership_enrollment.id}"
+                )
+                
             except LearnershipProgramme.DoesNotExist:
                 logger.error(f"LearnershipProgramme {program_id} not found")
+
+        elif enrollment_type in ['industry_training', 'role_training']:
+            # Student paid for industry-specific or role-based training
+            # Creates IndustryTrainingEnrollment and generic Enrollment record
+            # Enrolls user in AICerts LMS using first name and surname
+            from apps.industry_based_training.models import (
+                IndustryTrainingEnrollment,
+                AiCertsCourse as IndustryCourse,
+                Offering
+            )
+            from apps.payments.models import Enrollment as GenericEnrollment, EnrollmentType as GenericEnrollmentType
+            from django.contrib.contenttypes.models import ContentType
+            import uuid
+
+            program_id = transaction.metadata.get('program_id')
+            course_ids = transaction.metadata.get('course_ids', [])
+
+            # Extract demographic data from enrollment form
+            individual_details = transaction.metadata.get('individual_details', {})
+            terms_accepted_flag = transaction.metadata.get('terms_accepted', True)
+
+            # Parse date of birth safely
+            it_dob_value = None
+            it_dob_raw = individual_details.get('date_of_birth', '')
+            if it_dob_raw:
+                try:
+                    from datetime import datetime as _dt
+                    it_dob_value = _dt.strptime(it_dob_raw, '%d/%m/%Y').date()
+                except (ValueError, TypeError):
+                    try:
+                        from datetime import date as _d
+                        it_dob_value = _d.fromisoformat(it_dob_raw)
+                    except (ValueError, TypeError):
+                        pass
+            
+            # Determine content based on enrollment type
+            offering = None
+            courses = []
+            content_object = None
+            
+            if enrollment_type == 'role_training' and program_id:
+                # Enroll in Offering (bundle of courses)
+                try:
+                    offering = Offering.objects.get(id=program_id)
+                    courses = list(offering.courses.all())
+                    content_object = offering
+                    logger.info(f"Role training: Found offering '{offering.name}' with {len(courses)} courses")
+                except Offering.DoesNotExist:
+                    logger.error(f"Offering {program_id} not found for role_training")
+                    return
+            
+            elif enrollment_type == 'industry_training' and course_ids:
+                # Enroll in specific industry courses
+                courses = list(IndustryCourse.objects.filter(id__in=course_ids))
+                if courses:
+                    content_object = courses[0]  # Use first course for generic enrollment
+                    logger.info(f"Industry training: Found {len(courses)} courses")
+                else:
+                    logger.error(f"No industry courses found for course_ids {course_ids}")
+                    return
+            
+            else:
+                logger.error(f"No content found for {enrollment_type} tx {transaction.id}")
+                return
+            
+            if not content_object:
+                logger.error(f"No content object for {enrollment_type} tx {transaction.id}")
+                return
+            
+            # Create industry training enrollment
+            industry_enrollment = IndustryTrainingEnrollment.objects.create(
+                user=user,
+                enrollment_type=enrollment_type,
+                content_type=ContentType.objects.get_for_model(content_object),
+                object_id=content_object.id,
+                payment_transaction=transaction,
+                status='enrolled',
+                payment_status='paid' if transaction.status == PaymentStatus.SUCCESSFUL else 'pending',
+                amount_paid=transaction.amount,
+                currency=transaction.currency,
+                metadata=transaction.metadata or {}
+            )
+            
+            # Enroll in each course on AICerts
+            enrolled_count = 0
+            for course in courses:
+                # Use raw_course for AICerts enrollment (has lms_course_id)
+                aicerts_course = course.raw_course if course.raw_course else course
+                if not hasattr(aicerts_course, 'lms_course_id') or not aicerts_course.lms_course_id:
+                    logger.warning(f"Course {course.title} has no lms_course_id - skipping AICerts enrollment")
+                    continue
+                
+                try:
+                    # EnrollmentSyncService handles user creation and enrollment
+                    # Uses user.first_name and user.last_name for AICerts API
+                    aicerts_enrollment, aicerts_result = EnrollmentSyncService.enroll_user_in_course(
+                        user, 
+                        aicerts_course
+                    )
+                    industry_enrollment.aicerts_enrollment_ids.append(aicerts_enrollment.id)
+                    if aicerts_result.get('isUserAlreadyEnrolled') == '1':
+                        industry_enrollment.aicerts_already_enrolled = True
+                    enrolled_count += 1
+                    logger.info(f"Enrolled {user.email} in AICerts course {aicerts_course.title}")
+                except Exception as e:
+                    logger.error(f"Failed to enroll {user.email} in course {course.title}: {e}")
+            
+            industry_enrollment.save()
+            
+            # Create generic Enrollment record for Sales Admin tracking
+            # Build learner list: primary learner + any additional from metadata
+            learners_data = transaction.metadata.get('learners', [])
+            primary_details = individual_details if individual_details else (learners_data[0] if learners_data else {})
+            all_learner_details = [primary_details] + (learners_data[1:] if len(learners_data) > 1 else [])
+
+            for idx, ldata in enumerate(all_learner_details if all_learner_details else [{}]):
+                try:
+                    l_dob_value = it_dob_value if idx == 0 else None
+                    l_dob_raw = ldata.get('date_of_birth', '')
+                    if l_dob_raw and idx > 0:
+                        try:
+                            from datetime import datetime as _dt2
+                            l_dob_value = _dt2.strptime(l_dob_raw, '%d/%m/%Y').date()
+                        except (ValueError, TypeError):
+                            pass
+
+                    GenericEnrollment.objects.create(
+                        enrollment_type=GenericEnrollmentType.INDUSTRY_TRAINING if enrollment_type == 'industry_training' else GenericEnrollmentType.ROLE_TRAINING,
+                        content_type=ContentType.objects.get_for_model(content_object),
+                        object_id=content_object.id,
+                        enrollment_code=f"INDUSTRY_{uuid.uuid4().hex[:8].upper()}",
+                        user=user,
+                        status=GenericEnrollmentStatus.ENROLLED,
+                        industry_enrollment_id=industry_enrollment.id,
+                        learner_full_name=ldata.get('full_name') or user.get_full_name() or user.username,
+                        learner_email=ldata.get('email') or user.email,
+                        learner_phone=ldata.get('phone') or getattr(user, 'phone', '') or '+1234567890',
+                        learner_id_number=ldata.get('id_number') or None,
+                        learner_dob=l_dob_value,
+                        learner_gender=ldata.get('gender') or None,
+                        learner_address=ldata.get('address') or None,
+                        learner_city=ldata.get('city') or None,
+                        learner_country=ldata.get('country_id') and str(ldata['country_id']) or transaction.country,
+                        learner_postal_code=ldata.get('postal_code') or None,
+                        current_occupation=ldata.get('occupation') or None,
+                        education_level=ldata.get('education_level') or None,
+                        institution=ldata.get('institution') or None,
+                        emergency_contact_name=ldata.get('emergency_name') or None,
+                        emergency_contact_phone=ldata.get('emergency_phone') or None,
+                        emergency_contact_relationship=ldata.get('emergency_relationship') or None,
+                        dietary_requirements=ldata.get('dietary_requirements') or None,
+                        accessibility_needs=ldata.get('accessibility_requirements') or None,
+                        additional_notes=ldata.get('additional_notes') or None,
+                        final_amount=transaction.amount,
+                        currency=transaction.currency,
+                        order=transaction.order,
+                        terms_accepted=terms_accepted_flag,
+                        terms_accepted_at=timezone.now() if terms_accepted_flag else None,
+                        enrolled_at=timezone.now(),
+                        enrollment_data={
+                            'transaction_id': str(transaction.id),
+                            'provider_reference': transaction.provider_reference,
+                            'payment_status': transaction.status,
+                            'industry_enrollment_id': industry_enrollment.id,
+                            'enrolled_courses_count': enrolled_count,
+                            'learner_index': idx,
+                        }
+                    )
+                    logger.info(f"Created generic Enrollment [{idx}] for {enrollment_type} - {content_object}")
+                except Exception as e:
+                    logger.error(f"Failed to create generic Enrollment [{idx}]: {e}")
+                    import traceback
+                    traceback.print_exc()
+            
+            logger.info(
+                f"Created industry training enrollment for {user.email}: "
+                f"IndustryTrainingEnrollment={industry_enrollment.id}, enrolled in {enrolled_count} AICerts courses"
+            )
 
     def _enroll_user_in_course(self, user, course_id):
         """Enroll user in single course (legacy handler)"""

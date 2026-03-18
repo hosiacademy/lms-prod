@@ -24,6 +24,7 @@ class MultiStepAICERTSIndustryTrainingModal extends StatefulWidget {
   final String industry; // Industry name (e.g., 'finance', 'healthcare')
   final String? role; // Optional role (e.g., 'analyst', 'manager')
   final VoidCallback? onEnrollmentComplete;
+  final bool allowPrefill; // NEW: Control pre-population from profile
 
   const MultiStepAICERTSIndustryTrainingModal({
     super.key,
@@ -31,6 +32,7 @@ class MultiStepAICERTSIndustryTrainingModal extends StatefulWidget {
     required this.industry,
     this.role,
     this.onEnrollmentComplete,
+    this.allowPrefill = true, // Default true for backward compatibility
   });
 
   @override
@@ -94,19 +96,87 @@ class _MultiStepAICERTSIndustryTrainingModalState
   // AICERTS-specific learner form data
   final List<AicertsLearnerFormData> _learners = [AicertsLearnerFormData()];
 
+  String? _prefillEmail;
+
   @override
   void initState() {
     super.initState();
-    
-    // Pre-fill company industry if available
+
     if (widget.industry.isNotEmpty && widget.industry != 'all') {
       _companyIndustryController.text = widget.industry;
     }
-    
-    // Initialize learner AI tools based on industry
+
     _initializeIndustryTools();
-    
     CurrencyService.instance.addListener(_onCurrencyChanged);
+    
+    // NEW: Only pre-fill from profile if allowPrefill is true
+    if (widget.allowPrefill) {
+      _prefillFromProfile();
+    }
+  }
+
+  Future<void> _prefillFromProfile() async {
+    try {
+      final p = await ApiClient.getStudentProfile();
+      if (!mounted) return;
+      final fullName = (p['user_full_name'] as String? ?? '').trim();
+      final email = (p['user_email'] as String? ?? '').trim();
+      if (email.isNotEmpty) _prefillEmail = email;
+      if (_learners.isNotEmpty) {
+        final l = _learners[0];
+        if (fullName.isNotEmpty) {
+          final parts = fullName.split(' ');
+          l.firstNameController.text = parts.first;
+          l.lastNameController.text =
+              parts.length > 1 ? parts.sublist(1).join(' ') : '';
+        }
+        if (email.isNotEmpty) l.emailController.text = email;
+        _fillString(l.phoneController, p['phone']);
+        _fillString(l.idNumberController, p['id_number']);
+        _fillString(l.dobController, p['date_of_birth']);
+        _fillString(l.addressController, p['address']);
+        _fillString(l.postalCodeController, p['postal_code']);
+        _fillString(l.occupationController, p['job_title'] ?? p['employer']);
+        _fillString(l.institutionController, p['qualification_institution']);
+        _fillString(l.emergencyNameController, p['emergency_contact_name']);
+        _fillString(l.emergencyPhoneController, p['emergency_contact_phone']);
+        if ((p['gender'] as String? ?? '').isNotEmpty) l.selectedGender = p['gender'] as String;
+        if ((p['emergency_contact_relationship'] as String? ?? '').isNotEmpty)
+          l.selectedEmergencyRelationship = p['emergency_contact_relationship'] as String;
+        if ((p['highest_qualification'] as String? ?? '').isNotEmpty)
+          l.selectedEducationLevel = p['highest_qualification'] as String;
+      }
+      _fillString(_companyNameController, p['last_used_company_name']);
+      _fillString(_companyEmailController, p['last_used_company_email']);
+      _fillString(_companyPhoneController, p['last_used_company_phone']);
+      _fillString(_companyAddressController, p['last_used_company_address']);
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  void _fillString(TextEditingController ctrl, dynamic value) {
+    final s = (value as String? ?? '').trim();
+    if (s.isNotEmpty) ctrl.text = s;
+  }
+
+  Future<void> _cascadeProfileUpdate(AicertsLearnerFormData l) async {
+    final data = <String, dynamic>{};
+    if (l.phoneController.text.trim().isNotEmpty) data['phone'] = l.phoneController.text.trim();
+    if (l.idNumberController.text.trim().isNotEmpty) data['id_number'] = l.idNumberController.text.trim();
+    if (l.dobController.text.trim().isNotEmpty) data['date_of_birth'] = l.dobController.text.trim();
+    if (l.addressController.text.trim().isNotEmpty) data['address'] = l.addressController.text.trim();
+    if (l.postalCodeController.text.trim().isNotEmpty) data['postal_code'] = l.postalCodeController.text.trim();
+    if (l.occupationController.text.trim().isNotEmpty) data['job_title'] = l.occupationController.text.trim();
+    if (l.institutionController.text.trim().isNotEmpty) data['qualification_institution'] = l.institutionController.text.trim();
+    if (l.emergencyNameController.text.trim().isNotEmpty) data['emergency_contact_name'] = l.emergencyNameController.text.trim();
+    if (l.emergencyPhoneController.text.trim().isNotEmpty) data['emergency_contact_phone'] = l.emergencyPhoneController.text.trim();
+    if (l.selectedGender != null) data['gender'] = l.selectedGender;
+    if (l.selectedEmergencyRelationship != null) data['emergency_contact_relationship'] = l.selectedEmergencyRelationship;
+    if (l.selectedEducationLevel != null) data['highest_qualification'] = l.selectedEducationLevel;
+    if (l.selectedCountry != null) data['country'] = l.selectedCountry!.id;
+    if (l.selectedState != null) data['state'] = l.selectedState!.id;
+    if (l.selectedCity != null) data['city'] = l.selectedCity!.id;
+    if (data.isNotEmpty) await ApiClient.updateStudentProfile(data);
   }
 
   void _initializeIndustryTools() {
@@ -278,8 +348,8 @@ class _MultiStepAICERTSIndustryTrainingModalState
       case 2: // Learner details
         final learner = _learners[_currentLearnerIndex];
         if (!learner.validate()) {
-          if (learner.fullNameController.text.trim().isEmpty) {
-            _showError('Full Name is required');
+          if (learner.firstNameController.text.trim().isEmpty || learner.lastNameController.text.trim().isEmpty) {
+            _showError('First and Last Name are required');
           } else if (learner.emailController.text.trim().isEmpty) {
             _showError('Email is required');
           } else if (learner.phoneController.text.trim().isEmpty) {
@@ -323,12 +393,14 @@ class _MultiStepAICERTSIndustryTrainingModalState
   }
 
   /// Calculate total price for industry training courses
+  /// Uses actual course.price from API (which reads price_usd) to ensure price persistence
   double _calculateTotalPrice() {
     double total = 0.0;
     for (final course in widget.courses) {
-      // Industry training uses AICERTS pricing based on stream type
-      final streamType = _getStreamTypeForIndustry();
-      total += PricingConstants.getAICertsPrice(streamType: streamType);
+      // CRITICAL: Use actual course.price from API (reads price_usd), not hardcoded constants
+      // This ensures price persistence and matches what user sees on course cards
+      final coursePrice = course.price ?? 250.0;
+      total += coursePrice;
     }
     return total * _quantity;
   }
@@ -384,7 +456,7 @@ class _MultiStepAICERTSIndustryTrainingModalState
         'industry': widget.industry,
         'role': widget.role,
         'stream_type': _getStreamTypeForIndustry(),
-        'enrollment_type': 'aicerts_industry_training',
+        'enrollment_type': 'industry_training',
         'experience_level': _selectedExperienceLevel,
         
         if (_isCorporate) ..._buildCompanyData(),
@@ -392,6 +464,11 @@ class _MultiStepAICERTSIndustryTrainingModalState
         'learners': _learners.map((learner) => learner.toJson()).toList(),
       };
       
+      // Cascade form data back to student profile (best-effort)
+      if (!_isCorporate && _learners.isNotEmpty) {
+        await _cascadeProfileUpdate(_learners.first);
+      }
+
       // Show payment modal
       await PaymentProviderSelectionPage.show(
         context,
@@ -399,14 +476,19 @@ class _MultiStepAICERTSIndustryTrainingModalState
         amount: _calculateTotalPrice(),
         currency: 'USD',
         country: _learners.first.selectedCountryName ?? 'ZA',
-        programId: 'aicerts_industry_training',
-        programType: 'course',
+        programId: widget.courses.first.id,
+        programType: widget.courses.length > 1 ? 'role_training' : 'industry_training',
         paymentMetadata: {
+          'enrollment_type': widget.courses.length > 1 ? 'role_training' : 'industry_training',
           'industry': widget.industry,
           'role': widget.role,
           'course_count': widget.courses.length,
           'learner_count': _quantity,
           'is_corporate': _isCorporate,
+          'course_ids': widget.courses.map((c) => c.id).toList(),
+          'individual_details': _learners.isNotEmpty ? _learners[0].toJson() : {},
+          'terms_accepted': _learners.isNotEmpty ? (_learners[0].termsAccepted && _learners[0].aicertsPlatformAgreement) : false,
+          if (_isCorporate) 'company_data': _buildCompanyData(),
         },
         enrollmentPayload: enrollmentData,
       );
@@ -532,11 +614,11 @@ class _MultiStepAICERTSIndustryTrainingModalState
                 ],
               ),
               const SizedBox(height: 16),
-              
+
               // Industry Information Banner
               _buildIndustryInfoBanner(),
               const SizedBox(height: 20),
-              
+
               // Stepper
               Expanded(
                 child: SingleChildScrollView(
@@ -742,7 +824,7 @@ class _MultiStepAICERTSIndustryTrainingModalState
               ),
 
               const SizedBox(height: 20),
-              
+
               // Bottom Navigation
               Container(
                 padding: const EdgeInsets.only(top: 16),
@@ -1055,14 +1137,14 @@ class _MultiStepAICERTSIndustryTrainingModalState
           children: [
             Expanded(
               child: TextFormField(
-                controller: learner.fullNameController,
+                controller: learner.firstNameController,
                 decoration: const InputDecoration(
-                  labelText: 'Full Name',
+                  labelText: 'First Name',
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Full Name is required';
+                    return 'Required';
                   }
                   return null;
                 },
@@ -1071,24 +1153,38 @@ class _MultiStepAICERTSIndustryTrainingModalState
             const SizedBox(width: 16),
             Expanded(
               child: TextFormField(
-                controller: learner.emailController,
-                keyboardType: TextInputType.emailAddress,
+                controller: learner.lastNameController,
                 decoration: const InputDecoration(
-                  labelText: 'Email',
+                  labelText: 'Last Name',
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Email is required';
-                  }
-                  if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
-                    return 'Please enter a valid email';
+                    return 'Required';
                   }
                   return null;
                 },
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: learner.emailController,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Email',
+            border: OutlineInputBorder(),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Email is required';
+            }
+            if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
+              return 'Please enter a valid email';
+            }
+            return null;
+          },
         ),
         const SizedBox(height: 16),
         
@@ -1125,14 +1221,17 @@ class _MultiStepAICERTSIndustryTrainingModalState
         ),
         const SizedBox(height: 16),
         
-        // AICERTS Platform Agreement
+        // AICERTS Platform Agreement (also sets termsAccepted)
         CheckboxListTile(
           value: learner.aicertsPlatformAgreement,
           onChanged: (value) {
-            setState(() => learner.aicertsPlatformAgreement = value!);
+            setState(() {
+              learner.aicertsPlatformAgreement = value!;
+              learner.termsAccepted = value;
+            });
           },
           title: Text(
-            'I agree to the AICERTS platform terms of service',
+            'I agree to the Hosi Academy & AICERTS platform terms of service',
             style: theme.textTheme.bodyMedium,
           ),
           subtitle: Text(

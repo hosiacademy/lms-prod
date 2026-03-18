@@ -76,6 +76,114 @@ class StudentProfile(models.Model):
         verbose_name=_("Phone Number")
     )
 
+    # Personal Identification
+    id_number = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name=_("ID Number / Passport Number")
+    )
+    date_of_birth = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name=_("Date of Birth")
+    )
+    gender = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+        choices=[
+            ('male', _('Male')),
+            ('female', _('Female')),
+            ('non_binary', _('Non-Binary')),
+            ('prefer_not_to_say', _('Prefer Not to Say')),
+        ],
+        verbose_name=_("Gender")
+    )
+
+    # Physical Address
+    address = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name=_("Street Address")
+    )
+    postal_code = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+        verbose_name=_("Postal Code")
+    )
+
+    # Emergency Contact
+    emergency_contact_name = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name=_("Emergency Contact Name")
+    )
+    emergency_contact_phone = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name=_("Emergency Contact Phone")
+    )
+    emergency_contact_relationship = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        verbose_name=_("Emergency Contact Relationship")
+    )
+
+    # Banking Details
+    bank_name = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        verbose_name=_("Bank Name")
+    )
+    bank_account_number = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name=_("Bank Account Number")
+    )
+    bank_branch_code = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+        verbose_name=_("Bank Branch Code")
+    )
+    bank_account_type = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+        choices=[
+            ('savings', _('Savings')),
+            ('cheque', _('Cheque/Current')),
+        ],
+        verbose_name=_("Bank Account Type")
+    )
+    bank_account_holder_name = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name=_("Bank Account Holder Name")
+    )
+
+    # Mobile Money
+    mobile_money_number = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name=_("Mobile Money Number")
+    )
+    mobile_money_provider = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name=_("Mobile Money Provider")
+    )
+
     # Current Location/Address
     country = models.ForeignKey(
         'localization.Country',

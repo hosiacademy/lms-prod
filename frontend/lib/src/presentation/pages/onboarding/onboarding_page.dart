@@ -31,6 +31,7 @@ import 'widgets/modals/contact_us_modal.dart';
 
 import '../../blocs/course/corporate/combined_masterclass_page.dart';
 import '../learnerships/learnership_enrollment_page.dart';
+import '../cybersecurity_learnerships/cybersecurity_learnerships_page.dart';
 import '../industry_training/industry_training_enrollment_page.dart';
 import '../custom_selection/custom_selection_page.dart';
 import '../splash/splash_modal.dart';
@@ -194,7 +195,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   void _onNavigate(String route) {
     hideOverlayImmediately();
-    
+
     // Handle enrollment pathway routes
     switch (route) {
       case '/enroll/corporate':
@@ -202,6 +203,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
         break;
       case '/enroll/learnerships':
         _showEnrollmentPage(context, const LearnershipEnrollmentPage());
+        break;
+      case '/enroll/cybersecurity':
+        _showEnrollmentPage(context, const CybersecurityLearnershipsPage());
         break;
       case '/enroll/industry':
         _showEnrollmentPage(context, const IndustryTrainingEnrollmentPage());
@@ -226,6 +230,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
         break;
       case '/enroll/learnerships':
         _showEnrollmentPage(context, const LearnershipEnrollmentPage());
+        break;
+      case '/enroll/cybersecurity':
+        _showEnrollmentPage(context, const CybersecurityLearnershipsPage());
         break;
       case '/enroll/industry':
         _showEnrollmentPage(context, const IndustryTrainingEnrollmentPage());
@@ -648,8 +655,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                           'Programs',
                                           [
                                             _footerColLink(context, 'AI Masterclasses', () => _showEnrollmentPage(context, const CombinedMasterclassPage()), theme),
-                                            _footerColLink(context, 'Learnerships', () => _showEnrollmentPage(context, const LearnershipEnrollmentPage()), theme),
-                                            _footerColLink(context, 'Cybersecurity', () => _showEnrollmentPage(context, const CombinedMasterclassPage(initialType: 'cybersecurity')), theme),
+                                            _footerColLink(context, 'AI & Blockchain Learnerships', () => _showEnrollmentPage(context, const LearnershipEnrollmentPage()), theme),
+                                            _footerColLink(context, 'Cybersecurity Learnerships', () => _showEnrollmentPage(context, const CybersecurityLearnershipsPage()), theme),
                                             _footerColLink(context, 'Industry Training', () => _showEnrollmentPage(context, const IndustryTrainingEnrollmentPage()), theme),
                                             _footerColLink(context, 'Custom Training', () => _showEnrollmentPage(context, const CustomSelectionPage()), theme),
                                           ],

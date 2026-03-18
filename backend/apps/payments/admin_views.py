@@ -133,6 +133,20 @@ def verify_payment(request, payment_id):
                 provisional.verification_notes = notes
                 provisional.save()
 
+                # For learnerships, update LearnershipEnrollment as well
+                if provisional.enrollment_type == 'learnership':
+                    from apps.learnerships.models import LearnershipEnrollment, EnrollmentStatus as LearnershipEnrollmentStatus
+                    learnership_enrollment = LearnershipEnrollment.objects.filter(
+                        payment_transaction=provisional.payment_transaction
+                    ).first()
+                    
+                    if learnership_enrollment:
+                        # Payment verified - update payment status
+                        learnership_enrollment.payment_status = 'paid'
+                        learnership_enrollment.amount_paid = provisional.payment_transaction.amount if provisional.payment_transaction else 0
+                        # Keep status as provisional until prerequisites verified
+                        learnership_enrollment.save()
+
                 # Activate the main enrollment if it exists
                 enrollment = Enrollment.objects.filter(
                     learner_email=payment_ref.learner_email,
@@ -162,6 +176,21 @@ def verify_payment(request, payment_id):
                 provisional.verified_at = timezone.now()
                 provisional.verification_notes = notes
                 provisional.save()
+
+                # For learnerships, update LearnershipEnrollment as well
+                if provisional.enrollment_type == 'learnership':
+                    from apps.learnerships.models import LearnershipEnrollment, EnrollmentStatus as LearnershipEnrollmentStatus
+                    learnership_enrollment = LearnershipEnrollment.objects.filter(
+                        payment_transaction=provisional.payment_transaction
+                    ).first()
+                    
+                    if learnership_enrollment:
+                        learnership_enrollment.status = LearnershipEnrollmentStatus.REJECTED
+                        learnership_enrollment.payment_status = 'refunded'
+                        learnership_enrollment.verified_by = request.user
+                        learnership_enrollment.verified_at = timezone.now()
+                        learnership_enrollment.verification_notes = notes
+                        learnership_enrollment.save()
 
                 # Cancel the main enrollment
                 enrollment = Enrollment.objects.filter(
@@ -292,29 +321,61 @@ def verify_provisional_enrollment(request, enrollment_id):
         notes = data.get('notes', '')
 
         enrollment = ProvisionalEnrollment.objects.get(id=enrollment_id)
-        
+
         if status == 'confirmed':
             enrollment.status = 'confirmed'
             enrollment.verified_by = request.user
             enrollment.verified_at = timezone.now()
             enrollment.verification_notes = notes
             enrollment.prerequisites_verified = True
+            
+            # Also update LearnershipEnrollment if it exists
+            if enrollment.enrollment_type == 'learnership':
+                from apps.learnerships.models import LearnershipEnrollment, EnrollmentStatus as LearnershipEnrollmentStatus
+                learnership_enrollment = LearnershipEnrollment.objects.filter(
+                    payment_transaction=enrollment.payment_transaction
+                ).first()
+                
+                if learnership_enrollment:
+                    learnership_enrollment.status = LearnershipEnrollmentStatus.CONFIRMED
+                    learnership_enrollment.prerequisites_verified = True
+                    learnership_enrollment.verified_by = request.user
+                    learnership_enrollment.verified_at = timezone.now()
+                    learnership_enrollment.verification_notes = notes
+                    learnership_enrollment.confirmed_at = timezone.now()
+                    learnership_enrollment.save()
+            
             enrollment.confirm_enrollment() # This triggers AICERTS enrollment
             enrollment.save()
-            
+
             return JsonResponse({'success': True, 'message': 'Enrollment confirmed and learner enrolled.'})
-        
+
         elif status == 'rejected':
             enrollment.status = 'rejected'
             enrollment.verified_by = request.user
             enrollment.verified_at = timezone.now()
             enrollment.verification_notes = notes
-            enrollment.save()
             
+            # Also update LearnershipEnrollment if it exists
+            if enrollment.enrollment_type == 'learnership':
+                from apps.learnerships.models import LearnershipEnrollment, EnrollmentStatus as LearnershipEnrollmentStatus
+                learnership_enrollment = LearnershipEnrollment.objects.filter(
+                    payment_transaction=enrollment.payment_transaction
+                ).first()
+                
+                if learnership_enrollment:
+                    learnership_enrollment.status = LearnershipEnrollmentStatus.REJECTED
+                    learnership_enrollment.verified_by = request.user
+                    learnership_enrollment.verified_at = timezone.now()
+                    learnership_enrollment.verification_notes = notes
+                    learnership_enrollment.save()
+            
+            enrollment.save()
+
             return JsonResponse({'success': True, 'message': 'Enrollment rejected.'})
-        
+
         return JsonResponse({'error': 'Invalid status'}, status=400)
-        
+
     except ProvisionalEnrollment.DoesNotExist:
         return JsonResponse({'error': 'Enrollment not found'}, status=404)
     except Exception as e:

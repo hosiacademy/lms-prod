@@ -474,6 +474,13 @@ class LearnershipEnrollment(models.Model):
     # ===== ADDITIONAL =====
     referral_source = models.CharField(max_length=255, blank=True, help_text='How did you hear about us')
 
+    # Student profile linkage
+    student_id = models.BigIntegerField(null=True, blank=True, help_text="FK to learner_portal_studentprofile.id")
+
+    # Payment gateway details
+    payment_gateway = models.CharField(max_length=100, blank=True, null=True)
+    payment_gateway_metadata = models.JSONField(default=dict, null=True, blank=True)
+
     # Metadata for additional data
     metadata = models.JSONField(default=dict, blank=True)
 

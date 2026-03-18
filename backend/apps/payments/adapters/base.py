@@ -141,16 +141,44 @@ class BasePaymentAdapter(ABC):
     def verify_webhook_signature(self, payload: bytes, headers: Dict[str, str]) -> bool:
         """
         Verify webhook signature
-        
+
         Args:
             payload: Raw request body
             headers: Request headers
-        
+
         Returns:
             bool: True if signature is valid
         """
-        # Default implementation - override in specific adapters
-        return True
+        raise NotImplementedError
+
+    def handle_error(self, exception, operation: str = "payment_operation") -> Dict[str, Any]:
+        """
+        Handle payment exceptions and return structured error
+        
+        Args:
+            exception: The exception that was raised
+            operation: The operation being performed when error occurred
+            
+        Returns:
+            Dict containing error details
+        """
+        error_type = type(exception).__name__
+        error_message = str(exception)
+        
+        # Log the error
+        self.logger.error(f"Payment error during {operation}: {error_message}", exc_info=True)
+        
+        return {
+            'success': False,
+            'error': error_message,
+            'error_type': error_type,
+            'operation': operation,
+        }
+    
+    def _generate_reference(self, prefix: str = "PAY") -> str:
+        """Generate unique payment reference"""
+        import uuid
+        return f"{prefix}-{uuid.uuid4().hex[:8].upper()}"
     
     def parse_webhook(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         """

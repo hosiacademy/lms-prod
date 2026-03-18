@@ -287,8 +287,15 @@ class InitiatePaymentView(APIView):
                 metadata = data.get('metadata', {})
                 details = metadata.get('individual_details') or metadata.get('corporate_details')
                 email = None
+                
+                # Check multiple locations for email
                 if details:
                     email = details.get('email') or details.get('contact_email')
+                if not email:
+                    email = data.get('email') or metadata.get('email')
+                if not email:
+                    individual = metadata.get('individual_details', {})
+                    email = individual.get('email')
 
                 if email:
                     user, created = User.objects.get_or_create(
@@ -352,6 +359,12 @@ class InitiatePaymentView(APIView):
             # Add phone number to metadata for the payment service
             data['metadata'] = metadata
             data['metadata']['phone_number'] = phone_number
+
+        # Ensure email is in metadata for payment service
+        if data.get('email') and 'email' not in data.get('metadata', {}):
+            if not data.get('metadata'):
+                data['metadata'] = {}
+            data['metadata']['email'] = data['email']
 
         try:
             result = payment_service.initiate_payment(

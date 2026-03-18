@@ -1237,9 +1237,12 @@ class _CompanyEnrollmentFormState extends State<CompanyEnrollmentForm> {
         'company_phone': _companyPhoneController.text.trim(),
         'company_address': _companyAddressController.text.trim(),
         'company_postal_code': _companyPostalCodeController.text.trim(),
+        // Location IDs for auto-fill
         'selected_country': _selectedCountry?.id,
         'selected_state': _selectedState?.id,
         'selected_city': _selectedCity?.id,
+        // Country code for phone ISO
+        'country_code': _selectedCountry?.code,
         'phone_code': _selectedPhoneCode,
         'billing_contact_name': _billingContactNameController.text.trim(),
         'billing_contact_email':

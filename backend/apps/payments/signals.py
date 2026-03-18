@@ -42,22 +42,22 @@ def trigger_aicerts_enrollment_on_payment(sender, instance, created, **kwargs):
     
     # Skip if already has AICERTS enrollment link
     if instance.aicerts_enrollment_id:
-        logger.debug(f"Enrollment {instance.id} already linked to AICERTS")
+        logger.debug(f"Enrollment {instance.enrollment_id} already linked to AICERTS")
         return
-    
+
     try:
         # Get the AICERTS course
         course = instance.content_object
         if not isinstance(course, AiCertsCourse):
-            logger.warning(f"Enrollment {instance.id} content_object is not AiCertsCourse: {type(course)}")
+            logger.warning(f"Enrollment {instance.enrollment_id} content_object is not AiCertsCourse: {type(course)}")
             return
-        
+
         # Get user
         user = instance.user
-        
+
         # Ensure user has AICERTS account
         if not user.aicerts_user_id:
-            logger.info(f"Creating AICERTS account for {user.email} for enrollment {instance.id}")
+            logger.info(f"Creating AICERTS account for {user.email} for enrollment {instance.enrollment_id}")
             
             # Extract first and last name from full name
             full_name = instance.learner_full_name.strip()
@@ -115,9 +115,9 @@ def trigger_aicerts_enrollment_on_payment(sender, instance, created, **kwargs):
         # Link the enrollment to AICERTS enrollment
         instance.aicerts_enrollment_id = aicerts_enrollment.id
         instance.save(update_fields=['aicerts_enrollment_id'])
-        logger.info(f"Linked Enrollment {instance.id} to AICertsEnrollment {aicerts_enrollment.id}")
-        
+        logger.info(f"Linked Enrollment {instance.enrollment_id} to AICertsEnrollment {aicerts_enrollment.id}")
+
     except Exception as e:
-        logger.error(f"Failed to trigger AICERTS enrollment for Enrollment {instance.id}: {e}")
+        logger.error(f"Failed to trigger AICERTS enrollment for Enrollment {instance.enrollment_id}: {e}")
         # Don't fail the enrollment if AICERTS sync fails
         # Payment was successful, user still has Hosi Academy access

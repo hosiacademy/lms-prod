@@ -40,14 +40,22 @@ class PaynowAdapter(BasePaymentAdapter):
     
     def _get_integration_id(self) -> str:
         """Get Paynow integration ID."""
-        if self.config and self.config.api_id:
-            return self.config.api_id
+        if self.config:
+            # Handle both dict and object config
+            if isinstance(self.config, dict):
+                return self.config.get('api_id', '')
+            elif hasattr(self.config, 'api_id'):
+                return self.config.api_id
         return getattr(settings, 'PAYNOW_INTEGRATION_ID', '')
-    
+
     def _get_integration_key(self) -> str:
         """Get Paynow integration key."""
-        if self.config and self.config.api_key:
-            return self.config.api_key
+        if self.config:
+            # Handle both dict and object config
+            if isinstance(self.config, dict):
+                return self.config.get('api_key', '')
+            elif hasattr(self.config, 'api_key'):
+                return self.config.api_key
         return getattr(settings, 'PAYNOW_INTEGRATION_KEY', '')
     
     def _generate_hash(self, values: Dict[str, Any]) -> str:
@@ -94,13 +102,24 @@ class PaynowAdapter(BasePaymentAdapter):
     def initiate_payment(self, transaction, callback_url, **kwargs) -> Dict[str, Any]:
         """
         Initiate a Paynow payment transaction.
-        
+
         Paynow Flow:
         1. Create payment with amount, reference, etc.
         2. Get poll URL and payment instructions
         3. Redirect user to payment instructions
         4. Poll for status using poll URL
         """
+        # Get email from multiple sources
+        auth_email = (
+            getattr(transaction.user, 'email', None) if transaction.user else None or
+            transaction.metadata.get('email') or
+            transaction.individual_email or
+            transaction.company_email or
+            (transaction.metadata.get('individual_details') or {}).get('email') or
+            (transaction.metadata.get('corporate_details') or {}).get('contact_email') or
+            'customer@example.com'  # Fallback
+        )
+        
         # Prepare payment data
         payment_data = {
             'id': self.integration_id,
@@ -109,12 +128,12 @@ class PaynowAdapter(BasePaymentAdapter):
             'additionalinfo': transaction.description[:255] if transaction.description else 'Hosi Academy Payment',
             'returnurl': kwargs.get('return_url', getattr(settings, 'PAYNOW_RETURN_URL', callback_url)),
             'resulturl': callback_url,
-            'authemail': transaction.user.email,
+            'authemail': auth_email,
             'status': 'Message',  # Paynow status field
         }
         
         # Add customer information
-        if transaction.user.first_name or transaction.user.last_name:
+        if transaction.user and (transaction.user.first_name or transaction.user.last_name):
             payment_data['additionalinfo'] += f" | {transaction.user.get_full_name()}"
         
         # Add phone number for mobile money if provided

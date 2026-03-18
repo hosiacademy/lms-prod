@@ -176,7 +176,7 @@ Please prepare to welcome them to your course.
                 # Get enrollment details with instructor info
                 cursor.execute('''
                     SELECT 
-                        e.id,
+                        e.enrollment_id,
                         e.enrollment_code,
                         e.enrollment_type,
                         e.learner_full_name,
@@ -187,7 +187,7 @@ Please prepare to welcome them to your course.
                         ct.model
                     FROM enrollments e
                     JOIN django_content_type ct ON e.content_type_id = ct.id
-                    WHERE e.id = %s
+                    WHERE e.enrollment_id = %s
                 ''', [enrollment_id])
                 
                 row = cursor.fetchone()

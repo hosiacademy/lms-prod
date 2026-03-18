@@ -45,6 +45,9 @@ class _LearnershipCompleteEnrollmentPageState
 
   // Collected data from child forms
   Map<String, dynamic>? _collectedData;
+  
+  // Store company location for auto-filling learner forms
+  Map<String, dynamic>? _companyLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -271,10 +274,20 @@ class _LearnershipCompleteEnrollmentPageState
   }
 
   void _handleCompanyDataCollected(Map<String, dynamic> companyData) {
-    setState(() => _collectedData = {
-          'enrollment_type': 'company',
-          ...companyData,
-        });
+    setState(() {
+      _collectedData = {
+        'enrollment_type': 'company',
+        ...companyData,
+      };
+      
+      // Extract and store company location for auto-filling learner forms
+      _companyLocation = {
+        'country_id': companyData['selected_country'],
+        'state_id': companyData['selected_state'],
+        'city_id': companyData['selected_city'],
+        'country_code': companyData['country_code'],
+      };
+    });
 
     _proceedToPayment();
   }

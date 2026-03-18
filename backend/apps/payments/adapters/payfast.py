@@ -43,7 +43,7 @@ class PayFastAdapter(BasePaymentAdapter):
         return ['ZAR']
 
     def get_supported_methods(self) -> List[str]:
-        return ['card', 'eft', 'qr_code', 'zapper', 'momo']
+        return ['card', 'eft', 'zapper', 'momo']  # QR code removed
 
     def initiate_payment(self, transaction, callback_url: str, **kwargs) -> Dict[str, Any]:
         """

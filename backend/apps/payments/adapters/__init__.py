@@ -42,84 +42,121 @@ def _safe_import(module_name, class_name):
 class PaymentProvider:
     MOCK = 'mock'
     FLUTTERWAVE = 'flutterwave'
-    PAYSTACK = 'paystack'
-    MPESA = 'mpesa'
-    MTN_MOMO = 'mtn_momo'
-    AIRTEL_MONEY = 'airtel_money'
-    ORANGE_MONEY = 'orange_money'
-    PAYNOW = 'paynow'
-    PESEPAY = 'pesepay'
-    PESAPAL = 'pesapal'
-    STRIPE = 'stripe'
-    PAYPAL = 'paypal'
-    YOCO = 'yoco'
-    PAYFAST = 'payfast'
-    OZOW = 'ozow'
-    SNAPSCAN = 'snapscan'
-    INTERSWITCH = 'interswitch'
-    REMITA = 'remita'
-    CELLULANT = 'cellulant'
-    MONNIFY = 'monnify'
-    PAYMOB = 'paymob'
-    FAWRY = 'fawry'
-    WAVE = 'wave'
-    CHIPPER_CASH = 'chippercash'
+    PAYSTACK = 'paystack'  # Optional: Keep for Nigeria/Ghana focus
+    MPESA = 'mpesa'  # Essential: Kenya
+    VODACOM_MPESA = 'vodacom_mpesa'  # Essential: TZ, MZ, CD, LS
+    VODAFONE_CASH = 'vodafone_cash'  # TODO: Remove (covered by Fawry + Flutterwave)
+    MTN_MOMO = 'mtn_momo'  # TODO: Remove (aggregated by Flutterwave)
+    AIRTEL_MONEY = 'airtel_money'  # TODO: Remove (aggregated by Flutterwave)
+    ORANGE_MONEY = 'orange_money'  # TODO: Remove (aggregated by Flutterwave)
+    PAYNOW = 'paynow'  # Essential: Zimbabwe exclusive
+    PESEPAY = 'pesepay'  # TODO: Remove (duplicates Paynow)
+    PESAPAL = 'pesapal'  # TODO: Remove (duplicates Flutterwave)
+    STRIPE = 'stripe'  # Essential: International
+    PAYPAL = 'paypal'  # Optional: International/diaspora
+    YOCO = 'yoco'  # TODO: Remove (duplicates Flutterwave)
+    PAYFAST = 'payfast'  # TODO: Remove (duplicates Flutterwave)
+    OZOW = 'ozow'  # TODO: Remove (duplicates Flutterwave)
+    SNAPSCAN = 'snapscan'  # TODO: Remove (QR-only, niche)
+    INTERSWITCH = 'interswitch'  # TODO: Remove (duplicates Flutterwave)
+    REMITA = 'remita'  # TODO: Remove (duplicates Flutterwave)
+    CELLULANT = 'cellulant'  # TODO: Remove (duplicates Flutterwave)
+    MONNIFY = 'monnify'  # TODO: Remove (duplicates Flutterwave)
+    PAYMOB = 'paymob'  # TODO: Remove (duplicates Fawry + Flutterwave)
+    FAWRY = 'fawry'  # Essential: Egypt cash network
+    WAVE = 'wave'  # TODO: Remove (limited coverage)
+    CHIPPER_CASH = 'chippercash'  # TODO: Remove (duplicates Flutterwave)
     BANK_TRANSFER = 'bank_transfer'
     CASH = 'cash'
 
 # Core Adapters
-FlutterwaveAdapter = _safe_import("flutterwave", "FlutterwaveAdapter")
-PaystackAdapter = _safe_import("paystack", "PaystackAdapter")
-MpesaAdapter = _safe_import("mpesa", "MpesaAdapter")
-MTNMoMoAdapter = _safe_import("mtn_momo", "MTNMoMoAdapter")
-AirtelMoneyAdapter = _safe_import("airtel_money", "AirtelMoneyAdapter")
-OrangeMoneyAdapter = _safe_import("orange_money", "OrangeMoneyAdapter")
-PaynowAdapter = _safe_import("paynow", "PaynowAdapter")
-PesepayAdapter = _safe_import("pesepay", "PesepayAdapter")
-PesapalAdapter = _safe_import("pesapal", "PesapalAdapter")
-StripeAdapter = _safe_import("stripe_adapter", "StripeAdapter")
-PayPalAdapter = _safe_import("paypal", "PayPalAdapter")
-YocoAdapter = _safe_import("yoco", "YocoAdapter")
-PayFastAdapter = _safe_import("payfast", "PayFastAdapter")
-OzowAdapter = _safe_import("ozow", "OzowAdapter")
-SnapScanAdapter = _safe_import("snapscan", "SnapScanAdapter")
-InterswitchAdapter = _safe_import("interswitch", "InterswitchAdapter")
-RemitaAdapter = _safe_import("remita", "RemitaAdapter")
-CellulantAdapter = _safe_import("cellulant", "CellulantAdapter")
-MonnifyAdapter = _safe_import("monnify", "MonnifyAdapter")
-PaymobAdapter = _safe_import("paymob", "PaymobAdapter")
-FawryAdapter = _safe_import("fawry", "FawryAdapter")
-WaveAdapter = _safe_import("wave", "WaveAdapter")
-ChipperCashAdapter = _safe_import("chipper_cash", "ChipperCashAdapter")
+# ============================================================================
+# ESSENTIAL (Keep These)
+# ============================================================================
+FlutterwaveAdapter = _safe_import("flutterwave", "FlutterwaveAdapter")  # ✅ Pan-African
+PaystackAdapter = _safe_import("paystack", "PaystackAdapter")  # ⚠️ Optional: NG/GH
+MpesaAdapter = _safe_import("mpesa", "MpesaAdapter")  # ✅ Kenya
+VodacomMpesaAdapter = _safe_import("vodacom_mpesa", "VodacomMpesaAdapter")  # ✅ TZ, MZ, CD, LS
+StripeAdapter = _safe_import("stripe_adapter", "StripeAdapter")  # ✅ International
+FawryAdapter = _safe_import("fawry", "FawryAdapter")  # ✅ Egypt cash
 
-from .mock import MockAdapter
+# ============================================================================
+# ESSENTIAL - Zimbabwe Exclusive
+# ============================================================================
+PaynowAdapter = _safe_import("paynow", "PaynowAdapter")  # ✅ Zimbabwe only
+
+# ============================================================================
+# OPTIONAL - Keep Based on Usage (Monitor for 3-6 months)
+# ============================================================================
+PayPalAdapter = _safe_import("paypal", "PayPalAdapter")  # ⚠️ International/diaspora
+MTNMoMoAdapter = _safe_import("mtn_momo", "MTNMoMoAdapter")  # ⚠️ If MTN volume >10%
+AirtelMoneyAdapter = _safe_import("airtel_money", "AirtelMoneyAdapter")  # ⚠️ If Airtel volume >10%
+OrangeMoneyAdapter = _safe_import("orange_money", "OrangeMoneyAdapter")  # ⚠️ If Orange volume >10%
+
+# ============================================================================
+# TODO: REMOVE - Duplicates Flutterwave (Commented Out)
+# ============================================================================
+# PesepayAdapter = _safe_import("pesepay", "PesepayAdapter")  # ❌ Duplicates Paynow
+# PesapalAdapter = _safe_import("pesapal", "PesapalAdapter")  # ❌ Duplicates Flutterwave
+# YocoAdapter = _safe_import("yoco", "YocoAdapter")  # ❌ Duplicates Flutterwave
+# PayFastAdapter = _safe_import("payfast", "PayFastAdapter")  # ❌ Duplicates Flutterwave
+# OzowAdapter = _safe_import("ozow", "OzowAdapter")  # ❌ Duplicates Flutterwave
+# SnapScanAdapter = _safe_import("snapscan", "SnapScanAdapter")  # ❌ QR-only, niche
+# InterswitchAdapter = _safe_import("interswitch", "InterswitchAdapter")  # ❌ Duplicates Flutterwave
+# RemitaAdapter = _safe_import("remita", "RemitaAdapter")  # ❌ Duplicates Flutterwave
+# CellulantAdapter = _safe_import("cellulant", "CellulantAdapter")  # ❌ Duplicates Flutterwave
+# MonnifyAdapter = _safe_import("monnify", "MonnifyAdapter")  # ❌ Duplicates Flutterwave
+# PaymobAdapter = _safe_import("paymob", "PaymobAdapter")  # ❌ Duplicates Fawry + Flutterwave
+# WaveAdapter = _safe_import("wave", "WaveAdapter")  # ❌ Limited coverage
+# ChipperCashAdapter = _safe_import("chipper_cash", "ChipperCashAdapter")  # ❌ Duplicates Flutterwave
+# VodafoneCashAdapter = _safe_import("vodafone_cash", "VodafoneCashAdapter")  # ❌ Covered by Fawry + Flutterwave
+
+from .mock import MockAdapter  # ✅ Testing only
 
 # Adapter registry
+# ============================================================================
+# ACTIVE ADAPTERS ONLY (10 adapters - down from 28)
+# ============================================================================
 ADAPTER_REGISTRY = {
+    # Testing
     PaymentProvider.MOCK: MockAdapter,
+    
+    # ESSENTIAL - Pan-African (1)
     PaymentProvider.FLUTTERWAVE: FlutterwaveAdapter,
-    PaymentProvider.PAYSTACK: PaystackAdapter,
-    PaymentProvider.MPESA: MpesaAdapter,
-    PaymentProvider.MTN_MOMO: MTNMoMoAdapter,
-    PaymentProvider.AIRTEL_MONEY: AirtelMoneyAdapter,
-    PaymentProvider.ORANGE_MONEY: OrangeMoneyAdapter,
-    PaymentProvider.PAYNOW: PaynowAdapter,
-    PaymentProvider.PESEPAY: PesepayAdapter,
-    PaymentProvider.PESAPAL: PesapalAdapter,
+    
+    # ESSENTIAL - Country-Specific (4)
+    PaymentProvider.MPESA: MpesaAdapter,  # Kenya
+    PaymentProvider.VODACOM_MPESA: VodacomMpesaAdapter,  # TZ, MZ, CD, LS
+    PaymentProvider.PAYNOW: PaynowAdapter,  # Zimbabwe (exclusive)
+    PaymentProvider.FAWRY: FawryAdapter,  # Egypt (cash network)
+    
+    # ESSENTIAL - International (1)
     PaymentProvider.STRIPE: StripeAdapter,
-    PaymentProvider.PAYPAL: PayPalAdapter,
-    PaymentProvider.YOCO: YocoAdapter,
-    PaymentProvider.PAYFAST: PayFastAdapter,
-    PaymentProvider.OZOW: OzowAdapter,
-    PaymentProvider.SNAPSCAN: SnapScanAdapter,
-    PaymentProvider.INTERSWITCH: InterswitchAdapter,
-    PaymentProvider.REMITA: RemitaAdapter,
-    PaymentProvider.CELLULANT: CellulantAdapter,
-    PaymentProvider.MONNIFY: MonnifyAdapter,
-    PaymentProvider.PAYMOB: PaymobAdapter,
-    PaymentProvider.FAWRY: FawryAdapter,
-    PaymentProvider.WAVE: WaveAdapter,
-    PaymentProvider.CHIPPER_CASH: ChipperCashAdapter,
+    
+    # OPTIONAL - Monitor usage, remove if <10% volume (4)
+    PaymentProvider.PAYSTACK: PaystackAdapter,  # Nigeria/Ghana
+    PaymentProvider.PAYPAL: PayPalAdapter,  # International/Diaspora
+    PaymentProvider.MTN_MOMO: MTNMoMoAdapter,  # If MTN volume >10%
+    PaymentProvider.AIRTEL_MONEY: AirtelMoneyAdapter,  # If Airtel volume >10%
+    PaymentProvider.ORANGE_MONEY: OrangeMoneyAdapter,  # If Orange volume >10%
+    
+    # ========================================================================
+    # REMOVED - Duplicates Flutterwave (18 adapters commented out)
+    # ========================================================================
+    # PaymentProvider.PESEPAY: PesepayAdapter,  # ❌ Duplicates Paynow
+    # PaymentProvider.PESAPAL: PesapalAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.YOCO: YocoAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.PAYFAST: PayFastAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.OZOW: OzowAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.SNAPSCAN: SnapScanAdapter,  # ❌ QR-only, niche
+    # PaymentProvider.INTERSWITCH: InterswitchAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.REMITA: RemitaAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.CELLULANT: CellulantAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.MONNIFY: MonnifyAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.PAYMOB: PaymobAdapter,  # ❌ Duplicates Fawry + Flutterwave
+    # PaymentProvider.WAVE: WaveAdapter,  # ❌ Limited coverage
+    # PaymentProvider.CHIPPER_CASH: ChipperCashAdapter,  # ❌ Duplicates Flutterwave
+    # PaymentProvider.VODAFONE_CASH: VodafoneCashAdapter,  # ❌ Covered by Fawry + Flutterwave
 }
 
 def get_adapter(provider_code: str, config=None):
@@ -155,13 +192,32 @@ def get_supported_providers(country: str = None, method: str = None, currency: s
     return providers
 
 __all__ = [
+    # Base classes
     'BasePaymentAdapter', 'PaymentError', 'SignatureVerificationError',
     'AdapterConfigurationError', 'get_adapter', 'get_supported_providers',
     'ADAPTER_REGISTRY', 'PaymentProvider',
-    'FlutterwaveAdapter', 'PaystackAdapter', 'MpesaAdapter', 'MTNMoMoAdapter',
-    'AirtelMoneyAdapter', 'OrangeMoneyAdapter', 'PaynowAdapter', 'PesepayAdapter',
-    'PesapalAdapter', 'StripeAdapter', 'PayPalAdapter', 'YocoAdapter',
-    'PayFastAdapter', 'OzowAdapter', 'SnapScanAdapter', 'InterswitchAdapter',
-    'RemitaAdapter', 'CellulantAdapter', 'MonnifyAdapter', 'PaymobAdapter',
-    'FawryAdapter', 'WaveAdapter', 'ChipperCashAdapter', 'MockAdapter'
+    
+    # ✅ ESSENTIAL ADAPTERS (6)
+    'FlutterwaveAdapter',  # Pan-African
+    'MpesaAdapter',  # Kenya
+    'VodacomMpesaAdapter',  # TZ, MZ, CD, LS
+    'PaynowAdapter',  # Zimbabwe
+    'FawryAdapter',  # Egypt
+    'StripeAdapter',  # International
+    
+    # ⚠️ OPTIONAL ADAPTERS (4) - Monitor usage
+    'PaystackAdapter',  # Nigeria/Ghana
+    'PayPalAdapter',  # International
+    'MTNMoMoAdapter',  # If MTN volume >10%
+    'AirtelMoneyAdapter',  # If Airtel volume >10%
+    'OrangeMoneyAdapter',  # If Orange volume >10%
+    
+    # Testing
+    'MockAdapter',
+    
+    # ❌ REMOVED ADAPTERS (18) - Commented out, duplicates Flutterwave
+    # 'PesepayAdapter', 'PesapalAdapter', 'YocoAdapter', 'PayFastAdapter',
+    # 'OzowAdapter', 'SnapScanAdapter', 'InterswitchAdapter', 'RemitaAdapter',
+    # 'CellulantAdapter', 'MonnifyAdapter', 'PaymobAdapter', 'WaveAdapter',
+    # 'ChipperCashAdapter', 'VodafoneCashAdapter'
 ]

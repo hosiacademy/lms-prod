@@ -48,42 +48,71 @@ class _MobileMoneyFormState extends State<MobileMoneyForm> {
   PhoneNumber _phoneNumber = PhoneNumber(isoCode: 'KE');
 
   // Mobile money providers with their details
+  // Optimized for country-specific providers:
+  // - Kenya (KE): M-Pesa is DEFAULT and PRIMARY
+  // - Zimbabwe (ZW): EcoCash, OneMoney (via PayNow)
+  // - Other countries: Appropriate local providers
   final List<Map<String, dynamic>> _mobileMoneyProviders = [
+    // KENYA - M-PESA (PRIMARY)
     {
       'name': 'M-Pesa',
-      'countries': ['KE', 'TZ', 'MZ', 'CD', 'GH', 'LS'],
+      'countries': ['KE'],
       'color': const Color(0xFF4CAF50),
       'provider_code': 'mpesa',
+      'isPrimary': true, // M-Pesa is PRIMARY for Kenya
+      'description': 'Kenya's #1 mobile money - Safaricom',
+    },
+    {
+      'name': 'Airtel Money Kenya',
+      'countries': ['KE'],
+      'color': const Color(0xFFE91E63),
+      'provider_code': 'airtel_money_ke',
+      'description': 'Airtel Kenya mobile money',
+    },
+    // ZIMBABWE - PayNow PRIMARY, EcoCash secondary
+    {
+      'name': 'PayNow',
+      'countries': ['ZW'],
+      'color': const Color(0xFF00AEEF),
+      'provider_code': 'paynow',
+      'isPrimary': true, // PayNow is PRIMARY for Zimbabwe
+      'description': 'Zimbabwe\'s payment gateway (EcoCash, OneMoney, Telecash)',
     },
     {
       'name': 'EcoCash',
       'countries': ['ZW'],
-      'color': const Color(0xFFE53935),
+      'color': const Color(0xFFFFC107),
       'provider_code': 'ecocash',
+      'description': 'Econet\'s mobile money service',
     },
+    // OTHER COUNTRIES
     {
       'name': 'MTN MoMo',
       'countries': ['UG', 'GH', 'CM', 'CI', 'RW', 'ZM'],
       'color': const Color(0xFFFFC107),
       'provider_code': 'mtn_momo',
+      'description': 'MTN Mobile Money',
     },
     {
       'name': 'Airtel Money',
       'countries': ['UG', 'MW', 'ZM', 'CD', 'MG', 'TD'],
       'color': const Color(0xFFE91E63),
       'provider_code': 'airtel_money',
+      'description': 'Airtel Mobile Money',
     },
     {
       'name': 'Orange Money',
       'countries': ['CI', 'SN', 'ML', 'BF', 'CM', 'GN'],
       'color': const Color(0xFFFF9800),
       'provider_code': 'orange_money',
+      'description': 'Orange Mobile Money',
     },
     {
       'name': 'Vodacom M-Pesa',
       'countries': ['TZ', 'MZ', 'CD'],
       'color': const Color(0xFF2196F3),
       'provider_code': 'vodacom_mpesa',
+      'description': 'Vodacom\'s M-Pesa service',
     },
   ];
 
@@ -99,6 +128,21 @@ class _MobileMoneyFormState extends State<MobileMoneyForm> {
     super.initState();
     // Set initial phone number based on country
     _phoneNumber = PhoneNumber(isoCode: widget.country);
+    
+    // AUTO-SELECT primary provider for country:
+    // - Kenya (KE): M-Pesa (DEFAULT)
+    // - Zimbabwe (ZW): PayNow (DEFAULT)
+    final countryCode = widget.country.toUpperCase();
+    final primaryProvider = _mobileMoneyProviders
+        .where((p) => p['countries'].contains(countryCode) && p['isPrimary'] == true)
+        .firstOrNull;
+    
+    if (primaryProvider != null) {
+      _selectedProvider = primaryProvider['provider_code'] as String;
+    } else if (_availableProviders.isNotEmpty) {
+      // Fallback to first available provider
+      _selectedProvider = _availableProviders.first['provider_code'] as String;
+    }
   }
 
   @override
@@ -303,15 +347,20 @@ class _MobileMoneyFormState extends State<MobileMoneyForm> {
   String _getProviderInstructions(String provider) {
     switch (provider) {
       case 'mpesa':
-        return 'You will receive an M-Pesa STK push. Enter your M-Pesa PIN to complete payment.';
+        return 'You will receive an M-Pesa STK push on your phone. Enter your M-Pesa PIN to complete payment.';
+      case 'paynow':
+        return 'You will be redirected to PayNow Zimbabwe. Choose EcoCash, OneMoney, Telecash, or card payment.';
       case 'ecocash':
         return 'You will receive an EcoCash prompt. Enter your EcoCash PIN to confirm.';
       case 'mtn_momo':
         return 'Check your phone for an MTN MoMo USSD prompt. Enter your PIN.';
       case 'airtel_money':
+      case 'airtel_money_ke':
         return 'You will receive an Airtel Money prompt. Follow instructions on screen.';
       case 'orange_money':
         return 'An Orange Money USSD prompt will appear. Enter your PIN to confirm.';
+      case 'vodacom_mpesa':
+        return 'You will receive a Vodacom M-Pesa prompt. Enter your PIN to confirm.';
       default:
         return 'Follow the instructions on your phone to complete payment.';
     }
@@ -421,27 +470,63 @@ class _MobileMoneyFormState extends State<MobileMoneyForm> {
                             ),
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: Row(
+                          child: Column(
                             mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (isSelected) ...[
-                                Icon(
-                                  Icons.check_circle,
-                                  size: 16,
-                                  color: provider['color'] as Color,
-                                ),
-                                const SizedBox(width: 6),
-                              ],
-                              Text(
-                                provider['name'],
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  color: isSelected
-                                      ? provider['color'] as Color
-                                      : colors.onSurfaceVariant,
-                                ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isSelected) ...[
+                                    Icon(
+                                      Icons.check_circle,
+                                      size: 16,
+                                      color: provider['color'] as Color,
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  // PRIMARY BADGE for M-Pesa (Kenya) and PayNow (Zimbabwe)
+                                  if (provider['isPrimary'] == true && !isSelected) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: provider['color'] as Color,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Text(
+                                        'RECOMMENDED',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Text(
+                                    provider['name'],
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                      color: isSelected
+                                          ? provider['color'] as Color
+                                          : colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
+                              // Provider description
+                              if (provider['description'] != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  provider['description'] as String,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: colors.onSurfaceVariant.withOpacity(0.7),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

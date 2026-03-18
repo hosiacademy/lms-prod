@@ -357,7 +357,7 @@ def get_test_credentials(request):
 def health_check(request):
     """
     Health check endpoint for payment system
-    
+
     GET /api/payments/health/
     """
     return Response({
@@ -365,6 +365,88 @@ def health_check(request):
         'providers': get_enabled_providers(),
         'test_mode': PAYMENT_PROVIDERS['flutterwave'].get('sandbox', True),
     }, status=status.HTTP_200_OK)
+
+
+# ============================================================================
+# EFT PAYMENT VIEWS
+# ============================================================================
+
+class SubmitEFTBankDetailsView(APIView):
+    """
+    Submit customer's bank account details for EFT payment
+    
+    POST /api/v1/payments/eft/submit-bank-details/
+    {
+        "reference": "HOS-12345",
+        "bank_name": "KCB Bank",
+        "account_holder": "John Doe",
+        "account_number": "1234567890",
+        "branch_code": "UNIVERSAL"
+    }
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request):
+        try:
+            data = request.data
+            reference = data.get('reference')
+            bank_name = data.get('bank_name')
+            account_holder = data.get('account_holder')
+            account_number = data.get('account_number')
+            branch_code = data.get('branch_code', 'UNIVERSAL')
+            
+            # Validate required fields
+            if not all([reference, bank_name, account_holder, account_number]):
+                return Response(
+                    {'error': 'Missing required fields: reference, bank_name, account_holder, account_number'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # Find the payment transaction
+            from apps.payments.models import PaymentTransaction
+            transaction = PaymentTransaction.objects.filter(
+                provider_reference=reference
+            ).first()
+            
+            if not transaction:
+                # Try by order_id if provider_reference not found
+                transaction = PaymentTransaction.objects.filter(
+                    order_id=reference
+                ).first()
+            
+            if not transaction:
+                return Response(
+                    {'error': f'Payment transaction not found for reference: {reference}'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            
+            # Update transaction metadata with customer bank details
+            if not transaction.metadata:
+                transaction.metadata = {}
+            
+            transaction.metadata['customer_bank_details'] = {
+                'bank_name': bank_name,
+                'account_holder': account_holder,
+                'account_number': account_number,
+                'branch_code': branch_code,
+                'submitted_at': datetime.now().isoformat(),
+            }
+            transaction.save()
+            
+            logger.info(f"EFT bank details submitted for transaction {reference}")
+            
+            return Response({
+                'success': True,
+                'message': 'Bank details submitted successfully',
+                'reference': reference,
+            }, status=status.HTTP_200_OK)
+            
+        except Exception as e:
+            logger.error(f"EFT bank details submission error: {str(e)}")
+            return Response(
+                {'error': f'Server error: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 # ============================================================================

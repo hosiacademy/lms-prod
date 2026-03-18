@@ -9,7 +9,7 @@ import '../../../core/services/cart_service.dart';
 import '../../../core/constants/pricing_constants.dart';
 import '../../widgets/aicerts/aicerts_image_widget.dart';
 import '../../widgets/aicerts/aicerts_course_viewer.dart';
-import '../../widgets/modals/multi_step_enrollment_modal.dart';
+import '../../widgets/modals/aicerts/aicerts_modals.dart';
 
 /// AICERTS Course Detail Page
 ///
@@ -59,24 +59,19 @@ class _AICERTSCourseDetailPageState extends State<AICERTSCourseDetailPage> {
 
       if (!mounted) return;
 
-      // Open enrollment modal
-      showDialog(
+      // Open enrollment modal using the appropriate AICERTS modal
+      await AicertsModals.showEnrollmentModal(
         context: context,
-        barrierDismissible: false,
-        builder: (BuildContext context) {
-          return MultiStepEnrollmentModal(
-            courses: cartService.courses,
-            onEnrollmentComplete: () {
-              cartService.clearCart();
-              if (mounted) {
-                setState(() {
-                  _isEnrolling = false;
-                });
-                Navigator.of(context).pop(); // Close modal
-                Navigator.of(context).pop(); // Close detail page
-              }
-            },
-          );
+        courses: cartService.courses,
+        onEnrollmentComplete: () {
+          cartService.clearCart();
+          if (mounted) {
+            setState(() {
+              _isEnrolling = false;
+            });
+            Navigator.of(context).pop(); // Close modal
+            Navigator.of(context).pop(); // Close detail page
+          }
         },
       );
     } catch (e) {

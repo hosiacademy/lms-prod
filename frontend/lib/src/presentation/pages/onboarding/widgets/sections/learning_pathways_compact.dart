@@ -62,10 +62,17 @@ class LearningPathwaysCompact extends StatelessWidget {
         showImage: true,
       ),
       _Pathway(
-        title: 'Learnerships',
+        title: 'AI & Blockchain Learnerships',
         icon: Icons.school_rounded,
         color: successGreen,
         route: '/enroll/learnerships',
+        showImage: false,
+      ),
+      _Pathway(
+        title: 'Cybersecurity Learnerships',
+        icon: Icons.security_rounded,
+        color: hosiPeach,
+        route: '/enroll/cybersecurity',
         showImage: false,
       ),
       _Pathway(

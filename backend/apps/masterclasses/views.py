@@ -46,20 +46,21 @@ def masterclass_list(request):
     min_price = request.GET.get('min_price')
     max_price = request.GET.get('max_price')
     page = int(request.GET.get('page', 1))
+    page_size = int(request.GET.get('page_size', 20))  # Allow frontend to control page size
     
     # Start with all masterclasses
     masterclasses = Masterclass.objects.all().order_by('start_date')
-    
+
     # Apply filters if provided
     if stream_type:
         masterclasses = masterclasses.filter(stream_type=stream_type)
-    
+
     if tier:
         masterclasses = masterclasses.filter(tier=tier)
-    
+
     if focus_area:
         masterclasses = masterclasses.filter(focus_area__icontains=focus_area)
-    
+
     if min_price:
         try:
             # Filter by price_online (main price field)
@@ -73,9 +74,9 @@ def masterclass_list(request):
             masterclasses = masterclasses.filter(price_online__lte=float(max_price))
         except ValueError:
             pass
-    
-    # Simple pagination
-    per_page = 20
+
+    # Pagination with configurable page size (max 500 to prevent abuse)
+    per_page = min(page_size, 500)
     start_idx = (page - 1) * per_page
     end_idx = start_idx + per_page
     paginated_masterclasses = masterclasses[start_idx:end_idx]

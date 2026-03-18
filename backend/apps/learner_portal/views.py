@@ -68,6 +68,53 @@ class LearnerProfileViewSet(viewsets.ModelViewSet):
         except StudentProfile.DoesNotExist:
             return Response({'has_history': False})
 
+    @action(detail=False, methods=['patch', 'post'], url_path='update')
+    def update_profile(self, request):
+        """Update student profile personal data (cascade from enrollment form changes)"""
+        profile, created = StudentProfile.objects.get_or_create(user=request.user)
+
+        UPDATABLE_FIELDS = [
+            'phone', 'id_number', 'date_of_birth', 'gender',
+            'address', 'postal_code',
+            'employer', 'job_title', 'employment_status',
+            'highest_qualification', 'qualification_institution', 'qualification_year',
+            'race', 'disability', 'nationality',
+            'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relationship',
+            'bank_name', 'bank_account_number', 'bank_branch_code',
+            'bank_account_type', 'bank_account_holder_name',
+            'mobile_money_number', 'mobile_money_provider',
+            'preferred_payment_provider', 'preferred_payment_method',
+            'last_used_company_name', 'last_used_company_email',
+            'last_used_company_phone', 'last_used_company_address',
+            'last_used_vat_number',
+        ]
+
+        changed = False
+        for field in UPDATABLE_FIELDS:
+            if field in request.data and request.data[field] not in (None, ''):
+                setattr(profile, field, request.data[field])
+                changed = True
+
+        # Handle FK location fields
+        for fk_field, model_class in [('country', 'localization.Country'), ('state', 'localization.State'), ('city', 'localization.City')]:
+            if fk_field in request.data and request.data[fk_field]:
+                try:
+                    from django.apps import apps
+                    app_label, model_name = model_class.split('.')
+                    Model = apps.get_model(app_label, model_name)
+                    obj = Model.objects.get(id=request.data[fk_field])
+                    setattr(profile, fk_field, obj)
+                    setattr(profile, f'preferred_{fk_field}', obj)
+                    changed = True
+                except Exception:
+                    pass
+
+        if changed:
+            profile.save()
+
+        serializer = self.get_serializer(profile)
+        return Response(serializer.data)
+
     @action(detail=False, methods=['get'])
     def check_existing_student(self, request):
         """
