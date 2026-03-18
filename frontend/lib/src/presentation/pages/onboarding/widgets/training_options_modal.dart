@@ -367,7 +367,7 @@ class TrainingOptionsModal extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              'We're working on it!',
+                              "We're working on it!",
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: Colors.white.withValues(alpha: 0.9),
                               ),

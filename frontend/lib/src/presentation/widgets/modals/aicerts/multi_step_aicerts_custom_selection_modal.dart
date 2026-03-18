@@ -75,6 +75,7 @@ class _MultiStepAICERTSCustomSelectionModalState
   location_models.Country? _selectedCompanyCountry;
   location_models.State? _selectedCompanyState;
   location_models.City? _selectedCompanyCity;
+  String? _selectedCompanySize;
 
   // AICERTS-specific learner form data
   final List<AicertsLearnerFormData> _learners = [AicertsLearnerFormData()];
@@ -977,92 +978,275 @@ class _MultiStepAICERTSCustomSelectionModalState
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Company Details',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 16),
-        
-        // Company Name
-        TextFormField(
-          controller: _companyNameController,
-          decoration: const InputDecoration(
-            labelText: 'Company Name',
-            border: OutlineInputBorder(),
-          ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Company Name is required';
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: 16),
-        
-        // Company Registration & Tax
-        Row(
-          children: [
-          Expanded(
-            child: TextFormField(
-              controller: _companyRegistrationController,
-              decoration: const InputDecoration(
-                labelText: 'Registration Number',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Registration Number is required';
-                }
-                return null;
-              },
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Company Information for Billing',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colors.primary,
             ),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: TextFormField(
-              controller: _companyTaxNumberController,
-              decoration: const InputDecoration(
-                labelText: 'Tax/VAT Number',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Tax/VAT Number is required';
-                }
-                return null;
+          const SizedBox(height: 20),
+
+          // Company Name
+          TextFormField(
+            controller: _companyNameController,
+            decoration: const InputDecoration(
+              labelText: 'Company Name *',
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Company Name is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Registration Number
+          TextFormField(
+            controller: _companyRegistrationController,
+            decoration: const InputDecoration(
+              labelText: 'Registration Number *',
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Registration Number is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Company Email
+          TextFormField(
+            controller: _companyEmailController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'Company Email *',
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Company Email is required';
+              }
+              if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
+                return 'Please enter a valid email';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Company Phone
+          _buildPhoneField(
+            controller: _companyPhoneController,
+            label: 'Company Phone *',
+            currentIso: _companyPhoneIsoCode,
+            onIsoChanged: (String newIso) {
+              setState(() => _companyPhoneIsoCode = newIso);
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Company Address
+          TextFormField(
+            controller: _companyAddressController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Company Address *',
+              border: OutlineInputBorder(),
+              hintText: 'Street address, building, etc.',
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Company Address is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Location Dropdowns
+          BlocProvider(
+            create: (context) => LocationBloc(),
+            child: CascadingLocationDropdowns(
+              key: const ValueKey('company_location_dropdown'),
+              onLocationChanged: (country, state, city) {
+                setState(() {
+                  _selectedCompanyCountry = country;
+                  _selectedCompanyState = state;
+                  _selectedCompanyCity = city;
+                  if (country != null) {
+                    _companyPhoneIsoCode = country.code;
+                    _billingPhoneIsoCode = country.code;
+                  }
+                });
               },
+              initialCountry: _selectedCompanyCountry,
+              initialState: _selectedCompanyState,
+              initialCity: _selectedCompanyCity,
+              isRequired: true,
+              countryLabel: 'Company Country *',
+              stateLabel: 'Company State/Province',
+              cityLabel: 'Company City',
             ),
           ),
-        ],
-        ),
-        const SizedBox(height: 16),
-        
-        // Location Dropdowns
-        BlocProvider(
-          create: (context) => LocationBloc(),
-          child: CascadingLocationDropdowns(
-            onLocationChanged: (country, state, city) {
+          const SizedBox(height: 16),
+
+          // Postal Code
+          TextFormField(
+            controller: _companyPostalCodeController,
+            decoration: const InputDecoration(
+              labelText: 'Postal Code *',
+              border: OutlineInputBorder(),
+              hintText: 'Required for invoicing',
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Postal Code is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Tax/VAT Number
+          TextFormField(
+            controller: _companyTaxNumberController,
+            decoration: const InputDecoration(
+              labelText: 'Tax/VAT Number *',
+              border: OutlineInputBorder(),
+              hintText: 'Required for invoicing and tax purposes',
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Tax/VAT Number is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Website (Optional)
+          TextFormField(
+            controller: _companyWebsiteController,
+            decoration: const InputDecoration(
+              labelText: 'Website (Optional)',
+              border: OutlineInputBorder(),
+              hintText: 'https://',
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Billing Contact Information Section
+          Text(
+            'Billing Contact Information',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colors.primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Billing Contact Name
+          TextFormField(
+            controller: _billingContactNameController,
+            decoration: const InputDecoration(
+              labelText: 'Billing Contact Name *',
+              border: OutlineInputBorder(),
+              hintText: 'Person responsible for invoices',
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Billing Contact Name is required';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Billing Contact Email
+          TextFormField(
+            controller: _billingContactEmailController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'Billing Contact Email *',
+              border: OutlineInputBorder(),
+              hintText: 'Email for invoice delivery',
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Billing Contact Email is required';
+              }
+              if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
+                return 'Please enter a valid email';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // Billing Contact Phone
+          _buildPhoneField(
+            controller: _billingContactPhoneController,
+            label: 'Billing Contact Phone *',
+            currentIso: _billingPhoneIsoCode,
+            onIsoChanged: (String newIso) {
+              setState(() => _billingPhoneIsoCode = newIso);
+            },
+          ),
+          const SizedBox(height: 24),
+
+          // Additional Company Details Section
+          Text(
+            'Additional Company Details',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colors.primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Industry (Optional)
+          TextFormField(
+            controller: _companyIndustryController,
+            decoration: const InputDecoration(
+              labelText: 'Industry (Optional)',
+              border: OutlineInputBorder(),
+              hintText: 'e.g., Technology, Finance, Healthcare',
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Company Size Dropdown
+          DropdownButtonFormField<String>(
+            value: _selectedCompanySize?.isEmpty ?? true ? null : _selectedCompanySize,
+            decoration: const InputDecoration(
+              labelText: 'Company Size',
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem(value: '1-10', child: Text('1-10 employees')),
+              DropdownMenuItem(value: '11-50', child: Text('11-50 employees')),
+              DropdownMenuItem(value: '51-200', child: Text('51-200 employees')),
+              DropdownMenuItem(value: '201-500', child: Text('201-500 employees')),
+              DropdownMenuItem(value: '500+', child: Text('500+ employees')),
+            ],
+            onChanged: (value) {
               setState(() {
-                _selectedCompanyCountry = country;
-                _selectedCompanyState = state;
-                _selectedCompanyCity = city;
+                _selectedCompanySize = value;
               });
             },
-            initialCountry: _selectedCompanyCountry,
-            initialState: _selectedCompanyState,
-            initialCity: _selectedCompanyCity,
-            countryLabel: 'Company Country',
-            stateLabel: 'Company State/Province',
-            cityLabel: 'Company City',
           ),
-        ),
-        const SizedBox(height: 16),
-      ],
+        ],
+      ),
     );
   }
 
