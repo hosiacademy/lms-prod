@@ -1294,7 +1294,7 @@ class _MultiStepAICERTSIndustryTrainingModalState
             ],
             onChanged: (value) {
               setState(() {
-                _selectedPaymentTerms = value;
+                _selectedPaymentTerms = value ?? 'immediate';
               });
             },
             validator: (value) {
