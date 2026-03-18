@@ -81,7 +81,7 @@ ssh $SSH_OPTS ${USER}@${SERVER_IP} << 'EOF'
 cd /home/tk/lms-prod
 
 # Export Flutter path
-export PATH="$PATH:/opt/flutter/bin"
+export PATH="$PATH:$HOME/flutter/bin"
 
 # Navigate to frontend
 cd frontend

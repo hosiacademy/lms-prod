@@ -56,7 +56,7 @@ fi
 # 3. Build Flutter Frontend
 # =============================================================================
 log_info "Building Flutter frontend..."
-export PATH="$PATH:/opt/flutter/bin"
+export PATH="$PATH:$HOME/flutter/bin"
 cd frontend
 
 # Clean and build
