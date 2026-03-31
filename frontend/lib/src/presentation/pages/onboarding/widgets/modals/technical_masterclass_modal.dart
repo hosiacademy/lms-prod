@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../blocs/course/corporate/combined_masterclass_page.dart';
 
 class TechnicalMasterclassModal extends StatelessWidget {
   const TechnicalMasterclassModal({super.key});
@@ -237,7 +238,51 @@ class TechnicalMasterclassModal extends StatelessWidget {
                       child: ElevatedButton.icon(
                         onPressed: () {
                           Navigator.of(context).pop();
-                          // Navigate to masterclass page
+                          // Navigate to technical masterclasses only
+                          Navigator.of(context).push(
+                            PageRouteBuilder(
+                              opaque: false,
+                              barrierDismissible: true,
+                              barrierColor: Colors.black.withValues(alpha: 0.4),
+                              pageBuilder: (context, animation, secondaryAnimation) {
+                                return Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 900, maxHeight: 950),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: colors.surface,
+                                          borderRadius: const BorderRadius.only(
+                                            topRight: Radius.circular(32),
+                                            bottomRight: Radius.circular(32),
+                                            topLeft: Radius.circular(16),
+                                            bottomLeft: Radius.circular(16),
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withValues(alpha: 0.2),
+                                              blurRadius: 30,
+                                              offset: const Offset(10, 0),
+                                            ),
+                                          ],
+                                        ),
+                                        child: const CombinedMasterclassPage(initialType: 'technical', embedMode: true),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                              transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                                const begin = Offset(-1.0, 0.0);
+                                const end = Offset.zero;
+                                var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: Curves.easeInOut));
+                                return SlideTransition(position: animation.drive(tween), child: child);
+                              },
+                              transitionDuration: const Duration(milliseconds: 300),
+                            ),
+                          );
                         },
                         icon: const Icon(Icons.code),
                         label: const Text('Browse Technical Masterclasses'),

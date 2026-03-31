@@ -17,6 +17,7 @@ import '../../blocs/student_portal/location_bloc.dart';
 import '../../../data/models/location.dart' as location_models;
 import '../../../data/models/promotion.dart';
 import '../../../core/services/promotion_service.dart';
+import '../../../data/models/coupon.dart';
 // REMOVED: auth_service import - no longer pre-populating user data
 
 class MultiStepEnrollmentModal extends StatefulWidget {
@@ -51,6 +52,10 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   bool _isOnline = false;
   bool _isProcessing = false;
   Promotion? _activePromo;  // Applied promo — persists through all payment steps
+  CouponValidation? _activeCoupon; // Applied coupon code
+  bool _isCouponValidating = false;
+  String? _couponError;
+  final TextEditingController _couponController = TextEditingController();
 
   String get _enrollmentType {
     if (widget.masterclass != null) return 'masterclass';

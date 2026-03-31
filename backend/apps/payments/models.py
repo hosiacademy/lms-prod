@@ -2653,3 +2653,140 @@ class PaymentOTPVerification(models.Model):
         """Mark OTP as used/invalidated"""
         self.is_valid = False
         self.save()
+
+
+# ==================== COUPON SYSTEM ====================
+
+class CouponDiscountType(models.TextChoices):
+    PERCENTAGE = 'percentage', 'Percentage Discount'
+    FIXED = 'fixed', 'Fixed Amount Discount'
+    CAPPED_PERCENTAGE = 'capped_percentage', 'Percentage with Cap'
+
+
+class CouponPathway(models.TextChoices):
+    ALL = 'all', 'All Products'
+    MASTERCLASS = 'masterclass', 'Masterclasses'
+    LEARNERSHIP = 'learnership', 'Learnerships'
+    INDUSTRY_TRAINING = 'industry_training', 'Industry-Based Training'
+    AICERTS = 'aicerts', 'AICERTS Courses'
+    CUSTOM = 'custom', 'Custom Selection'
+
+
+class CouponClientType(models.TextChoices):
+    ALL = 'all', 'All Clients'
+    PUBLIC = 'public', 'Public / Individual'
+    CORPORATE = 'corporate', 'Corporate'
+    PRIVATE = 'private', 'Private'
+
+
+class CouponCode(models.Model):
+    """Promotional coupon codes for checkout discounts."""
+
+    code = models.CharField(max_length=50, unique=True, db_index=True)
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+
+    # Discount definition
+    discount_type = models.CharField(
+        max_length=20, choices=CouponDiscountType.choices,
+        default=CouponDiscountType.PERCENTAGE)
+    discount_value = models.DecimalField(max_digits=10, decimal_places=2,
+        help_text='Percentage (0–100) or fixed USD amount')
+    max_discount_amount = models.DecimalField(max_digits=10, decimal_places=2,
+        null=True, blank=True,
+        help_text='Max cap in USD for capped_percentage type')
+
+    # Targeting
+    product_pathway = models.CharField(
+        max_length=30, choices=CouponPathway.choices,
+        default=CouponPathway.ALL)
+    country_restriction = models.CharField(
+        max_length=2, blank=True,
+        help_text='ISO-2 country code. Leave blank for all countries.')
+    client_type = models.CharField(
+        max_length=20, choices=CouponClientType.choices,
+        default=CouponClientType.ALL)
+    min_purchase_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        help_text='Minimum order amount in USD to apply this coupon')
+
+    # Usage limits
+    usage_limit = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Max total redemptions. Leave blank for unlimited.')
+    per_user_limit = models.PositiveIntegerField(
+        default=1, help_text='Max redemptions per email address')
+    times_used = models.PositiveIntegerField(default=0)
+
+    # Validity
+    valid_from = models.DateTimeField()
+    valid_until = models.DateTimeField()
+    is_active = models.BooleanField(default=True)
+
+    # Timestamps
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        'users.User', null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='coupons_created')
+
+    class Meta:
+        verbose_name = _('Coupon Code')
+        verbose_name_plural = _('Coupon Codes')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.code} — {self.name}'
+
+    @property
+    def is_currently_valid(self):
+        from django.utils import timezone
+        now = timezone.now()
+        if not self.is_active:
+            return False
+        if now < self.valid_from or now > self.valid_until:
+            return False
+        if self.usage_limit and self.times_used >= self.usage_limit:
+            return False
+        return True
+
+    def compute_discount(self, amount_usd):
+        """Return the discount amount in USD for a given order amount."""
+        amount = float(amount_usd)
+        val = float(self.discount_value)
+        if self.discount_type == CouponDiscountType.PERCENTAGE:
+            return round(amount * val / 100, 2)
+        elif self.discount_type == CouponDiscountType.FIXED:
+            return round(min(val, amount), 2)
+        elif self.discount_type == CouponDiscountType.CAPPED_PERCENTAGE:
+            raw = amount * val / 100
+            cap = float(self.max_discount_amount) if self.max_discount_amount else raw
+            return round(min(raw, cap), 2)
+        return 0.0
+
+
+class CouponRedemption(models.Model):
+    """Audit trail of every coupon use."""
+
+    coupon = models.ForeignKey(
+        CouponCode, on_delete=models.PROTECT, related_name='redemptions')
+    email = models.EmailField(db_index=True)
+    user = models.ForeignKey(
+        'users.User', null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='coupon_redemptions')
+    order = models.ForeignKey(
+        'payments.Order', null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='coupon_redemptions')
+    original_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    final_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    redeemed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _('Coupon Redemption')
+        verbose_name_plural = _('Coupon Redemptions')
+        ordering = ['-redeemed_at']
+
+    def __str__(self):
+        return f'{self.coupon.code} by {self.email} on {self.redeemed_at:%Y-%m-%d}'

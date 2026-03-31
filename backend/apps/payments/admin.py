@@ -256,4 +256,114 @@ except Exception as e:
     import traceback
     traceback.print_exc()
 
+try:
+    from .models import CouponCode, CouponRedemption
+    from django.utils.html import format_html
+    from django.utils import timezone
+
+    class CouponRedemptionInline(admin.TabularInline):
+        model = CouponRedemption
+        extra = 0
+        readonly_fields = ('email', 'user', 'order', 'original_amount', 'discount_amount', 'final_amount', 'ip_address', 'redeemed_at')
+        can_delete = False
+
+    @admin.register(CouponCode)
+    class CouponCodeAdmin(admin.ModelAdmin):
+        list_display = ('code', 'name', 'discount_badge', 'product_pathway', 'country_restriction',
+                        'usage_progress', 'validity_status', 'valid_until')
+        list_filter = ('is_active', 'discount_type', 'product_pathway', 'client_type')
+        search_fields = ('code', 'name', 'description')
+        readonly_fields = ('times_used', 'created_at', 'updated_at', 'qr_code_preview', 'discount_badge', 'validity_status')
+        inlines = [CouponRedemptionInline]
+        save_on_top = True
+
+        fieldsets = (
+            ('Code', {
+                'fields': ('code', 'qr_code_preview', 'name', 'description', 'is_active')
+            }),
+            ('Discount', {
+                'fields': ('discount_type', 'discount_value', 'max_discount_amount', 'discount_badge')
+            }),
+            ('Targeting', {
+                'fields': ('product_pathway', 'country_restriction', 'client_type', 'min_purchase_amount')
+            }),
+            ('Limits & Validity', {
+                'fields': ('usage_limit', 'per_user_limit', 'times_used', 'valid_from', 'valid_until', 'validity_status')
+            }),
+            ('Audit', {
+                'fields': ('created_by', 'created_at', 'updated_at'),
+                'classes': ('collapse',)
+            }),
+        )
+
+        def discount_badge(self, obj):
+            if obj.discount_type == 'percentage':
+                label = f'{obj.discount_value:.0f}% OFF'
+                color = '#e74c3c'
+            elif obj.discount_type == 'fixed':
+                label = f'${obj.discount_value:.0f} OFF'
+                color = '#2980b9'
+            else:
+                label = f'{obj.discount_value:.0f}% OFF (max ${obj.max_discount_amount})'
+                color = '#8e44ad'
+            return format_html(
+                '<span style="background:{};color:#fff;padding:3px 8px;border-radius:4px;font-weight:bold;font-size:12px">{}</span>',
+                color, label
+            )
+        discount_badge.short_description = 'Discount'
+
+        def usage_progress(self, obj):
+            if obj.usage_limit:
+                pct = int(obj.times_used / obj.usage_limit * 100)
+                color = '#e74c3c' if pct >= 90 else '#f39c12' if pct >= 60 else '#27ae60'
+                return format_html(
+                    '<div style="width:100px;background:#eee;border-radius:4px">'
+                    '<div style="width:{}%;background:{};height:14px;border-radius:4px"></div>'
+                    '</div><small>{}/{}</small>',
+                    min(pct, 100), color, obj.times_used, obj.usage_limit
+                )
+            return format_html('<small>{}× used (unlimited)</small>', obj.times_used)
+        usage_progress.short_description = 'Usage'
+
+        def validity_status(self, obj):
+            now = timezone.now()
+            if not obj.is_active:
+                return format_html('<span style="color:#999">⏸ Inactive</span>')
+            if now < obj.valid_from:
+                return format_html('<span style="color:#f39c12">⏳ Upcoming</span>')
+            if now > obj.valid_until:
+                return format_html('<span style="color:#e74c3c">✗ Expired</span>')
+            if obj.usage_limit and obj.times_used >= obj.usage_limit:
+                return format_html('<span style="color:#e74c3c">✗ Exhausted</span>')
+            days = (obj.valid_until - now).days
+            return format_html('<span style="color:#27ae60">✓ Active ({} days left)</span>', days)
+        validity_status.short_description = 'Status'
+
+        def qr_code_preview(self, obj):
+            if not obj.code:
+                return '—'
+            return format_html(
+                '<img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data={}" '
+                'style="border:1px solid #ddd;border-radius:4px" /><br><small>{}</small>',
+                obj.code, obj.code
+            )
+        qr_code_preview.short_description = 'QR Code'
+
+        def save_model(self, request, obj, form, change):
+            if not change:
+                obj.created_by = request.user
+            super().save_model(request, obj, form, change)
+
+    @admin.register(CouponRedemption)
+    class CouponRedemptionAdmin(admin.ModelAdmin):
+        list_display = ('coupon', 'email', 'discount_amount', 'final_amount', 'redeemed_at', 'ip_address')
+        list_filter = ('coupon', 'redeemed_at')
+        search_fields = ('email', 'coupon__code')
+        readonly_fields = ('coupon', 'email', 'user', 'order', 'original_amount', 'discount_amount', 'final_amount', 'ip_address', 'redeemed_at')
+
+except Exception as e:
+    print(f"Warning: Could not register coupon models: {e}")
+    import traceback
+    traceback.print_exc()
+
 print("✓ Payments admin loaded successfully")
