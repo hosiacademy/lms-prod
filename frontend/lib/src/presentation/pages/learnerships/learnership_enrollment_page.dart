@@ -14,6 +14,7 @@ import '../../widgets/ai/native_ai_assistant.dart';
 import '../../widgets/panels/bulk_enrollment_panel.dart';
 import '../../widgets/common/slide_in_panel.dart';
 import '../../widgets/modals/multi_step_learnership_enrollment_modal.dart';
+import '../../../core/services/currency_service.dart';
 
 // ──────────────────────────────────────────────
 //  Pathway Detail Modal (purely descriptive - no enrollment/start button)
@@ -1064,7 +1065,7 @@ class _LearnershipCardState extends State<_LearnershipCard> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '\$${learnership.priceUsd!.toStringAsFixed(0)}',
+                              CurrencyService.instance.formatUSDAmount(learnership.priceUsd!),
                               style: TextStyle(
                                 color: colors.primary,
                                 fontWeight: FontWeight.w700,

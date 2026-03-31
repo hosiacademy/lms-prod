@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../data/models/course.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/services/currency_service.dart';
 import 'package:go_router/go_router.dart';
 
 /// Enhanced enrollment panel for all 4 training types
@@ -766,7 +767,7 @@ class _EnhancedEnrollmentPanelState extends State<EnhancedEnrollmentPanel> {
                 const Divider(),
                 _buildSummaryRow(
                   'Total Amount:',
-                  '\$${_total.toStringAsFixed(2)}',
+                  CurrencyService.instance.formatUSDAmount(_total),
                   isBold: true,
                 ),
               ],
@@ -808,7 +809,7 @@ class _EnhancedEnrollmentPanelState extends State<EnhancedEnrollmentPanel> {
                 subtitle: Text(_getCourseTypeLabel(
                     course.courseType ?? 'custom_selection')),
                 trailing: Text(
-                  '\$${course.price?.toStringAsFixed(2) ?? '0.00'}',
+                  CurrencyService.instance.formatUSDAmount(course.price ?? 0),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colors.primary,
@@ -876,7 +877,7 @@ class _EnhancedEnrollmentPanelState extends State<EnhancedEnrollmentPanel> {
                 subtitle: Text(_getCourseTypeLabel(
                     course.courseType ?? 'custom_selection')),
                 trailing:
-                    Text('\$${course.price?.toStringAsFixed(2) ?? '0.00'}'),
+                    Text(CurrencyService.instance.formatUSDAmount(course.price ?? 0)),
               ),
             )),
         const SizedBox(height: 12),
@@ -897,7 +898,7 @@ class _EnhancedEnrollmentPanelState extends State<EnhancedEnrollmentPanel> {
                 ),
               ),
               Text(
-                '\$${_total.toStringAsFixed(2)}',
+                CurrencyService.instance.formatUSDAmount(_total),
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,

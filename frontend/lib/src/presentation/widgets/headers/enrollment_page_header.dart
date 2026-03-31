@@ -529,7 +529,7 @@ class _ConciergeToggleButtonState extends State<_ConciergeToggleButton> {
                   color: Colors.white, size: 18),
               const SizedBox(width: 8),
               Text(
-                widget.isOpen ? 'Close Concierge' : 'Ask Academy Concierge',
+                widget.isOpen ? 'Close Concierge' : 'Click to open Hosi Academy AI Concierge',
                 style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.2),
               ),
             ],

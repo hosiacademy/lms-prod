@@ -455,7 +455,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
 
             // AI Concierge button
             Tooltip(
-              message: 'AI Concierge',
+              message: 'Click to open Hosi Academy AI Concierge',
               child: IconButton(
                 icon: const Icon(Icons.smart_toy_outlined,
                     color: Color(0xFFF79150), size: 24),

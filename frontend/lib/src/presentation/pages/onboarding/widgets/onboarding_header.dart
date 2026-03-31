@@ -934,20 +934,22 @@ class _ConciergeButtonState extends State<_ConciergeButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                widget.isOpen
-                    ? Icons.close_rounded
-                    : Icons.auto_awesome,
-                color: Colors.white,
-                size: 18,
-              ),
+              widget.isOpen
+                  ? const Icon(Icons.close_rounded, color: Colors.white, size: 18)
+                  : Image.asset(
+                      'assets/images/Lms.png',
+                      width: 22,
+                      height: 22,
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+                    ),
               if (!widget.isMobile || _hovered) ...[
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
                     widget.isOpen
                         ? 'Close Concierge'
-                        : 'Ask Academy Concierge',
+                        : 'Click to open Hosi Academy AI Concierge',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 13,

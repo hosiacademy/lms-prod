@@ -53,6 +53,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
   List<Course> _featuredCourses = [];
   bool _isLoadingFeatured = true;
   String? _featuredError;
+  final ScrollController _scrollController = ScrollController();
+  bool _fabCollapsed = false;  // smart-shift: true = icon-only, retreated right
 
   Map<String, bool> _hoverStates = {
     'ai_blockchain': false,
@@ -85,7 +87,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   void initState() {
     super.initState();
-
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_isDisposed && mounted) {
         _fetchFeaturedCourses();
@@ -94,6 +96,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
         cartService.init();
       }
     });
+  }
+
+  void _onScroll() {
+    if (_isDisposed || !mounted) return;
+    // Collapse FAB (icon-only) when scrolled past 300px to avoid overlapping CTAs
+    final collapsed = _scrollController.offset > 300;
+    if (collapsed != _fabCollapsed) {
+      setState(() => _fabCollapsed = collapsed);
+    }
   }
 
   Future<void> _fetchFeaturedCourses() async {
@@ -146,6 +157,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
     _isDisposed = true;
     _hideTimer?.cancel();
     _searchController.dispose();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -512,6 +525,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 ),
                 Expanded(
                   child: SingleChildScrollView(
+                    controller: _scrollController,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -969,7 +983,119 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 ],
               ),
             ),
+          // ── Floating Concierge FAB (bottom-right, smart-shift) ──────────
+          ValueListenableBuilder<bool>(
+            valueListenable: ConciergeManager.isOpen,
+            builder: (context, isOpen, _) {
+              return AnimatedPositioned(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                right: _fabCollapsed ? -8 : 16,
+                bottom: 20,
+                child: _ConciergeFab(
+                  isOpen: isOpen,
+                  collapsed: _fabCollapsed,
+                  onTap: () {
+                    final box = context.findRenderObject() as RenderBox?;
+                    final rect = box != null
+                        ? box.localToGlobal(Offset.zero) & box.size
+                        : const Rect.fromLTWH(0, 0, 200, 60);
+                    ConciergeManager.toggle(buttonRect: rect);
+                  },
+                ),
+              );
+            },
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Fixed bottom-right concierge FAB with smart-shift (collapses to icon only)
+class _ConciergeFab extends StatefulWidget {
+  final bool isOpen;
+  final bool collapsed;
+  final VoidCallback onTap;
+
+  const _ConciergeFab({
+    required this.isOpen,
+    required this.collapsed,
+    required this.onTap,
+  });
+
+  @override
+  State<_ConciergeFab> createState() => _ConciergeFabState();
+}
+
+class _ConciergeFabState extends State<_ConciergeFab> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final showLabel = !widget.collapsed || _hovered;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Tooltip(
+        message: 'Click to open Hosi Academy AI Concierge',
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: widget.isOpen || _hovered
+                    ? [const Color(0xFF8B4513), const Color(0xFFF79150)]
+                    : [const Color(0xFF172E3D), const Color(0xFF8B4513)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFF79150)
+                      .withValues(alpha: _hovered ? 0.45 : 0.25),
+                  blurRadius: _hovered ? 16 : 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                widget.isOpen
+                    ? const Icon(Icons.close_rounded,
+                        color: Colors.white, size: 20)
+                    : Image.asset(
+                        'assets/images/Lms.png',
+                        width: 24,
+                        height: 24,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.auto_awesome,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                if (showLabel) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.isOpen ? 'Close Concierge' : 'Hosi AI Concierge',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
