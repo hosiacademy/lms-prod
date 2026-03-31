@@ -15,7 +15,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Language, Translation, Country, CountryOverride, State, City
+from .models import Language, Translation, Country, CountryOverride, State, City, LocalizedPromotion
 from .serializers import (
     LanguageListSerializer,
     LanguageDetailSerializer,
@@ -24,7 +24,8 @@ from .serializers import (
     CitySerializer,
     CountryOverrideSerializer,
     TranslationSerializer,
-    LocalizationConfigSerializer
+    LocalizationConfigSerializer,
+    PromotionSerializer,
 )
 
 
@@ -181,6 +182,52 @@ class LocalizationConfigAPIView(APIView):
         }
 
         return Response(data)
+
+
+# ----------------------------------------------------------------------
+# Promotions API (Public - filtered by country and date)
+# ----------------------------------------------------------------------
+class PromotionListView(APIView):
+    """
+    GET /api/v1/localization/promotions/
+    Returns active promotions for a given country (detected via IP or query param).
+
+    Query params:
+    ?country=ZA    → filter by country code
+    ?placement=onboarding  → filter by placement (onboarding|home|splash)
+
+    Flutter uses this to display animated promo flyers on the onboarding page.
+    """
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        today = timezone.now().date()
+        country_code = request.query_params.get('country', '').upper().strip()
+        placement = request.query_params.get('placement', 'onboarding').lower().strip()
+
+        qs = LocalizedPromotion.objects.filter(
+            is_active=True,
+            start_date__lte=today,
+            end_date__gte=today,
+        )
+
+        # Filter by placement flag
+        if placement == 'home':
+            qs = qs.filter(show_on_home=True)
+        elif placement == 'splash':
+            qs = qs.filter(show_on_splash=True)
+        else:
+            qs = qs.filter(show_on_onboarding=True)
+
+        # Filter by country if provided
+        if country_code:
+            country_qs = Country.objects.filter(code=country_code, is_active=True)
+            if country_qs.exists():
+                qs = qs.filter(countries__in=country_qs)
+
+        qs = qs.order_by('-priority', '-start_date').distinct()
+        serializer = PromotionSerializer(qs, many=True)
+        return Response(serializer.data)
 
 
 # ----------------------------------------------------------------------

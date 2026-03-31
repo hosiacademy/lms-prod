@@ -301,3 +301,153 @@ class Translation(models.Model):
 
     def __str__(self):
         return f"{self.key} ({self.language.code})"
+
+
+class LocalizedPromotion(models.Model):
+    """
+    Country-specific promotions shown as animated flyers on the onboarding page.
+    Supports discount percentages, limited-time offers, seasonal campaigns, etc.
+    """
+    PROMOTION_TYPES = [
+        ('discount', 'Discount/Sale'),
+        ('free_course', 'Free Course'),
+        ('bundle', 'Bundle Offer'),
+        ('limited_time', 'Limited Time Offer'),
+        ('seasonal', 'Seasonal Campaign'),
+        ('partnership', 'Partnership Offer'),
+        ('referral', 'Referral Program'),
+        ('other', 'Other'),
+    ]
+
+    title = models.CharField(max_length=200, help_text=_("Promotion title (e.g., '50% Off AI Courses')"))
+    native_title = models.CharField(max_length=200, blank=True, help_text=_("Title in native language"))
+    description = models.TextField(help_text=_("Promotion description and details"))
+    native_description = models.TextField(blank=True, help_text=_("Description in native language"))
+    promotion_type = models.CharField(max_length=50, choices=PROMOTION_TYPES, default='discount')
+
+    image = models.ImageField(upload_to='promotions/', blank=True, null=True,
+                              help_text=_("Upload promotion banner image"))
+    image_url = models.URLField(blank=True, help_text=_("Or provide external image URL"))
+    background_color = models.CharField(max_length=7, default='#FF5722',
+                                        help_text=_("Banner background color (hex code)"))
+    text_color = models.CharField(max_length=7, default='#FFFFFF',
+                                  help_text=_("Text color (hex code)"))
+    icon = models.CharField(max_length=50, blank=True,
+                            help_text=_("Icon/emoji for promotion (e.g., '🎉', '💰', '🎓')"))
+
+    discount_percentage = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True,
+        help_text=_("Discount percentage to apply at checkout (e.g., 20.00 for 20% off)")
+    )
+
+    cta_text = models.CharField(max_length=100, default='Learn More',
+                                help_text=_("Call-to-action button text"))
+    cta_url = models.URLField(blank=True, help_text=_("Link when user clicks the promotion"))
+
+    start_date = models.DateField(help_text=_("Promotion starts on this date"))
+    end_date = models.DateField(help_text=_("Promotion ends on this date"))
+    priority = models.IntegerField(default=0, help_text=_("Higher priority promotions show first (0-100)"))
+
+    show_on_splash = models.BooleanField(default=False, help_text=_("Show on splash screen"))
+    show_on_home = models.BooleanField(default=True, help_text=_("Show on home page"))
+    show_on_onboarding = models.BooleanField(default=True, help_text=_("Show during onboarding"))
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    countries = models.ManyToManyField(
+        Country, related_name='promotions',
+        help_text=_("Countries where this promotion is visible")
+    )
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True,
+        related_name='created_promotions'
+    )
+
+    class Meta:
+        db_table = 'localized_promotions'
+        verbose_name = _("Localized Promotion")
+        verbose_name_plural = _("Localized Promotions")
+        ordering = ['-priority', '-start_date']
+        indexes = [
+            models.Index(fields=['start_date', 'end_date']),
+            models.Index(fields=['-priority']),
+        ]
+
+    def __str__(self):
+        return f"{self.title} ({self.promotion_type})"
+
+    @property
+    def is_currently_active(self):
+        from django.utils import timezone
+        today = timezone.now().date()
+        return self.is_active and self.start_date <= today <= self.end_date
+
+
+class LocalizedAnnouncement(models.Model):
+    """
+    Country-specific announcements shown as pop-ups or banners.
+    """
+    ANNOUNCEMENT_TYPES = [
+        ('info', 'Information'),
+        ('warning', 'Warning'),
+        ('success', 'Success/Good News'),
+        ('update', 'Platform Update'),
+        ('maintenance', 'Maintenance'),
+        ('partnership', 'Partnership Announcement'),
+        ('new_feature', 'New Feature'),
+        ('event', 'Event Announcement'),
+    ]
+
+    title = models.CharField(max_length=200, help_text=_("Announcement title"))
+    native_title = models.CharField(max_length=200, blank=True, help_text=_("Title in native language"))
+    message = models.TextField(help_text=_("Announcement message"))
+    native_message = models.TextField(blank=True, help_text=_("Message in native language"))
+    announcement_type = models.CharField(max_length=50, choices=ANNOUNCEMENT_TYPES, default='info')
+
+    image = models.ImageField(upload_to='announcements/', blank=True, null=True,
+                              help_text=_("Upload announcement banner image"))
+    icon = models.CharField(max_length=50, blank=True,
+                            help_text=_("Icon/emoji (e.g., 'ℹ️', '⚠️', '✅', '📢')"))
+    background_color = models.CharField(max_length=7, default='#2196F3',
+                                        help_text=_("Background color (hex code)"))
+    text_color = models.CharField(max_length=7, default='#FFFFFF',
+                                  help_text=_("Text color (hex code)"))
+
+    action_text = models.CharField(max_length=100, blank=True,
+                                   help_text=_("Optional action button text"))
+    action_url = models.URLField(blank=True, help_text=_("Optional link for action button"))
+
+    start_date = models.DateField(help_text=_("Show announcement starting from this date"))
+    end_date = models.DateField(null=True, blank=True,
+                                help_text=_("Stop showing after this date (leave empty for indefinite)"))
+    priority = models.IntegerField(default=0, help_text=_("Higher priority announcements show first (0-100)"))
+
+    show_on_splash = models.BooleanField(default=False)
+    show_on_onboarding = models.BooleanField(default=True)
+    show_on_home = models.BooleanField(default=True)
+
+    is_dismissible = models.BooleanField(default=True)
+    require_acknowledgment = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    countries = models.ManyToManyField(
+        Country, related_name='announcements', blank=True,
+        help_text=_("Countries where visible (leave empty for all countries)")
+    )
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True,
+        related_name='created_announcements'
+    )
+
+    class Meta:
+        db_table = 'localized_announcements'
+        verbose_name = _("Localized Announcement")
+        verbose_name_plural = _("Localized Announcements")
+        ordering = ['-priority', '-start_date']
+
+    def __str__(self):
+        return f"{self.title} ({self.announcement_type})"

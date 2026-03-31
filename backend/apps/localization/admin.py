@@ -5,7 +5,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
-from .models import Language, Translation, Country, CountryOverride
+from .models import Language, Translation, Country, CountryOverride, LocalizedPromotion
 from apps.frontend_manage.models import AppAppearance  # For theme override preview
 
 
@@ -246,3 +246,101 @@ class CountryOverrideAdmin(admin.ModelAdmin):
         CountryOverride.objects.filter(is_default=True).exclude(id__in=queryset.values_list('id')).update(is_default=False)
         self.message_user(request, f'{count} country override(s) set as default.')
     make_default_override.short_description = "Set selected as default override"
+
+
+@admin.register(LocalizedPromotion)
+class LocalizedPromotionAdmin(admin.ModelAdmin):
+    """
+    Manage country-specific promotions that appear as animated flyers on the onboarding page.
+    """
+    list_display = (
+        'title', 'promotion_type', 'discount_badge', 'countries_list',
+        'date_range', 'priority', 'is_active', 'is_live_now',
+    )
+    list_filter = ('is_active', 'promotion_type', 'show_on_onboarding', 'show_on_home')
+    search_fields = ('title', 'description')
+    filter_horizontal = ('countries',)
+    readonly_fields = ('created_at', 'updated_at', 'preview_card')
+
+    fieldsets = (
+        ("Promotion Content", {
+            'fields': ('title', 'native_title', 'description', 'native_description',
+                       'promotion_type', 'icon'),
+        }),
+        ("Discount", {
+            'fields': ('discount_percentage',),
+            'description': mark_safe(
+                "<strong>Tip:</strong> Set a discount percentage to enable promo pricing in the enrollment modal. "
+                "Leave blank for non-discount promotions (free course, bundle, etc.)."
+            ),
+        }),
+        ("Visuals", {
+            'fields': ('image', 'image_url', 'background_color', 'text_color'),
+        }),
+        ("Call to Action", {
+            'fields': ('cta_text', 'cta_url'),
+        }),
+        ("Schedule & Targeting", {
+            'fields': ('start_date', 'end_date', 'priority', 'countries'),
+        }),
+        ("Placement Flags", {
+            'fields': ('show_on_splash', 'show_on_home', 'show_on_onboarding', 'is_active'),
+        }),
+        ("Preview", {
+            'fields': ('preview_card',),
+            'classes': ('collapse',),
+        }),
+        ("Metadata", {
+            'fields': ('created_by', 'created_at', 'updated_at'),
+            'classes': ('collapse',),
+        }),
+    )
+
+    def discount_badge(self, obj):
+        if obj.discount_percentage:
+            return format_html(
+                '<span style="background:#FF5722;color:#fff;padding:2px 8px;border-radius:12px;font-weight:bold;">'
+                '{}% OFF</span>', int(obj.discount_percentage)
+            )
+        return "—"
+    discount_badge.short_description = "Discount"
+
+    def countries_list(self, obj):
+        codes = list(obj.countries.values_list('code', flat=True)[:5])
+        if not codes:
+            return "All countries"
+        return ", ".join(codes)
+    countries_list.short_description = "Countries"
+
+    def date_range(self, obj):
+        return f"{obj.start_date} → {obj.end_date}"
+    date_range.short_description = "Active Period"
+
+    def is_live_now(self, obj):
+        return obj.is_currently_active
+    is_live_now.boolean = True
+    is_live_now.short_description = "Live Now"
+
+    def preview_card(self, obj):
+        bg = obj.background_color or '#FF5722'
+        fg = obj.text_color or '#FFFFFF'
+        icon = obj.icon or '🎉'
+        discount = f"{int(obj.discount_percentage)}% OFF — " if obj.discount_percentage else ""
+        return mark_safe(f"""
+            <div style="background:{bg};color:{fg};padding:20px;border-radius:16px;max-width:360px;font-family:sans-serif;">
+                <div style="font-size:32px;text-align:center;">{icon}</div>
+                <h3 style="margin:8px 0;text-align:center;">{discount}{obj.title}</h3>
+                <p style="font-size:14px;text-align:center;opacity:0.9;">{obj.description[:100]}...</p>
+                <div style="text-align:center;margin-top:16px;">
+                    <span style="background:rgba(255,255,255,0.25);padding:8px 20px;border-radius:20px;font-weight:bold;">
+                        {obj.cta_text}
+                    </span>
+                </div>
+            </div>
+        """)
+    preview_card.short_description = "Promo Card Preview"
+
+    def save_model(self, request, obj, form, change):
+        if not obj.pk:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)

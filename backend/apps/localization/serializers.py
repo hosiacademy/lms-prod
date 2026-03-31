@@ -10,8 +10,9 @@ Afro-centric Language & Localization serializers.
 """
 
 from rest_framework import serializers
+from django.utils import timezone
 
-from .models import Language, Translation, Country, CountryOverride, State, City
+from .models import Language, Translation, Country, CountryOverride, State, City, LocalizedPromotion
 from apps.frontend_manage.serializers import AppAppearanceSerializer  # For country theme overrides
 
 
@@ -237,6 +238,38 @@ class TranslationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Translation
         fields = ('key', 'value', 'description')
+
+
+# ── Promotion Serializer ───────────────────────────────────────────────────────
+
+class PromotionSerializer(serializers.ModelSerializer):
+    """
+    Public serializer for active localized promotions.
+    Used by Flutter onboarding page to show animated promo flyers.
+    """
+    is_currently_active = serializers.SerializerMethodField()
+    days_remaining = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LocalizedPromotion
+        fields = (
+            'id', 'title', 'native_title', 'description', 'native_description',
+            'promotion_type', 'image_url', 'background_color', 'text_color', 'icon',
+            'discount_percentage', 'cta_text', 'cta_url',
+            'start_date', 'end_date', 'priority',
+            'show_on_splash', 'show_on_home', 'show_on_onboarding',
+            'is_currently_active', 'days_remaining',
+        )
+
+    def get_is_currently_active(self, obj):
+        today = timezone.now().date()
+        return obj.is_active and obj.start_date <= today <= obj.end_date
+
+    def get_days_remaining(self, obj):
+        today = timezone.now().date()
+        if obj.end_date >= today:
+            return (obj.end_date - today).days
+        return 0
 
 
 # ── Master Serializer for Full Localization Config ─────────────────────────────

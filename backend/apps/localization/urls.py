@@ -11,6 +11,7 @@ from .views import (
     LocalizationConfigAPIView,
     LanguageSyncView,
     GreetingAPIView,
+    PromotionListView,
 )
 
 app_name = 'localization'
@@ -27,4 +28,5 @@ urlpatterns = [
     path('config/', LocalizationConfigAPIView.as_view(), name='localization-config'),
     path('sync/', LanguageSyncView.as_view(), name='language-sync'),
     path('greeting/', GreetingAPIView.as_view(), name='greeting'),
+    path('promotions/', PromotionListView.as_view(), name='promotions'),
 ]
