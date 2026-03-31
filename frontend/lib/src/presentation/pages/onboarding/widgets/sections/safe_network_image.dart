@@ -124,6 +124,19 @@ class _AuthenticatedSvgImageState extends State<AuthenticatedSvgImage> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(AuthenticatedSvgImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.originalUrl != widget.originalUrl) {
+      setState(() {
+        _bytes = null;
+        _loading = true;
+        _failed = false;
+      });
+      _load();
+    }
+  }
+
   Future<void> _load() async {
     if (_svgBytesCache.containsKey(widget.originalUrl)) {
       if (mounted) {

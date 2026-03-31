@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../learnerships/learnership_enrollment_page.dart';
 
 /// AI & Blockchain Learnerships Page
-/// Shows ONLY learnerships with category = 'Technical AI'
+/// Shows ONLY learnerships with category = 'AI & Blockchain'
 class AIBlockchainLearnershipsPage extends StatelessWidget {
   const AIBlockchainLearnershipsPage({super.key});
 
@@ -12,7 +12,7 @@ class AIBlockchainLearnershipsPage extends StatelessWidget {
     return LearnershipEnrollmentPage(
       embedMode: true,
       initialSpecialization: null,
-      categoryFilter: 'Technical AI',  // Changed to match backend category
+      categoryFilter: 'AI & Blockchain',  // Must match backend category exactly
     );
   }
 }

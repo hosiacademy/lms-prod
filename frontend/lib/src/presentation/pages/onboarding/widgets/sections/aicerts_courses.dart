@@ -471,7 +471,7 @@ class _ScrollableCourseRowState extends State<_ScrollableCourseRow> {
 
   @override
   Widget build(BuildContext context) {
-    final displayCourses = <Course>[...widget.courses, ...widget.courses, ...widget.courses];
+    final displayCourses = widget.courses;
     final scrollStep = widget.cardWidth + widget.cardSpacing;
 
     return Stack(
@@ -490,6 +490,7 @@ class _ScrollableCourseRowState extends State<_ScrollableCourseRow> {
                 SizedBox(width: widget.cardSpacing),
             itemBuilder: (context, index) {
               return _ModernCourseCard(
+                key: ValueKey('${displayCourses[index].id}_$index'),
                 course: displayCourses[index],
                 onEnroll: () => widget.onEnroll(displayCourses[index]),
                 onTextClicked: widget.onTextClicked,
@@ -553,6 +554,7 @@ class _ModernCourseCard extends StatefulWidget {
   final double cardWidth;
 
   const _ModernCourseCard({
+    super.key,
     required this.course,
     required this.onEnroll,
     this.onTextClicked,
