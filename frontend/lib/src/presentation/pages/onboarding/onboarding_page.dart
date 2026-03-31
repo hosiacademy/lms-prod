@@ -17,6 +17,7 @@ import '../../../core/services/aicerts_service.dart';
 import '../../../data/models/course.dart';
 import 'widgets/sections/learning_pathways_compact.dart';
 import 'widgets/sections/payment_methods_marquee.dart';
+import 'widgets/sections/current_promotions_section.dart';
 import '../../../core/services/cart_service.dart';
 
 import 'widgets/overlays/corporate_overlay.dart';
@@ -539,6 +540,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             _showEnrollmentPage(context, const CombinedMasterclassPage());
                           },
                         ),
+                        const CurrentPromotionsSection(),
                         AICERTSCoursesSection(
                           onTextClicked: _populateAISearch,
                         ),

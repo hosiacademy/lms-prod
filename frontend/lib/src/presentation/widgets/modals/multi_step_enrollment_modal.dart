@@ -124,6 +124,35 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     if (widget.allowPrefill) {
       _prefillFromProfile();
     }
+
+    // Auto-apply AICERTS10 for AICERTS / Custom / Industry enrollments
+    if (_enrollmentType == 'custom_selection' || _enrollmentType == 'industry_training') {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _autoApplyCoupon('AICERTS10'));
+    }
+  }
+
+  /// Silently validates and applies a coupon code without user interaction.
+  Future<void> _autoApplyCoupon(String code) async {
+    try {
+      final response = await ApiClient.post(
+        '/api/v1/payments/coupons/validate/',
+        data: {
+          'code': code,
+          'amount': _baseAmount,
+          'enrollment_type': _enrollmentType,
+          'country': CurrencyService.instance.countryCode ?? 'ZA',
+        },
+      );
+      final validation = CouponValidation.fromJson(response.data as Map<String, dynamic>);
+      if (validation.valid && mounted) {
+        setState(() {
+          _activeCoupon = validation;
+          _couponController.text = code;
+        });
+      }
+    } catch (_) {
+      // Silent fail — auto-apply is best-effort
+    }
   }
 
   Future<void> _prefillFromProfile() async {
@@ -245,6 +274,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       learner.dispose();
     }
 
+    _couponController.dispose();
     CurrencyService.instance.removeListener(_onCurrencyChanged);
     super.dispose();
   }
@@ -565,13 +595,52 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         0.0;
   }
 
-  /// Discounted base amount (applies promo if active)
+  /// Discounted base amount (applies coupon first, then promo if no coupon)
   double get _discountedBaseAmount {
     final base = _baseAmount;
+    // Coupon takes priority
+    if (_activeCoupon != null && _activeCoupon!.valid && _activeCoupon!.discountAmount != null) {
+      return (base - _activeCoupon!.discountAmount!).clamp(0, double.infinity);
+    }
+    // Fallback: legacy promo
     if (_activePromo?.discountPercentage != null && _activePromo!.discountPercentage! > 0) {
       return base * (1 - _activePromo!.discountPercentage! / 100);
     }
     return base;
+  }
+
+  /// Validate a coupon code against the backend
+  Future<void> _validateCoupon() async {
+    final code = _couponController.text.trim().toUpperCase();
+    if (code.isEmpty) return;
+    setState(() { _isCouponValidating = true; _couponError = null; });
+    try {
+      final response = await ApiClient.post(
+        '/api/v1/payments/coupons/validate/',
+        data: {
+          'code': code,
+          'amount': _baseAmount,
+          'enrollment_type': _enrollmentType,
+          'country': CurrencyService.instance.countryCode ?? 'ZA',
+          'email': _learners.isNotEmpty ? _learners.first.emailController.text.trim() : '',
+        },
+      );
+      final validation = CouponValidation.fromJson(response.data as Map<String, dynamic>);
+      setState(() {
+        if (validation.valid) {
+          _activeCoupon = validation;
+          _activePromo = null; // coupon replaces promo
+          _couponError = null;
+        } else {
+          _activeCoupon = null;
+          _couponError = validation.message;
+        }
+      });
+    } catch (e) {
+      setState(() { _couponError = 'Could not validate coupon. Try again.'; });
+    } finally {
+      setState(() => _isCouponValidating = false);
+    }
   }
 
   /// Calculate total amount: discounted base × quantity
@@ -1098,69 +1167,153 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
         const SizedBox(height: 16),
 
-        // ── Promo Banner (shown when a promo is applied) ──────────────────
-        if (_activePromo != null) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.green.shade300),
-            ),
-            child: Row(
-              children: [
-                Text(_activePromo!.icon.isNotEmpty ? _activePromo!.icon : '🎉',
-                    style: const TextStyle(fontSize: 24)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _activePromo!.title,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 14),
-                      ),
-                      if (_activePromo!.discountPercentage != null)
-                        Text(
-                          '${_activePromo!.discountPercentage!.toStringAsFixed(0)}% discount applied!',
-                          style: TextStyle(
-                              color: Colors.green.shade700,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600),
+        // ── Coupon Code Input ─────────────────────────────────────────────
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.outline.withValues(alpha: 0.2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text('🏷️', style: TextStyle(fontSize: 16)),
+                  const SizedBox(width: 8),
+                  Text('Have a coupon code?',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: colors.onSurface)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _couponController,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: InputDecoration(
+                        hintText: 'Enter code (e.g. BLACKFRI30)',
+                        hintStyle: TextStyle(
+                            color: colors.onSurface.withValues(alpha: 0.4),
+                            fontSize: 13),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(
+                              color: colors.outline.withValues(alpha: 0.4)),
                         ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              BorderSide(color: colors.primary, width: 1.5),
+                        ),
+                        filled: true,
+                        fillColor: colors.surface,
+                        suffixIcon: _activeCoupon != null
+                            ? GestureDetector(
+                                onTap: () => setState(() {
+                                  _activeCoupon = null;
+                                  _couponController.clear();
+                                  _couponError = null;
+                                }),
+                                child: const Icon(Icons.close_rounded,
+                                    size: 18, color: Colors.grey),
+                              )
+                            : null,
+                      ),
+                      onSubmitted: (_) => _validateCoupon(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: _isCouponValidating ? null : _validateCoupon,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: _isCouponValidating
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation(Colors.white)),
+                          )
+                        : const Text('Apply',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 13)),
+                  ),
+                ],
+              ),
+              // Error message
+              if (_couponError != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(Icons.error_outline_rounded,
+                        size: 14, color: colors.error),
+                    const SizedBox(width: 6),
+                    Text(_couponError!,
+                        style: TextStyle(color: colors.error, fontSize: 12)),
+                  ],
+                ),
+              ],
+              // Success banner
+              if (_activeCoupon != null && _activeCoupon!.valid) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.green.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.check_circle_rounded,
+                          size: 18, color: Colors.green),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${_activeCoupon!.name} — ${_activeCoupon!.summaryLabel}',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: Colors.green.shade800),
+                            ),
+                            if (_activeCoupon!.daysRemaining != null &&
+                                _activeCoupon!.daysRemaining! > 0)
+                              Text(
+                                'Expires in ${_activeCoupon!.daysRemaining} day(s)',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.green.shade600),
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: () => setState(() => _activePromo = null),
-                  child: Icon(Icons.close_rounded,
-                      size: 18,
-                      color: Colors.green.shade600),
-                ),
               ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-
-        // ── PROMO Button ──────────────────────────────────────────────────
-        Center(
-          child: OutlinedButton.icon(
-            onPressed: _showPromoSheet,
-            icon: const Text('🏷️', style: TextStyle(fontSize: 16)),
-            label: Text(
-              _activePromo != null ? 'Change Promo' : 'APPLY PROMO',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.primary,
-              side: BorderSide(color: colors.primary, width: 1.5),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            ),
+            ],
           ),
         ),
 
@@ -1216,7 +1369,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                             color: colors.onSurface,
                           ),
                         ),
-                        if (_activePromo?.discountPercentage != null) ...[
+                        if (_activeCoupon != null || _activePromo?.discountPercentage != null) ...[
                           // Strikethrough original price
                           Text(
                             CurrencyService.instance
@@ -1234,7 +1387,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
-                            color: _activePromo?.discountPercentage != null
+                            color: (_activeCoupon != null || _activePromo?.discountPercentage != null)
                                 ? Colors.green.shade700
                                 : colors.onSurface,
                           ),

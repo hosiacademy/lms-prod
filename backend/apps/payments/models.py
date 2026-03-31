@@ -2670,6 +2670,7 @@ class CouponPathway(models.TextChoices):
     INDUSTRY_TRAINING = 'industry_training', 'Industry-Based Training'
     AICERTS = 'aicerts', 'AICERTS Courses'
     CUSTOM = 'custom', 'Custom Selection'
+    AICERTS_CUSTOM_INDUSTRY = 'aicerts_custom_industry', 'AICERTS + Custom + Industry Training'
 
 
 class CouponClientType(models.TextChoices):

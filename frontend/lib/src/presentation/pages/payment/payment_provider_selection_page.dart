@@ -172,6 +172,20 @@ class _PaymentProviderSelectionPageState
           'name': 'Cash / In-Person Payment',
           'methods': ['cash', 'bank_transfer'],
           'fees': {'percentage': 0, 'fixed': 0},
+          'description': 'Visit our office to pay. Provisional enrollment created instantly.',
+        });
+      }
+
+      // Only add Card option for Zimbabwe (SmatPay only)
+      // Per session logs (Mar 21, 09:26): "smatpay covers Zimbabwe only"
+      if (detectedCountry.toUpperCase() == 'ZW') {
+        providers.add({
+          'code': 'smatpay_card',
+          'name': 'Card Payment (SmatPay)',
+          'methods': ['card', 'credit_card', 'debit_card'],
+          'fees': {'percentage': 2.5, 'fixed': 0},
+          'description': '🇿🇼 Zimbabwe only - Secure card payment via SmatPay',
+          'country_restriction': 'ZW',
         });
       }
 
@@ -599,6 +613,10 @@ class _PaymentProviderSelectionPageState
 
   // ✅ Horizontal bar with 5 payment category buttons
   Widget _buildPaymentCategoryBar(ThemeData theme, ColorScheme colorScheme) {
+    // Determine detected country for Zimbabwe-only card restriction
+    final detectedCountry = widget.country.toUpperCase();
+    final isZimbabwe = detectedCountry == 'ZW';
+    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -615,11 +633,13 @@ class _PaymentProviderSelectionPageState
             _buildCategoryButton(
               theme: theme,
               icon: Icons.credit_card,
-              label: 'Card Payment',
+              label: isZimbabwe ? 'Card (ZW)' : 'Card',
               category: 'card',
               isSelected: _selectedPaymentCategory == 'card',
-              onTap: () => _loadProvidersForCategory('card'),
+              onTap: isZimbabwe ? () => _loadProvidersForCategory('card') : null,
               colorScheme: colorScheme,
+              disabled: !isZimbabwe,
+              disabledTooltip: 'Card payment via SmatPay is only available for Zimbabwe',
             ),
             _buildCategoryButton(
               theme: theme,
@@ -669,21 +689,23 @@ class _PaymentProviderSelectionPageState
     required String label,
     required String category,
     required bool isSelected,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
     required ColorScheme colorScheme,
+    bool disabled = false,
+    String? disabledTooltip,
   }) {
-    return Expanded(
+    final button = Expanded(
       child: InkWell(
-        onTap: onTap,
+        onTap: disabled ? null : onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 4),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
-            color: isSelected ? colorScheme.primary : colorScheme.surface,
+            color: isSelected ? colorScheme.primary : (disabled ? colorScheme.surfaceContainerHighest : colorScheme.surface),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? colorScheme.primary : colorScheme.outline,
+              color: isSelected ? colorScheme.primary : (disabled ? colorScheme.outline.withOpacity(0.3) : colorScheme.outline),
               width: isSelected ? 2 : 1,
             ),
             boxShadow: isSelected
@@ -701,7 +723,7 @@ class _PaymentProviderSelectionPageState
             children: [
               Icon(
                 icon,
-                color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
+                color: disabled ? colorScheme.onSurface.withOpacity(0.3) : (isSelected ? colorScheme.onPrimary : colorScheme.onSurface),
                 size: 28,
               ),
               const SizedBox(height: 6),
@@ -721,6 +743,7 @@ class _PaymentProviderSelectionPageState
         ),
       ),
     );
+    return button;
   }
 
   Widget _buildProvidersForSelectedCategory(ThemeData theme, ColorScheme colorScheme) {

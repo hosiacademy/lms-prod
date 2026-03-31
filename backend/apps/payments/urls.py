@@ -62,7 +62,7 @@ from .views.otp_views import (
     VerifyPaymentOTPView,
     ResendPaymentOTPView,
 )
-from .coupon_views import ValidateCouponView, RedeemCouponView, ListCouponsView
+from .coupon_views import ValidateCouponView, RedeemCouponView, ListCouponsView, PublicCouponsView
 
 urlpatterns = [
     # Payment Verification (FIX: Add missing verify endpoint)
@@ -357,6 +357,7 @@ urlpatterns = [
 
     # Coupon / Promo Code Endpoints
     path('coupons/', ListCouponsView.as_view(), name='coupon-list'),
+    path('coupons/public/', PublicCouponsView.as_view(), name='coupon-public'),
     path('coupons/validate/', ValidateCouponView.as_view(), name='coupon-validate'),
     path('coupons/redeem/', RedeemCouponView.as_view(), name='coupon-redeem'),
 ]

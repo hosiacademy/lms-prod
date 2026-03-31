@@ -1,5 +1,6 @@
 // lib/src/presentation/widgets/payment/credit_card_payment_form.dart
-// REAL CARD PAYMENT - User enters actual card details
+// CARD PAYMENT - Zimbabwe ONLY via SmatPay
+// Per session logs (Mar 21, 09:26): "smatpay covers Zimbabwe only"
 
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -11,11 +12,11 @@ import '../../../core/theme/app_theme.dart';
 
 class CreditCardPaymentForm extends StatefulWidget {
   final double amount;
-  final String currency; // MUST be local: KES, USD, ZAR - NOT mixed
+  final String currency; // MUST be USD for Zimbabwe
   final String programId;
   final String programType;
   final String reference;
-  final String country;
+  final String country; // Must be 'ZW' for Zimbabwe
   final Map<String, dynamic>? enrollmentPayload;
   final VoidCallback onPaymentSuccess;
   final Function(String error) onPaymentError;
@@ -32,6 +33,26 @@ class CreditCardPaymentForm extends StatefulWidget {
     required this.onPaymentSuccess,
     required this.onPaymentError,
   });
+
+  @override
+  State<CreditCardPaymentForm> createState() => _CreditCardPaymentFormState();
+}
+
+class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
+  final _formKey = GlobalKey<FormState>();
+  final _cardNumberController = TextEditingController();
+  final _expiryController = TextEditingController();
+  final _cvvController = TextEditingController();
+  final _cardHolderController = TextEditingController();
+
+  bool _isLoading = false;
+  String _selectedCardType = 'Unknown';
+
+  @override
+  void initState() {
+    super.initState();
+    _cardNumberController.addListener(_detectCardType);
+  }
 
   @override
   State<CreditCardPaymentForm> createState() => _CreditCardPaymentFormState();
@@ -94,8 +115,14 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
     }
   }
 
-  // THIS IS HOW YOU ACTUALLY PROCESS A CARD PAYMENT
+  // Process card payment via SmatPay (Zimbabwe only)
   Future<void> _processCardPayment() async {
+    // Validate Zimbabwe only
+    if (widget.country.toUpperCase() != 'ZW') {
+      widget.onPaymentError('Card payment via SmatPay is only available for Zimbabwe. Please select EFT or Cash payment.');
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) {
       widget.onPaymentError('Please fill in all card details correctly');
       return;
@@ -170,6 +197,9 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    
+    // Check if Zimbabwe (SmatPay only country)
+    final isZimbabwe = widget.country.toUpperCase() == 'ZW';
 
     return Card(
       elevation: 4,
@@ -181,6 +211,56 @@ class _CreditCardPaymentFormState extends State<CreditCardPaymentForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Zimbabwe-only notice
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: isZimbabwe ? Colors.green.shade50 : Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isZimbabwe ? Colors.green.shade300 : Colors.orange.shade300,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          isZimbabwe ? Icons.check_circle : Icons.warning,
+                          color: isZimbabwe ? Colors.green.shade700 : Colors.orange.shade700,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isZimbabwe 
+                                ? '🇿🇼 SmatPay Card Payment (Zimbabwe Only)'
+                                : '⚠️ Card Payment Not Available',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: isZimbabwe ? Colors.green.shade700 : Colors.orange.shade700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isZimbabwe
+                          ? 'Secure card payment processed via SmatPay. Accepts Visa and Mastercard.'
+                          : 'Card payment via SmatPay is only available for Zimbabwe. Please select EFT or Cash payment.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isZimbabwe ? Colors.green.shade700 : Colors.orange.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              
               // Header
               Row(
                 children: [

@@ -54,7 +54,11 @@ class ValidateCouponView(APIView):
             'learnership': 'learnership',
         }
         mapped = pathway_map.get(enrollment_type, enrollment_type)
-        if coupon.product_pathway != 'all' and coupon.product_pathway != mapped:
+        # Combined pathway: AICERTS + Custom Selection + Industry Training (excludes masterclass & learnership)
+        if coupon.product_pathway == 'aicerts_custom_industry':
+            if mapped not in ('aicerts', 'custom', 'industry_training'):
+                return Response({'valid': False, 'message': 'This coupon applies to AICERTS, Custom Selection, and Industry Training courses only.'})
+        elif coupon.product_pathway != 'all' and coupon.product_pathway != mapped:
             return Response({'valid': False, 'message': f'This coupon is not valid for {enrollment_type} enrollments.'})
 
         # Country check
@@ -181,5 +185,82 @@ class ListCouponsView(APIView):
                 'valid_until': c.valid_until.isoformat(),
                 'is_active': c.is_active,
                 'is_currently_valid': c.is_currently_valid,
+            })
+        return Response(data)
+
+
+_PATHWAY_LABELS = {
+    'all': 'All Courses',
+    'masterclass': 'Masterclasses',
+    'learnership': 'Learnerships',
+    'industry_training': 'Industry Training',
+    'aicerts': 'AICERTS Courses',
+    'custom': 'Custom Selection',
+    'aicerts_custom_industry': 'AICERTS, Custom & Industry Training',
+}
+
+_COUNTRY_NAMES = {
+    'KE': 'Kenya', 'ZA': 'South Africa', 'ZM': 'Zambia',
+    'ZW': 'Zimbabwe', 'NG': 'Nigeria', 'GH': 'Ghana',
+}
+
+
+class PublicCouponsView(APIView):
+    """
+    GET /api/v1/payments/coupons/public/?country=ZA
+    Returns currently active, public-facing coupons for display on the onboarding page.
+    Excludes corporate-only and expired coupons.
+    """
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        from .models import CouponCode, CouponClientType
+        now = timezone.now()
+        country = request.query_params.get('country', '').upper()
+
+        qs = CouponCode.objects.filter(
+            is_active=True,
+            valid_from__lte=now,
+            valid_until__gte=now,
+        ).exclude(
+            client_type=CouponClientType.CORPORATE,
+        ).exclude(
+            client_type=CouponClientType.PRIVATE,
+        ).order_by('valid_until')
+
+        data = []
+        for c in qs:
+            # Skip country-restricted coupons that don't match the user's country
+            if c.country_restriction and country and c.country_restriction != country:
+                continue
+            # Skip if exhausted
+            if c.usage_limit and c.times_used >= c.usage_limit:
+                continue
+
+            days_left = (c.valid_until - now).days
+
+            # Build human-readable discount label
+            if c.discount_type == 'percentage':
+                discount_label = f'{c.discount_value:.0f}% OFF'
+            elif c.discount_type == 'fixed':
+                discount_label = f'${c.discount_value:.0f} OFF'
+            else:
+                discount_label = f'{c.discount_value:.0f}% OFF (max ${c.max_discount_amount})'
+
+            pathway_label = _PATHWAY_LABELS.get(c.product_pathway, c.product_pathway)
+            country_label = _COUNTRY_NAMES.get(c.country_restriction, c.country_restriction) if c.country_restriction else None
+
+            data.append({
+                'id': c.id,
+                'code': c.code,
+                'name': c.name,
+                'description': c.description,
+                'discount_type': c.discount_type,
+                'discount_value': float(c.discount_value),
+                'discount_label': discount_label,
+                'pathway_label': pathway_label,
+                'country_label': country_label,
+                'days_remaining': max(0, days_left),
+                'is_auto_applied': c.product_pathway == 'aicerts_custom_industry',
             })
         return Response(data)
