@@ -182,6 +182,43 @@ class User(AbstractUser):
 
     @property
     def is_admin(self):
+        return self.role_id == 1
+
+
+class UserThemePreference(models.Model):
+    """
+    Stores user theme preferences (light/dark mode).
+    Synced with frontend for persistent theme across devices.
+    """
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='theme_preference',
+        verbose_name=_("User")
+    )
+    theme_mode = models.CharField(
+        max_length=20,
+        default='dark',
+        choices=[
+            ('light', 'Light Mode'),
+            ('dark', 'Dark Mode'),
+            ('system', 'System Default'),
+        ],
+        verbose_name=_("Theme Mode")
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'user_theme_preferences'
+        verbose_name = _("User Theme Preference")
+        verbose_name_plural = _("User Theme Preferences")
+
+    def __str__(self):
+        return f"{self.user.email} - {self.theme_mode}"
+
+    @property
+    def is_admin(self):
         return self.role_id == 1 or self.is_superuser
 
     def is_synced_with_aicerts(self):

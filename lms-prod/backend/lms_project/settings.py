@@ -25,7 +25,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 AICERTS_SSO_BASE_URL = config('AICERTS_SSO_BASE_URL', default='https://learn.aicerts.io/webservice/rest/server.php')
 AICERTS_WSTOKEN = config('AICERTS_WSTOKEN', default='')
 AICERTS_SECRET_KEY = config('AICERTS_SECRET_KEY', default='')
-AICERTS_PARTNER_ID = config('AICERTS_PARTNER_ID', default='', cast=int)
+AICERTS_PARTNER_ID = config('AICERTS_PARTNER_ID', default='0', cast=int)
 
 # Course Data API Configuration
 AICERTS_COURSE_API_BASE_URL = config('AICERTS_COURSE_API_BASE_URL', default='https://www.aicerts.ai/wp-json/aicerts-api/v1')

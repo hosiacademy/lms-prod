@@ -2,11 +2,12 @@
 
 from django.urls import path
 from .views import UserListView, UserCreateView, CheckEmailView
+from .views_profiles import ThemePreferenceView
 from .views_dashboard import (
-    DashboardView, 
-    HrAdminDashboardView, 
+    DashboardView,
+    HrAdminDashboardView,
     PaymentAdminDashboardView,
-    ExecutiveDashboardView, 
+    ExecutiveDashboardView,
     CountryAccessInfoView,
     CountrySelectionView
 )
@@ -14,6 +15,9 @@ from .views_dashboard import (
 app_name = 'users'  # Enables reverse('users:user-list') in templates/code
 
 urlpatterns = [
+    # Theme preference endpoint
+    path('theme/', ThemePreferenceView.as_view(), name='user-theme'),
+
     # Dashboard endpoints with role-based country filtering
     path('dashboard/', DashboardView.as_view(), name='dashboard'),
     path('dashboard/hr-admin/', HrAdminDashboardView.as_view(), name='dashboard-hr-admin'),

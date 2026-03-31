@@ -27,14 +27,14 @@ class AICERTSConfig {
   /// Get this from AICERTS team
   static const String wsToken = String.fromEnvironment(
     'AICERTS_WS_TOKEN',
-    defaultValue: '', // TODO: Set actual token
+    defaultValue: '', // Contact AICERTS for production token
   );
 
   /// Secret Key for HMAC signature generation
   /// Get this from AICERTS team
   static const String secretKey = String.fromEnvironment(
     'AICERTS_SECRET_KEY',
-    defaultValue: '', // TODO: Set actual secret
+    defaultValue: '', // Contact AICERTS for production secret
   );
 
   /// AICERTS LMS Base URL

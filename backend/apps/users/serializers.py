@@ -1,7 +1,7 @@
 # apps/users/serializers.py
 
 from rest_framework import serializers
-from .models import User  # ← Only import the existing User model
+from .models import User, UserThemePreference  # ← Only import the existing User model
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -41,6 +41,16 @@ class UserSerializer(serializers.ModelSerializer):
         role_map = {1: 'Admin', 2: 'Instructor', 3: 'Student'}
         ret['role_name'] = role_map.get(instance.role_id, 'Unknown')
         return ret
+
+
+class UserThemePreferenceSerializer(serializers.ModelSerializer):
+    """
+    Serializer for user theme preferences.
+    """
+    class Meta:
+        model = UserThemePreference
+        fields = ['id', 'theme_mode', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
 
 class UserCreateSerializer(serializers.ModelSerializer):

@@ -4,6 +4,7 @@ Profile API endpoints for LMS
 - List user profiles
 - Get user's own profile
 - Update profile picture
+- User theme preferences
 """
 
 from rest_framework import status
@@ -11,11 +12,67 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.views import APIView
 from django.contrib.auth import get_user_model
-from .serializers import UserSerializer, UserUpdateSerializer
+from .serializers import UserSerializer, UserUpdateSerializer, UserThemePreferenceSerializer
+from .models import UserThemePreference
 from django.db.models import Q
 
 User = get_user_model()
+
+
+class ThemePreferenceView(APIView):
+    """
+    GET /api/v1/user/theme/ - Get current user's theme preference
+    POST /api/v1/user/theme/ - Set current user's theme preference
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get user's theme preference"""
+        try:
+            theme_pref, created = UserThemePreference.objects.get_or_create(
+                user=request.user,
+                defaults={'theme_mode': 'dark'}
+            )
+            serializer = UserThemePreferenceSerializer(theme_pref)
+            return Response(serializer.data)
+        except Exception as e:
+            return Response(
+                {'error': 'Failed to fetch theme preference', 'detail': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def post(self, request):
+        """Set user's theme preference"""
+        try:
+            theme_mode = request.data.get('theme_mode', 'dark')
+            
+            # Validate theme_mode
+            valid_modes = ['light', 'dark', 'system']
+            if theme_mode not in valid_modes:
+                return Response(
+                    {'error': f'Invalid theme_mode. Must be one of: {valid_modes}'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Get or create theme preference
+            theme_pref, created = UserThemePreference.objects.get_or_create(
+                user=request.user,
+                defaults={'theme_mode': theme_mode}
+            )
+
+            if not created:
+                theme_pref.theme_mode = theme_mode
+                theme_pref.save()
+
+            serializer = UserThemePreferenceSerializer(theme_pref)
+            return Response(serializer.data)
+        except Exception as e:
+            return Response(
+                {'error': 'Failed to set theme preference', 'detail': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class ProfilePagination(PageNumberPagination):

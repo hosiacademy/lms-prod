@@ -1,6 +1,7 @@
 // lib/src/core/services/theme_service.dart
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../api/api_client.dart';
 
 /// Theme service for managing app theme (light/dark mode)
 /// Integrates with Django backend for theme persistence
@@ -29,8 +30,8 @@ class ThemeService extends ChangeNotifier {
 
     _isBackendSynced = prefs.getBool(_keyBackendSync) ?? false;
 
-    // TODO: Fetch theme from Django backend if user is authenticated
-    // await _fetchThemeFromBackend();
+    // Fetch theme from Django backend if user is authenticated
+    await _fetchThemeFromBackend();
 
     notifyListeners();
     print('🎨 ThemeService: Initialized with mode: ${_themeMode.name}');
@@ -72,30 +73,26 @@ class ThemeService extends ChangeNotifier {
     try {
       print('🔄 ThemeService: Syncing to backend...');
 
-      // TODO: Replace with actual Django API call
-      // final dio = Dio();
-      // final response = await dio.post(
-      //   'https://your-backend.com/api/user/theme',
-      //   data: {
-      //     'theme_mode': mode.name,
-      //     'updated_at': DateTime.now().toIso8601String(),
-      //   },
-      //   options: Options(
-      //     headers: {'Authorization': 'Bearer $userToken'},
-      //   ),
-      // );
+      // Sync with Django backend API
+      final response = await ApiClient.post(
+        '/api/v1/user/theme/',
+        data: {'theme_mode': mode.name},
+      );
 
-      // Simulate backend sync
-      await Future.delayed(const Duration(milliseconds: 300));
-
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_keyBackendSync, true);
-      _isBackendSynced = true;
-
-      print('✅ ThemeService: Synced to backend (mode: ${mode.name})');
+      if (response.statusCode == 200) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_keyBackendSync, true);
+        _isBackendSynced = true;
+        print('✅ ThemeService: Synced to backend (mode: ${mode.name})');
+      } else {
+        throw Exception('Backend returned status ${response.statusCode}');
+      }
     } catch (e) {
       print('❌ ThemeService: Backend sync failed: $e');
       _isBackendSynced = false;
+      // Still save locally even if backend sync fails
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_keyBackendSync, false);
     }
   }
 
@@ -104,31 +101,28 @@ class ThemeService extends ChangeNotifier {
     try {
       print('📥 ThemeService: Fetching from backend...');
 
-      // TODO: Replace with actual Django API call
-      // final dio = Dio();
-      // final response = await dio.get(
-      //   'https://your-backend.com/api/user/theme',
-      //   options: Options(
-      //     headers: {'Authorization': 'Bearer $userToken'},
-      //   ),
-      // );
-      //
-      // if (response.statusCode == 200) {
-      //   final themeName = response.data['theme_mode'] as String;
-      //   final themeMode = ThemeMode.values.firstWhere(
-      //     (mode) => mode.name == themeName,
-      //     orElse: () => ThemeMode.light,
-      //   );
-      //   _themeMode = themeMode;
-      //   _isBackendSynced = true;
-      //   print('✅ ThemeService: Fetched from backend: ${themeMode.name}');
-      // }
+      final response = await ApiClient.get('/api/v1/user/theme/');
+      if (response.statusCode == 200) {
+        final themeName = response.data['theme_mode'] as String?;
+        if (themeName != null) {
+          final themeMode = ThemeMode.values.firstWhere(
+            (mode) => mode.name == themeName,
+            orElse: () => ThemeMode.dark,
+          );
+          _themeMode = themeMode;
+          _isBackendSynced = true;
 
-      // Simulate backend fetch
-      await Future.delayed(const Duration(milliseconds: 300));
-      print('✅ ThemeService: Backend fetch complete');
+          // Save to local storage
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setInt(_keyThemeMode, themeMode.index);
+          await prefs.setBool(_keyBackendSync, true);
+
+          print('✅ ThemeService: Fetched from backend: ${themeMode.name}');
+        }
+      }
     } catch (e) {
       print('❌ ThemeService: Backend fetch failed: $e');
+      // Continue with local theme if backend fetch fails
     }
   }
 
