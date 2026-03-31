@@ -29,8 +29,11 @@ class AICERTSCoursesSection extends StatefulWidget {
 
 class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
   List<Course> _allCourses = [];
+  List<Course> _filteredCourses = [];
   bool _isLoading = true;
   String? _error;
+  final TextEditingController _filterController = TextEditingController();
+  bool _showFilter = false;
 
   // Card dimensions - MUST be consistent across both rows
   static const double cardWidth = 340.0;
@@ -43,12 +46,36 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
     _loadCourses();
   }
 
+  void _applyFilter(String query) {
+    if (query.isEmpty) {
+      setState(() => _filteredCourses = _allCourses);
+    } else {
+      final lowerQuery = query.toLowerCase();
+      setState(() {
+        _filteredCourses = _allCourses.where((course) {
+          final title = course.displayTitle.toLowerCase();
+          final description = (course.description ?? '').toLowerCase();
+          return title.contains(lowerQuery) || description.contains(lowerQuery);
+        }).toList();
+      });
+    }
+  }
+
+  void _showFilterOverlay() {
+    setState(() => _showFilter = true);
+  }
+
+  void _hideFilterOverlay() {
+    setState(() => _showFilter = false);
+  }
+
   Future<void> _loadCourses() async {
     try {
       final courses = await AICertsService.fetchCourses();
       if (mounted) {
         setState(() {
           _allCourses = courses;
+          _filteredCourses = courses;
           _isLoading = false;
         });
       }
@@ -60,6 +87,12 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
         });
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _filterController.dispose();
+    super.dispose();
   }
 
   void _handleEnroll(Course course) async {
@@ -190,80 +223,155 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
     final edgePadding = _calculateEdgePadding(screenWidth, visibleCount);
 
     // Split courses into two halves for top and bottom rows
-    final midIndex = (_allCourses.length / 2).ceil();
-    final firstHalf = _allCourses.sublist(0, midIndex);
-    final secondHalf = _allCourses.sublist(midIndex);
+    final coursesToDisplay = _filteredCourses.isEmpty ? _allCourses : _filteredCourses;
+    final midIndex = (coursesToDisplay.length / 2).ceil();
+    final firstHalf = coursesToDisplay.sublist(0, midIndex);
+    final secondHalf = coursesToDisplay.sublist(midIndex);
 
-    return Container(
-      padding: const EdgeInsets.only(top: 49, bottom: 64),
-      decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? colors.surface
-            : colors.surfaceContainerHighest.withValues(alpha: 0.3),
-        border: Border(
-          top: BorderSide(color: colors.outline.withValues(alpha: 0.1), width: 1),
-          bottom: BorderSide(color: colors.outline.withValues(alpha: 0.1), width: 1),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header Section
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: screenWidth < 768 ? 20 : 64),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'AICERTS COURSES OFFERED',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: colors.onSurface,
-                    fontSize: screenWidth < 768 ? 28 : 40,
-                    letterSpacing: -1,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Globally recognized self-paced professional certifications',
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: colors.onSurface.withValues(alpha: 0.6),
-                    fontSize: screenWidth < 768 ? 16 : 18,
-                  ),
-                ),
-              ],
+    return Stack(
+      children: [
+        Container(
+          padding: const EdgeInsets.only(top: 49, bottom: 64),
+          decoration: BoxDecoration(
+            color: theme.brightness == Brightness.dark
+                ? colors.surface
+                : colors.surfaceContainerHighest.withValues(alpha: 0.3),
+            border: Border(
+              top: BorderSide(color: colors.outline.withValues(alpha: 0.1), width: 1),
+              bottom: BorderSide(color: colors.outline.withValues(alpha: 0.1), width: 1),
             ),
           ),
-          const SizedBox(height: 48),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header Section
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: screenWidth < 768 ? 20 : 64),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'AICERTS COURSES OFFERED',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: colors.onSurface,
+                              fontSize: screenWidth < 768 ? 28 : 40,
+                              letterSpacing: -1,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Globally recognized self-paced professional certifications',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: colors.onSurface.withValues(alpha: 0.6),
+                              fontSize: screenWidth < 768 ? 16 : 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Filter Button
+                    IconButton(
+                      onPressed: _showFilterOverlay,
+                      icon: const Icon(Icons.filter_alt_rounded),
+                      tooltip: 'Filter courses',
+                      iconSize: 28,
+                      color: colors.primary,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 48),
 
-          // TOP ROW - Scrolls LEFT (reverse order)
-          // Uses same visibleCount and edgePadding as bottom row for perfect alignment
-          _ScrollableCourseRow(
-            courses: firstHalf,
-            scrollLeft: true,
-            onEnroll: _handleEnroll,
-            onTextClicked: widget.onTextClicked,
-            visibleCount: visibleCount,
-            edgePadding: edgePadding,
-            cardWidth: cardWidth,
-            cardSpacing: cardSpacing,
-          ),
-          const SizedBox(height: 32),
+              // TOP ROW - Scrolls LEFT (reverse order)
+              // Uses same visibleCount and edgePadding as bottom row for perfect alignment
+              _ScrollableCourseRow(
+                courses: firstHalf,
+                scrollLeft: true,
+                onEnroll: _handleEnroll,
+                onTextClicked: widget.onTextClicked,
+                visibleCount: visibleCount,
+                edgePadding: edgePadding,
+                cardWidth: cardWidth,
+                cardSpacing: cardSpacing,
+              ),
+              const SizedBox(height: 32),
 
-          // BOTTOM ROW - Scrolls RIGHT
-          // Uses same visibleCount and edgePadding as top row for perfect alignment
-          _ScrollableCourseRow(
-            courses: secondHalf,
-            scrollLeft: false,
-            onEnroll: _handleEnroll,
-            onTextClicked: widget.onTextClicked,
-            visibleCount: visibleCount,
-            edgePadding: edgePadding,
-            cardWidth: cardWidth,
-            cardSpacing: cardSpacing,
+              // BOTTOM ROW - Scrolls RIGHT
+              // Uses same visibleCount and edgePadding as top row for perfect alignment
+              _ScrollableCourseRow(
+                courses: secondHalf,
+                scrollLeft: false,
+                onEnroll: _handleEnroll,
+                onTextClicked: widget.onTextClicked,
+                visibleCount: visibleCount,
+                edgePadding: edgePadding,
+                cardWidth: cardWidth,
+                cardSpacing: cardSpacing,
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        // Filter Overlay
+        if (_showFilter)
+          Container(
+            color: colors.surface.withValues(alpha: 0.95),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: screenWidth < 768 ? 20 : 64),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 49),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _filterController,
+                          decoration: InputDecoration(
+                            hintText: 'Search courses by name or description...',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: IconButton(
+                              icon: const Icon(Icons.clear_rounded),
+                              onPressed: () {
+                                _filterController.clear();
+                                _applyFilter('');
+                              },
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            filled: true,
+                            fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
+                          ),
+                          onChanged: _applyFilter,
+                          autofocus: true,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      IconButton(
+                        onPressed: _hideFilterOverlay,
+                        icon: const Icon(Icons.close_rounded),
+                        iconSize: 28,
+                        color: colors.onSurface,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '${_filteredCourses.length} of ${_allCourses.length} courses',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

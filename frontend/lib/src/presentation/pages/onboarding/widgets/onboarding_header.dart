@@ -937,7 +937,7 @@ class _ConciergeButtonState extends State<_ConciergeButton> {
               Icon(
                 widget.isOpen
                     ? Icons.close_rounded
-                    : ((widget.isMobile && !_hovered) ? Icons.psychology_rounded : Icons.support_agent_rounded),
+                    : Icons.auto_awesome,
                 color: Colors.white,
                 size: 18,
               ),

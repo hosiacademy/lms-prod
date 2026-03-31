@@ -39,16 +39,16 @@ class TestimonialSection extends StatelessWidget {
                     Expanded(
                         child: _buildTestimonialCard(
                             context,
-                            'Thabo Mokoena',
-                            'Software Developer',
-                            'The masterclass gave me the practical skills I needed to secure a remote role. The mentorship was invaluable!')),
+                            'Chioma Okonkwo',
+                            'Data Scientist',
+                            'Hosi Academy\'s curriculum is perfectly tailored for the African tech market. I went from novice to hired in 6 months.')),
                     const SizedBox(width: 24),
                     Expanded(
                         child: _buildTestimonialCard(
                             context,
-                            'Chioma Okonkwo',
-                            'Data Scientist',
-                            'Hosi Academy\'s curriculum is perfectly tailored for the African tech market. I went from novice to hired in 6 months.')),
+                            'Thabo Mokoena',
+                            'Software Developer',
+                            'The masterclass gave me the practical skills I needed to secure a remote role. The mentorship was invaluable!')),
                     const SizedBox(width: 24),
                     Expanded(
                         child: _buildTestimonialCard(
@@ -63,15 +63,15 @@ class TestimonialSection extends StatelessWidget {
                   children: [
                     _buildTestimonialCard(
                         context,
-                        'Thabo Mokoena',
-                        'Software Developer',
-                        'The masterclass gave me the practical skills I needed to secure a remote role. The mentorship was invaluable!'),
-                    const SizedBox(height: 24),
-                    _buildTestimonialCard(
-                        context,
                         'Chioma Okonkwo',
                         'Data Scientist',
                         'Hosi Academy\'s curriculum is perfectly tailored for the African tech market. I went from novice to hired in 6 months.'),
+                    const SizedBox(height: 24),
+                    _buildTestimonialCard(
+                        context,
+                        'Thabo Mokoena',
+                        'Software Developer',
+                        'The masterclass gave me the practical skills I needed to secure a remote role. The mentorship was invaluable!'),
                   ],
                 );
               }
@@ -83,8 +83,8 @@ class TestimonialSection extends StatelessWidget {
   }
 
   static const _avatarAssets = {
-    'Thabo Mokoena': 'assets/images/testimonials/ad54.jpeg',
-    'Chioma Okonkwo': 'assets/images/testimonials/ad13.jpeg',
+    'Chioma Okonkwo': 'assets/images/testimonials/ad54.jpeg',
+    'Thabo Mokoena': 'assets/images/testimonials/ad13.jpeg',
     'Kwame Mensah': 'assets/images/testimonials/ghana.jpeg',
   };
 
