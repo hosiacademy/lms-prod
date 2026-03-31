@@ -1055,24 +1055,15 @@ class _LearnershipCardState extends State<_LearnershipCard> {
                               fontSize: 9,
                             ),
                           ),
-                          if (learnership.priceUsd != null &&
-                              learnership.priceUsd! > 0) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              height: 10,
-                              width: 1,
-                              color: colors.outline.withValues(alpha: 0.2),
+                          // Display price in local currency (not USD)
+                          Text(
+                            learnership.formattedPrice,
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10,
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              CurrencyService.instance.formatUSDAmount(learnership.priceUsd!),
-                              style: TextStyle(
-                                color: colors.primary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ],
+                          ),
                         ],
                       ),
                     ),

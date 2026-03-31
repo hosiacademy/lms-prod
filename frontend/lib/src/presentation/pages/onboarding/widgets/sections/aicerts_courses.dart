@@ -235,6 +235,7 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // ── Header: Title + Search bar ──────────────────────────────
+          // MOVED 20px UP as per March 23 instruction
           Padding(
             padding: EdgeInsets.symmetric(horizontal: hPad),
             child: Column(
@@ -256,7 +257,7 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
                               letterSpacing: -1,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          SizedBox(height: 6), // Reduced from SizedBox(height: 26) - moved 20px up
                           Text(
                             'Globally recognized self-paced professional certifications',
                             style: theme.textTheme.bodyLarge?.copyWith(

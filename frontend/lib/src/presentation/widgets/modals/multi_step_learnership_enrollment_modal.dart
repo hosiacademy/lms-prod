@@ -177,27 +177,31 @@ class _MultiStepLearnershipEnrollmentModalState
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(16),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 900, maxHeight: 950),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          children: [
-            _buildHeader(theme, colors),
-            _buildProgressIndicator(colors),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: _buildStepContent(theme, colors),
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(), // Dismiss keyboard on tap outside
+      behavior: HitTestBehavior.translucent,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 900, maxHeight: 950),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: [
+              _buildHeader(theme, colors),
+              _buildProgressIndicator(colors),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: _buildStepContent(theme, colors),
+                ),
               ),
-            ),
-            _buildNavigationButtons(colors),
-          ],
+              _buildNavigationButtons(colors),
+            ],
+          ),
         ),
       ),
     );
