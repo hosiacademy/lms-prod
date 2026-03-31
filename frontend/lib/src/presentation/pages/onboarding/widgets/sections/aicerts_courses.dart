@@ -731,24 +731,6 @@ class _ModernCourseCardState extends State<_ModernCourseCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title — tappable to open concierge prompt
-                    GestureDetector(
-                      onTap: () => widget.onTextClicked?.call(
-                          'Explain the ${widget.course.displayTitle} certification'),
-                      child: Text(
-                        widget.course.displayTitle,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          color: colors.onSurface,
-                          height: 1.2,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-
                     // Description — no repeated title
                     Expanded(
                       child: Text(
