@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../constants/environment.dart';
+import '../config/environment.dart';
 import '../../data/models/promotion.dart';
 
 class PromotionService {
