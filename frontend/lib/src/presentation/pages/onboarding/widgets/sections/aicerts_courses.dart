@@ -33,7 +33,6 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
   bool _isLoading = true;
   String? _error;
   final TextEditingController _filterController = TextEditingController();
-  bool _showFilter = false;
 
   // Card dimensions - MUST be consistent across both rows
   static const double cardWidth = 340.0;
@@ -59,14 +58,6 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
         }).toList();
       });
     }
-  }
-
-  void _showFilterOverlay() {
-    setState(() => _showFilter = true);
-  }
-
-  void _hideFilterOverlay() {
-    setState(() => _showFilter = false);
   }
 
   Future<void> _loadCourses() async {
@@ -206,6 +197,7 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final screenWidth = MediaQuery.of(context).size.width;
+    final hPad = screenWidth < 768 ? 20.0 : 64.0;
 
     if (_isLoading) {
       return const SizedBox(
@@ -218,37 +210,38 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
       return const SizedBox.shrink();
     }
 
-    // Calculate visible count ONCE for both rows - ensures perfect alignment
     final visibleCount = _calculateVisibleCount(screenWidth);
     final edgePadding = _calculateEdgePadding(screenWidth, visibleCount);
 
-    // Split courses into two halves for top and bottom rows
-    final coursesToDisplay = _filteredCourses.isEmpty ? _allCourses : _filteredCourses;
+    final coursesToDisplay = _filteredCourses.isEmpty && _filterController.text.isEmpty
+        ? _allCourses
+        : _filteredCourses;
     final midIndex = (coursesToDisplay.length / 2).ceil();
-    final firstHalf = coursesToDisplay.sublist(0, midIndex);
-    final secondHalf = coursesToDisplay.sublist(midIndex);
+    final firstHalf = coursesToDisplay.isEmpty ? <Course>[] : coursesToDisplay.sublist(0, midIndex);
+    final secondHalf = coursesToDisplay.isEmpty ? <Course>[] : coursesToDisplay.sublist(midIndex);
 
-    return Stack(
-      children: [
-        Container(
-          padding: const EdgeInsets.only(top: 49, bottom: 64),
-          decoration: BoxDecoration(
-            color: theme.brightness == Brightness.dark
-                ? colors.surface
-                : colors.surfaceContainerHighest.withValues(alpha: 0.3),
-            border: Border(
-              top: BorderSide(color: colors.outline.withValues(alpha: 0.1), width: 1),
-              bottom: BorderSide(color: colors.outline.withValues(alpha: 0.1), width: 1),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header Section
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: screenWidth < 768 ? 20 : 64),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      padding: const EdgeInsets.only(top: 40, bottom: 64),
+      decoration: BoxDecoration(
+        color: theme.brightness == Brightness.dark
+            ? colors.surface
+            : colors.surfaceContainerHighest.withValues(alpha: 0.3),
+        border: Border(
+          top: BorderSide(color: colors.outline.withValues(alpha: 0.1), width: 1),
+          bottom: BorderSide(color: colors.outline.withValues(alpha: 0.1), width: 1),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Header: Title + Search bar ──────────────────────────────
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
                       child: Column(
@@ -259,119 +252,170 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               color: colors.onSurface,
-                              fontSize: screenWidth < 768 ? 28 : 40,
+                              fontSize: screenWidth < 768 ? 26 : 38,
                               letterSpacing: -1,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 6),
                           Text(
                             'Globally recognized self-paced professional certifications',
                             style: theme.textTheme.bodyLarge?.copyWith(
                               color: colors.onSurface.withValues(alpha: 0.6),
-                              fontSize: screenWidth < 768 ? 16 : 18,
+                              fontSize: screenWidth < 768 ? 14 : 16,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    // Filter Button
-                    IconButton(
-                      onPressed: _showFilterOverlay,
-                      icon: const Icon(Icons.filter_alt_rounded),
-                      tooltip: 'Filter courses',
-                      iconSize: 28,
-                      color: colors.primary,
+                    // Course count badge
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '${coursesToDisplay.length} courses',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: colors.primary,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 48),
-
-              // TOP ROW - Scrolls LEFT (reverse order)
-              // Uses same visibleCount and edgePadding as bottom row for perfect alignment
-              _ScrollableCourseRow(
-                courses: firstHalf,
-                scrollLeft: true,
-                onEnroll: _handleEnroll,
-                onTextClicked: widget.onTextClicked,
-                visibleCount: visibleCount,
-                edgePadding: edgePadding,
-                cardWidth: cardWidth,
-                cardSpacing: cardSpacing,
-              ),
-              const SizedBox(height: 32),
-
-              // BOTTOM ROW - Scrolls RIGHT
-              // Uses same visibleCount and edgePadding as top row for perfect alignment
-              _ScrollableCourseRow(
-                courses: secondHalf,
-                scrollLeft: false,
-                onEnroll: _handleEnroll,
-                onTextClicked: widget.onTextClicked,
-                visibleCount: visibleCount,
-                edgePadding: edgePadding,
-                cardWidth: cardWidth,
-                cardSpacing: cardSpacing,
-              ),
-            ],
-          ),
-        ),
-        // Filter Overlay
-        if (_showFilter)
-          Container(
-            color: colors.surface.withValues(alpha: 0.95),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: screenWidth < 768 ? 20 : 64),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 49),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _filterController,
-                          decoration: InputDecoration(
-                            hintText: 'Search courses by name or description...',
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            suffixIcon: IconButton(
-                              icon: const Icon(Icons.clear_rounded),
-                              onPressed: () {
-                                _filterController.clear();
-                                _applyFilter('');
-                              },
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            filled: true,
-                            fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
-                          ),
-                          onChanged: _applyFilter,
-                          autofocus: true,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      IconButton(
-                        onPressed: _hideFilterOverlay,
-                        icon: const Icon(Icons.close_rounded),
-                        iconSize: 28,
-                        color: colors.onSurface,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '${_filteredCourses.length} of ${_allCourses.length} courses',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurface.withValues(alpha: 0.6),
+                const SizedBox(height: 16),
+                // ── Visible search bar ──────────────────────────────
+                TextField(
+                  controller: _filterController,
+                  decoration: InputDecoration(
+                    hintText: 'Search AICERTS courses by name or topic...',
+                    hintStyle: TextStyle(color: colors.onSurface.withValues(alpha: 0.45), fontSize: 14),
+                    prefixIcon: Icon(Icons.search_rounded, color: colors.primary, size: 20),
+                    suffixIcon: _filterController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            onPressed: () {
+                              _filterController.clear();
+                              _applyFilter('');
+                            },
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide(color: colors.outline.withValues(alpha: 0.3)),
                     ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide(color: colors.outline.withValues(alpha: 0.3)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide(color: colors.primary, width: 1.5),
+                    ),
+                    filled: true,
+                    fillColor: colors.surface,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    isDense: true,
                   ),
-                ],
-              ),
+                  onChanged: _applyFilter,
+                ),
+              ],
             ),
           ),
-      ],
+          const SizedBox(height: 20),
+
+          // ── 4 Partnership advantages — sleek horizontal chips ──────
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPad),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                _AdvantageChip(
+                  icon: Icons.verified_rounded,
+                  label: 'Globally Recognised Certs',
+                  color: colors.primary,
+                ),
+                _AdvantageChip(
+                  icon: Icons.bolt_rounded,
+                  label: 'Self-Paced Learning',
+                  color: const Color(0xFF8C4928),
+                ),
+                _AdvantageChip(
+                  icon: Icons.public_rounded,
+                  label: 'Africa-Focused Content',
+                  color: const Color(0xFF2E7D32),
+                ),
+                _AdvantageChip(
+                  icon: Icons.workspace_premium_rounded,
+                  label: 'Industry-Validated Skills',
+                  color: const Color(0xFFF79150),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 32),
+
+          // ── TOP ROW — scrolls left ──────────────────────────────────
+          _ScrollableCourseRow(
+            courses: firstHalf,
+            scrollLeft: true,
+            onEnroll: _handleEnroll,
+            onTextClicked: widget.onTextClicked,
+            visibleCount: visibleCount,
+            edgePadding: edgePadding,
+            cardWidth: cardWidth,
+            cardSpacing: cardSpacing,
+          ),
+          const SizedBox(height: 28),
+
+          // ── BOTTOM ROW — scrolls right ─────────────────────────────
+          _ScrollableCourseRow(
+            courses: secondHalf,
+            scrollLeft: false,
+            onEnroll: _handleEnroll,
+            onTextClicked: widget.onTextClicked,
+            visibleCount: visibleCount,
+            edgePadding: edgePadding,
+            cardWidth: cardWidth,
+            cardSpacing: cardSpacing,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sleek partnership advantage chip
+class _AdvantageChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _AdvantageChip({required this.icon, required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -406,6 +450,18 @@ class _ScrollableCourseRow extends StatefulWidget {
 class _ScrollableCourseRowState extends State<_ScrollableCourseRow> {
   final ScrollController _scrollController = ScrollController();
 
+  void _scroll(double delta) {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final target = (_scrollController.offset + delta)
+        .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeInOut,
+    );
+  }
+
   @override
   void dispose() {
     _scrollController.dispose();
@@ -414,28 +470,76 @@ class _ScrollableCourseRowState extends State<_ScrollableCourseRow> {
 
   @override
   Widget build(BuildContext context) {
-    // Triple the courses for infinite scroll effect
     final displayCourses = <Course>[...widget.courses, ...widget.courses, ...widget.courses];
+    final scrollStep = widget.cardWidth + widget.cardSpacing;
 
-    return SizedBox(
-      height: 480,
-      child: ListView.separated(
-        controller: _scrollController,
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        reverse: widget.scrollLeft,
-        padding: EdgeInsets.symmetric(horizontal: widget.edgePadding.clamp(0, double.infinity)),
-        itemCount: displayCourses.length,
-        separatorBuilder: (context, index) => SizedBox(width: widget.cardSpacing),
-        itemBuilder: (context, index) {
-          return _ModernCourseCard(
-            course: displayCourses[index],
-            onEnroll: () => widget.onEnroll(displayCourses[index]),
-            onTextClicked: widget.onTextClicked,
-            cardWidth: widget.cardWidth,
-          );
-        },
-      ),
+    return Stack(
+      children: [
+        SizedBox(
+          height: 480,
+          child: ListView.separated(
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            reverse: widget.scrollLeft,
+            padding: EdgeInsets.symmetric(
+                horizontal: widget.edgePadding.clamp(0, double.infinity)),
+            itemCount: displayCourses.length,
+            separatorBuilder: (context, index) =>
+                SizedBox(width: widget.cardSpacing),
+            itemBuilder: (context, index) {
+              return _ModernCourseCard(
+                course: displayCourses[index],
+                onEnroll: () => widget.onEnroll(displayCourses[index]),
+                onTextClicked: widget.onTextClicked,
+                cardWidth: widget.cardWidth,
+              );
+            },
+          ),
+        ),
+
+        // ── Left navigation arrow ───────────────────────────────────
+        Positioned(
+          left: 4,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => _scroll(-scrollStep),
+                child: const Icon(
+                  Icons.chevron_left_rounded,
+                  size: 52,
+                  color: Colors.white,
+                  shadows: [Shadow(color: Colors.black54, blurRadius: 10)],
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // ── Right navigation arrow ──────────────────────────────────
+        Positioned(
+          right: 4,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => _scroll(scrollStep),
+                child: const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 52,
+                  color: Colors.white,
+                  shadows: [Shadow(color: Colors.black54, blurRadius: 10)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -541,8 +645,23 @@ class _ModernCourseCardState extends State<_ModernCourseCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final cardHeight = 480.0;
-    final imageHeight = 200.0;
+    const cardHeight = 480.0;
+    const imageHeight = 288.0; // 60% of card height
+
+    // Strip repeated course title from description
+    String description =
+        widget.course.description ?? 'Self-paced industry certification.';
+    final titleLower = widget.course.displayTitle.toLowerCase().trim();
+    if (description.toLowerCase().trimLeft().startsWith(titleLower)) {
+      description = description.substring(widget.course.displayTitle.length).trimLeft();
+    }
+    if (description.isEmpty) description = 'Self-paced industry certification.';
+
+    // Price — use localPrice if available, otherwise convert USD
+    final priceText = widget.course.localPrice ??
+        (widget.course.price != null
+            ? CurrencyService.instance.formatUSDAmount(widget.course.price!)
+            : null);
 
     return SizedBox(
       width: widget.cardWidth,
@@ -564,38 +683,62 @@ class _ModernCourseCardState extends State<_ModernCourseCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image Block with certificate badge overlay
+            // ── Image — 60% of card, price badge floating on it ────
             SizedBox(
               width: widget.cardWidth,
               height: imageHeight,
-              child: AICERTSCourseCardImage(
-                featureImageUrl: widget.course.featureImageUrl,
-                certificateBadgeUrl: widget.course.certificateBadgeUrl,
-                width: widget.cardWidth,
-                height: imageHeight,
-                showBadge: true,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AICERTSCourseCardImage(
+                    featureImageUrl: widget.course.featureImageUrl,
+                    certificateBadgeUrl: widget.course.certificateBadgeUrl,
+                    width: widget.cardWidth,
+                    height: imageHeight,
+                    showBadge: true,
+                  ),
+                  // Price floating bottom-left on image
+                  if (priceText != null)
+                    Positioned(
+                      bottom: 10,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          priceText,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
 
-            // Content
+            // ── Content — remaining 40% ─────────────────────────────
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Title — tappable to open concierge prompt
                     GestureDetector(
-                      onTap: () {
-                        if (widget.onTextClicked != null) {
-                          widget.onTextClicked!(
-                              'Explain the ${widget.course.displayTitle} certification');
-                        }
-                      },
+                      onTap: () => widget.onTextClicked?.call(
+                          'Explain the ${widget.course.displayTitle} certification'),
                       child: Text(
                         widget.course.displayTitle,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 18,
+                          fontSize: 14,
                           color: colors.onSurface,
                           height: 1.2,
                         ),
@@ -603,21 +746,24 @@ class _ModernCourseCardState extends State<_ModernCourseCard> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 5),
+
+                    // Description — no repeated title
                     Expanded(
                       child: Text(
-                        widget.course.description ?? 'Self-paced industry certification.',
+                        description,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.onSurface.withValues(alpha: 0.6),
-                          height: 1.5,
+                          height: 1.4,
+                          fontSize: 11,
                         ),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 6),
 
-                    // Meta Info
+                    // Meta chips
                     Row(
                       children: [
                         _MetaChip(
@@ -625,7 +771,7 @@ class _ModernCourseCardState extends State<_ModernCourseCard> {
                           label: 'Professional',
                           colors: colors,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         _MetaChip(
                           icon: Icons.timer_outlined,
                           label: 'Self-Paced',
@@ -633,72 +779,67 @@ class _ModernCourseCardState extends State<_ModernCourseCard> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 8),
 
-                    // Pricing & CTA
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    // ── CTA — horizontal: Add to Cart | Enroll Now ──
+                    Row(
                       children: [
-                        // Add to Cart button
-                        SizedBox(
-                          width: double.infinity,
+                        Expanded(
                           child: ElevatedButton(
-                            onPressed: _isAddingToCart ? null : _handleAddToCart,
+                            onPressed:
+                                _isAddingToCart ? null : _handleAddToCart,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: colors.primary,
                               foregroundColor: colors.onPrimary,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 24, vertical: 12),
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 9),
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12)),
+                                  borderRadius: BorderRadius.circular(10)),
                               elevation: 0,
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_isAddingToCart)
-                                  const SizedBox(
-                                    width: 18,
-                                    height: 18,
+                            child: _isAddingToCart
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                          Colors.white),
+                                      valueColor:
+                                          AlwaysStoppedAnimation<Color>(
+                                              Colors.white),
                                     ),
                                   )
-                                else
-                                  const Icon(Icons.shopping_cart_rounded,
-                                      size: 18),
-                                if (!_isAddingToCart) const SizedBox(width: 8),
-                                if (!_isAddingToCart)
-                                  const Text(
-                                    'Add to Cart',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.bold),
+                                : const Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.shopping_cart_rounded,
+                                          size: 13),
+                                      SizedBox(width: 4),
+                                      Text('Add to Cart',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold)),
+                                    ],
                                   ),
-                              ],
-                            ),
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        // Enroll Now button (redirects to Custom Selection)
-                        SizedBox(
-                          width: double.infinity,
+                        const SizedBox(width: 7),
+                        Expanded(
                           child: OutlinedButton(
                             onPressed: widget.onEnroll,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: colors.primary,
                               side: BorderSide(color: colors.primary),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 24, vertical: 12),
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 9),
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12)),
+                                  borderRadius: BorderRadius.circular(10)),
                             ),
-                            child: const Text(
-                              'Enroll Now',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
+                            child: const Text('Enroll Now',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold)),
                           ),
                         ),
                       ],

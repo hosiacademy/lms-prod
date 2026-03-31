@@ -126,7 +126,7 @@ class LearningPathwaysCompact extends StatelessWidget {
                 return MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: Tooltip(
-                    message: 'Click to navigate to $pathway.title',
+                    message: 'Click to navigate to ${pathway.title}',
                     child: GestureDetector(
                       onTap: () => onPathSelected(pathway.route),
                       child: AnimatedContainer(

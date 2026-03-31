@@ -538,11 +538,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         AICERTSCoursesSection(
                           onTextClicked: _populateAISearch,
                         ),
-                        const SizedBox(height: 64),
+                        const SizedBox(height: 10),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Text(
-                            'Learning Pathways',
+                            'Click to navigate to learning pathway',
                             style: textTheme.headlineMedium?.copyWith(
                               color: colorScheme.onSurface,
                               fontWeight: FontWeight.w800,
