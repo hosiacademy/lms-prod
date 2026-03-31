@@ -8,7 +8,7 @@ import django.db.models.deletion
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('users', '0020_alter_user_country_alter_user_state_and_more'),
+        ('users', '0013_alter_user_hourly_rate'),
     ]
 
     operations = [
