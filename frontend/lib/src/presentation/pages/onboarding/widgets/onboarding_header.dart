@@ -7,7 +7,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/services/cart_service.dart';
 import 'animated_training_menu.dart';
 import 'dart:async';
-import 'dart:html' as html;
 import '../../../../core/services/concierge_manager.dart';
 
 class OnboardingHeader extends StatefulWidget {
@@ -41,28 +40,8 @@ class OnboardingHeader extends StatefulWidget {
 }
 
 class _OnboardingHeaderState extends State<OnboardingHeader> {
-  static const String _conciergeUrl = '/concierge/';
-  static const String _iframeId = 'hosi-widget-frame';
-  static const double _panelWidth = 380.0;
-
-  final GlobalKey _buttonKey = GlobalKey();
-  StreamSubscription<html.MessageEvent>? _aiCloseSubscription;
-  bool _conciergeOpen = false;
   int _cartCount = 0;
   StreamSubscription<int>? _cartCountSubscription;
-
-  void _setupAICloseListener() {
-    if (!kIsWeb) return;
-    _aiCloseSubscription = html.window.onMessage.listen((event) {
-      if (event.data is Map) {
-        final data = event.data as Map;
-        if (data['type'] == 'ai-closed' && mounted) {
-          _removeIframe();
-          setState(() => _conciergeOpen = false);
-        }
-      }
-    });
-  }
 
   void _setupCartListener() {
     _cartCountSubscription = cartService.cartCountStream.listen((count) {
@@ -74,42 +53,17 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
     setState(() => _cartCount = cartService.itemCount);
   }
 
-  void _removeIframe() => ConciergeManager.closeAny();
-
-  /// Returns the screen rect of the button, or null if not yet laid out.
-  Rect? _buttonRect() {
-    final box =
-        _buttonKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return null;
-    final pos = box.localToGlobal(Offset.zero);
-    return pos & box.size;
-  }
-
-  void _toggleConcierge() {
-    if (!kIsWeb) return;
-
-    final existing =
-        html.document.getElementById(_iframeId) as html.IFrameElement?;
-
-    final rect = _buttonRect();
-    if (rect == null) return;
-    ConciergeManager.toggle(buttonRect: rect);
-    if (mounted) setState(() => _conciergeOpen = ConciergeManager.isOpen.value);
-  }
-
   @override
   void initState() {
     super.initState();
-    _setupAICloseListener();
     _setupCartListener();
   }
 
   @override
   void dispose() {
-    _aiCloseSubscription?.cancel();
     _cartCountSubscription?.cancel();
-    // Remove the iframe when this page/header is torn down (route change).
-    if (kIsWeb) _removeIframe();
+    // Close concierge when navigating away from the onboarding page.
+    if (kIsWeb) ConciergeManager.closeAny();
     super.dispose();
   }
 
@@ -145,7 +99,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Left - Logo + Africa map + Concierge button
+                      // Left - Logo + Africa map
                       Row(
                         children: [
                           Image.asset(
@@ -166,20 +120,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                               height: 45,
                               fit: BoxFit.contain,
                             ),
-                            const SizedBox(width: 16),
                           ],
-
-                          // Academy Concierge — direct toggle, 30px from logo
-                          SizedBox(width: isMobile ? 8 : 14),
-                          SizedBox(
-                            key: _buttonKey,
-                            child: _ConciergeButton(
-                              onTap: _toggleConcierge,
-                              isMobile: isMobile,
-                              isNarrow: isNarrowScreen,
-                              isOpen: _conciergeOpen,
-                            ),
-                          ),
                         ],
                       ),
 
@@ -873,98 +814,4 @@ class _MenuOption {
   _MenuOption(this.label, this.onTap);
 }
 
-/// Direct Concierge toggle button — no intermediate AI panel
-class _ConciergeButton extends StatefulWidget {
-  final VoidCallback onTap;
-  final bool isMobile;
-  final bool isNarrow;
-  final bool isOpen;
 
-  const _ConciergeButton({
-    required this.onTap,
-    required this.isMobile,
-    required this.isNarrow,
-    required this.isOpen,
-  });
-
-  @override
-  State<_ConciergeButton> createState() => _ConciergeButtonState();
-}
-
-class _ConciergeButtonState extends State<_ConciergeButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = widget.isOpen || _hovered;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.isMobile ? 10 : 14,
-            vertical: widget.isMobile ? 7 : 9,
-          ),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: active
-                  ? [AppTheme.hosiBrown, AppTheme.hosiPeach]
-                  : [
-                      AppTheme.hosiMidnight,
-                      AppTheme.hosiBrown.withValues(alpha: 0.85)
-                    ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: active
-                ? [
-                    BoxShadow(
-                      color: AppTheme.hosiPeach.withValues(alpha: 0.35),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    )
-                  ]
-                : [],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              widget.isOpen
-                  ? const Icon(Icons.close_rounded, color: Colors.white, size: 18)
-                  : Image.asset(
-                      'assets/images/Lms.png',
-                      width: 22,
-                      height: 22,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-                    ),
-              if (!widget.isMobile || _hovered) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    widget.isOpen
-                        ? 'Close Concierge'
-                        : 'Click to open Hosi Academy AI Concierge',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

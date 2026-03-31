@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'widgets/onboarding_header.dart';
-import 'widgets/partnership_marquee.dart';
 import 'widgets/login_side_sheet.dart';
 import 'widgets/sections/benefits_grid.dart';
 import 'widgets/sections/statistics_section.dart';
@@ -519,10 +518,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   onCartPressed: _toggleCartPanel,
                   onPathwaysTap: scrollToPathways,
                 ),
-                // Masterclass Marquee - Always visible as constant feature
-                PartnershipMarquee(
-                  onEnrollTap: () => _navigateToEnrollment('/enroll/corporate'),
-                ),
                 Expanded(
                   child: SingleChildScrollView(
                     controller: _scrollController,
@@ -995,13 +990,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 child: _ConciergeFab(
                   isOpen: isOpen,
                   collapsed: _fabCollapsed,
-                  onTap: () {
-                    final box = context.findRenderObject() as RenderBox?;
-                    final rect = box != null
-                        ? box.localToGlobal(Offset.zero) & box.size
-                        : const Rect.fromLTWH(0, 0, 200, 60);
-                    ConciergeManager.toggle(buttonRect: rect);
-                  },
+                  onTap: () => ConciergeManager.toggleFromFab(),
                 ),
               );
             },

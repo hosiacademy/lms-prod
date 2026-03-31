@@ -83,6 +83,8 @@ class ConciergeManager {
         el.style.height = '${_fullHeight}px';
       } else if (type == 'concierge-collapse') {
         el.style.height = '${_collapsedHeight}px';
+      } else if (type == 'ai-closed') {
+        closeAny();
       }
     });
   }
@@ -93,6 +95,58 @@ class ConciergeManager {
       closeAny();
     } else {
       open(buttonRect: buttonRect);
+    }
+  }
+
+  /// Open anchored to the bottom-right corner — used by the onboarding FAB.
+  static void openAtBottomRight() {
+    if (!kIsWeb) return;
+    closeAny();
+
+    final screenH = html.window.innerHeight?.toDouble() ?? 800.0;
+    _fullHeight = (screenH * 0.8).clamp(480.0, 680.0);
+
+    final iframe = html.IFrameElement()
+      ..id = _id
+      ..src = _url
+      ..allow = 'microphone'
+      ..style.cssText = [
+        'position:fixed',
+        'bottom:80px',
+        'right:16px',
+        'width:${_panelWidth}px',
+        'height:${_collapsedHeight}px',
+        'z-index:99999',
+        'border:none',
+        'border-radius:1rem',
+        'pointer-events:auto',
+        'transition:height 0.25s ease',
+      ].join(';');
+    html.document.body!.append(iframe);
+    isOpen.value = true;
+
+    _resizeSub = html.window.onMessage.listen((event) {
+      if (event.data is! Map) return;
+      final data = event.data as Map;
+      final type = data['type'];
+      final el = html.document.getElementById(_id) as html.IFrameElement?;
+      if (el == null) return;
+      if (type == 'concierge-expand') {
+        el.style.height = '${_fullHeight}px';
+      } else if (type == 'concierge-collapse') {
+        el.style.height = '${_collapsedHeight}px';
+      } else if (type == 'ai-closed') {
+        closeAny();
+      }
+    });
+  }
+
+  /// Toggle from the FAB — opens fixed bottom-right, above the FAB.
+  static void toggleFromFab() {
+    if (isOpen.value) {
+      closeAny();
+    } else {
+      openAtBottomRight();
     }
   }
 
