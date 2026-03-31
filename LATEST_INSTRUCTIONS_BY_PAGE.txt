@@ -1,0 +1,84 @@
+====================================================================================================
+LATEST INSTRUCTIONS BY PAGE/FUNCTIONALITY
+From Claude Session Logs: March 1-30, 2026
+====================================================================================================
+
+[AICERTS COURSES]
+Date: 2026-03-23
+Instruction: Rest what i have vs what you habe up there. Move the "AICERTS COURSES OFFERED" 20 PIXELS UP THE PAGE TO ACCOMODATE THE detail. Use app theme colours
+--------------------------------------------------------------------------------
+
+[AUTHENTICATION/CREDENTIALS]
+Date: 2026-03-26
+Instruction: Bullshit!!! The password must be Samuel@Hosi2026!
+--------------------------------------------------------------------------------
+
+[PROMOTIONS/DISCOUNTS]
+Date: 2026-03-24
+Instruction: Is there a promotions app at the django backend? I want it to manage promotions
+--------------------------------------------------------------------------------
+
+[ENROLLMENT FLOW]
+Date: 2026-03-30
+Instruction: When the Enrollment form for Learnerships is tiggered at enroll now the cost of the learnerships must persist in the form
+--------------------------------------------------------------------------------
+
+[MASTERCLASSES]
+Date: 2026-03-24
+Instruction: I want the masterclasses that are featured at the top due to the IP address selection to also have related AICERTS IMAGE AND TO RESPOND TO FILTERING
+--------------------------------------------------------------------------------
+
+[MOBILE RESPONSIVENESS]
+Date: 2026-03-27
+Instruction: There is a problem in android phones that when the input elements are buing used the keypad on the divice blocks the input elemenets on the input form. Correct this and ensure total responsiveness
+--------------------------------------------------------------------------------
+
+[PAYMENT SYSTEM]
+Date: 2026-03-30
+Instruction: test smatpay card payment functionality
+--------------------------------------------------------------------------------
+
+[ADMIN DASHBOARDS]
+Date: 2026-03-26
+Instruction: Use these same credentials for executive admin:● Done. Password for samuel.mokoena@hosiacademy.africa is now Samuel@Hosi2026!.
+--------------------------------------------------------------------------------
+
+[OTP VERIFICATION]
+Date: 2026-03-27
+Instruction: In the "Apply to Train" The phone number validation in the form is not working. Use the same phone number validation as in the Enrolemnet pathway and impose OTP funtionality for phone and email so that the information we have is verified and validate
+--------------------------------------------------------------------------------
+
+[GEOLOCATION/CASCADING DROPDOWNS]
+Date: 2026-03-25
+Instruction: Detail the geolocation search functionality here and prepare it such that another AI agent understands it
+--------------------------------------------------------------------------------
+
+[LEARNERSHIPS]
+Date: 2026-03-28
+Instruction: I said the Learnerships costs and all mentions of cost and amount must be in local currency but currently i am seeing US Dollars whils in South Africa. Fuck you!!! Look at session logs and see that we have changed that before
+--------------------------------------------------------------------------------
+
+[ONBOARDING PAGE]
+Date: 2026-03-27
+Instruction: uSE THE AI image used in the header section of learning_portal dashboard on the onboarding page's "concierge FAB"
+--------------------------------------------------------------------------------
+
+[INSTRUCTOR PORTAL]
+Date: 2026-03-26
+Instruction: I want the frontend to give student focused information only not these fields:Platform │ Instructor │ Total Cost. These can be in the backend. Upon click of the detailed information modal for the learbnership the anhanced information with the cost as
+--------------------------------------------------------------------------------
+
+[AI CONCIERGE/FAB]
+Date: 2026-03-27
+Instruction: The FAB must have intelligent functionality such that if is atop a command button that triggers functionality it shifts by retreating into the right margin
+--------------------------------------------------------------------------------
+
+[PARTNER PORTAL]
+Date: 2026-03-23
+Instruction: I only have containers written "Partnerships Adnantage" instead of actual content
+--------------------------------------------------------------------------------
+
+[CURRENCY LOCALIZATION]
+Date: 2026-03-24
+Instruction: Study the fronend and create a dedicated and localisable promotions app in the backend admin
+--------------------------------------------------------------------------------

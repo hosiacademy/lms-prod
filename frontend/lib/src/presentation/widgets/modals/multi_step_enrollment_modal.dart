@@ -15,6 +15,8 @@ import '../../pages/payment/payment_provider_selection_page.dart';
 import '../student_portal/cascading_location_dropdowns.dart';
 import '../../blocs/student_portal/location_bloc.dart';
 import '../../../data/models/location.dart' as location_models;
+import '../../../data/models/promotion.dart';
+import '../../../core/services/promotion_service.dart';
 // REMOVED: auth_service import - no longer pre-populating user data
 
 class MultiStepEnrollmentModal extends StatefulWidget {
@@ -48,6 +50,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   bool _isCorporate = false;
   bool _isOnline = false;
   bool _isProcessing = false;
+  Promotion? _activePromo;  // Applied promo — persists through all payment steps
 
   String get _enrollmentType {
     if (widget.masterclass != null) return 'masterclass';
@@ -557,15 +560,137 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         0.0;
   }
 
-  /// Calculate total amount: base amount × quantity
-  /// Base amount changes based on online/physical selection
+  /// Discounted base amount (applies promo if active)
+  double get _discountedBaseAmount {
+    final base = _baseAmount;
+    if (_activePromo?.discountPercentage != null && _activePromo!.discountPercentage! > 0) {
+      return base * (1 - _activePromo!.discountPercentage! / 100);
+    }
+    return base;
+  }
+
+  /// Calculate total amount: discounted base × quantity
   double get _totalAmount {
-    return _baseAmount * _quantity;
+    return _discountedBaseAmount * _quantity;
   }
 
   /// Get unit price label showing attendance mode
   String get _unitPriceLabel {
     return _isOnline ? 'Online Price per Participant' : 'Physical Price per Participant';
+  }
+
+  Future<void> _showPromoSheet() async {
+    final promos = await PromotionService.instance.fetchForOnboarding(
+      countryCode: CurrencyService.instance.countryCode,
+    );
+    if (!mounted) return;
+    if (promos.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No active promotions available right now.')),
+      );
+      return;
+    }
+    await showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        final colors = Theme.of(ctx).colorScheme;
+        return Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Available Promotions',
+                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      )),
+              const SizedBox(height: 16),
+              ...promos.map((p) {
+                final isSelected = _activePromo?.id == p.id;
+                Color bg = Colors.deepOrange;
+                try {
+                  final h = p.backgroundColor.replaceAll('#', '');
+                  bg = Color(int.parse('FF$h', radix: 16));
+                } catch (_) {}
+                return GestureDetector(
+                  onTap: () {
+                    setState(() => _activePromo = isSelected ? null : p);
+                    Navigator.of(ctx).pop();
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? colors.primaryContainer
+                          : colors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isSelected ? colors.primary : colors.outlineVariant,
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(p.icon.isNotEmpty ? p.icon : '🎉',
+                              style: const TextStyle(fontSize: 22)),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p.title,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700, fontSize: 15)),
+                              if (p.discountPercentage != null)
+                                Text(
+                                  '${p.discountPercentage!.toStringAsFixed(0)}% off your total',
+                                  style: TextStyle(
+                                      color: colors.primary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              Text(p.description,
+                                  style: TextStyle(
+                                      color: colors.onSurface.withValues(alpha: 0.6),
+                                      fontSize: 12),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis),
+                            ],
+                          ),
+                        ),
+                        if (isSelected)
+                          Icon(Icons.check_circle_rounded, color: colors.primary),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+              if (_activePromo != null)
+                TextButton(
+                  onPressed: () {
+                    setState(() => _activePromo = null);
+                    Navigator.of(ctx).pop();
+                  },
+                  child: const Text('Remove Promo'),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Map<String, dynamic> _collectAllFormData() {
@@ -968,6 +1093,74 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
         const SizedBox(height: 16),
 
+        // ── Promo Banner (shown when a promo is applied) ──────────────────
+        if (_activePromo != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.green.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.green.shade300),
+            ),
+            child: Row(
+              children: [
+                Text(_activePromo!.icon.isNotEmpty ? _activePromo!.icon : '🎉',
+                    style: const TextStyle(fontSize: 24)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _activePromo!.title,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                      if (_activePromo!.discountPercentage != null)
+                        Text(
+                          '${_activePromo!.discountPercentage!.toStringAsFixed(0)}% discount applied!',
+                          style: TextStyle(
+                              color: Colors.green.shade700,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600),
+                        ),
+                    ],
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => setState(() => _activePromo = null),
+                  child: Icon(Icons.close_rounded,
+                      size: 18,
+                      color: Colors.green.shade600),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+
+        // ── PROMO Button ──────────────────────────────────────────────────
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: _showPromoSheet,
+            icon: const Text('🏷️', style: TextStyle(fontSize: 16)),
+            label: Text(
+              _activePromo != null ? 'Change Promo' : 'APPLY PROMO',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.primary,
+              side: BorderSide(color: colors.primary, width: 1.5),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20)),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
         // Quantity Selection
         Card(
           child: Padding(
@@ -1018,12 +1211,27 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                             color: colors.onSurface,
                           ),
                         ),
+                        if (_activePromo?.discountPercentage != null) ...[
+                          // Strikethrough original price
+                          Text(
+                            CurrencyService.instance
+                                .formatUSDAmount(_baseAmount * _quantity),
+                            style: TextStyle(
+                              fontSize: 16,
+                              decoration: TextDecoration.lineThrough,
+                              color: colors.onSurface.withValues(alpha: 0.5),
+                            ),
+                          ),
+                        ],
                         Text(
                           CurrencyService.instance
                               .formatUSDAmount(_totalAmount),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
+                            color: _activePromo?.discountPercentage != null
+                                ? Colors.green.shade700
+                                : colors.onSurface,
                           ),
                         ),
                       ],
@@ -1033,7 +1241,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 if (_quantity > 1) ...[
                   const SizedBox(height: 12),
                   Text(
-                    '$_unitPriceLabel: ${CurrencyService.instance.formatUSDAmount(_baseAmount)}',
+                    '$_unitPriceLabel: ${CurrencyService.instance.formatUSDAmount(_discountedBaseAmount)}',
                     style: TextStyle(
                       fontSize: 12,
                       color: colors.onSurface,
