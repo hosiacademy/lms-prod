@@ -7,6 +7,7 @@ class LearnershipFilters extends StatelessWidget {
   final String? selectedCity;
   final List<String> countries;
   final List<String> cities;
+  final List<String> specializations;
   final Function(String) onSpecializationChanged;
   final Function(String?) onCountryChanged;
   final Function(String?) onCityChanged;
@@ -18,6 +19,7 @@ class LearnershipFilters extends StatelessWidget {
     required this.selectedCity,
     required this.countries,
     required this.cities,
+    required this.specializations,
     required this.onSpecializationChanged,
     required this.onCountryChanged,
     required this.onCityChanged,
@@ -28,101 +30,108 @@ class LearnershipFilters extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          // Specialization filters - wrapped in Flexible to prevent overflow
-          Flexible(
-            flex: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildSpecializationButton(
-                    label: 'All',
-                    type: 'all',
-                    context: context,
-                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isMobile = constraints.maxWidth < 600;
+
+        final specializationBar = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildSpecializationButton(
+                  label: 'All',
+                  type: 'all',
+                  context: context,
+                ),
+                ...specializations.expand((spec) => [
                   const SizedBox(width: 6),
                   _buildSpecializationButton(
-                    label: 'AI Dev',
-                    type: 'ai_dev',
+                    label: spec,
+                    type: spec,
                     context: context,
                   ),
-                  const SizedBox(width: 6),
-                  _buildSpecializationButton(
-                    label: 'Cloud',
-                    type: 'cloud',
-                    context: context,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildSpecializationButton(
-                    label: 'Data Science',
-                    type: 'data_science',
-                    context: context,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildSpecializationButton(
-                    label: 'Security',
-                    type: 'security',
-                    context: context,
-                  ),
-                ],
-              ),
+                ]),
+              ],
             ),
           ),
+        );
 
-          const SizedBox(width: 16),
-
-          // Location filters - expands to fill remaining space
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _buildCompactDropdown(
-                      label: 'Country',
-                      icon: Icons.public,
-                      value: selectedCountry,
-                      items: countries,
-                      onChanged: onCountryChanged,
-                      context: context,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildCompactDropdown(
-                      label: 'City',
-                      icon: Icons.location_on,
-                      value: selectedCity,
-                      items: cities,
-                      onChanged: onCityChanged,
-                      enabled: selectedCountry != null,
-                      context: context,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        final locationBar = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(6),
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildCompactDropdown(
+                  label: 'Country',
+                  icon: Icons.public,
+                  value: selectedCountry,
+                  items: countries,
+                  onChanged: onCountryChanged,
+                  context: context,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildCompactDropdown(
+                  label: 'City',
+                  icon: Icons.location_on,
+                  value: selectedCity,
+                  items: cities,
+                  onChanged: onCityChanged,
+                  enabled: selectedCountry != null,
+                  context: context,
+                ),
+              ),
+            ],
+          ),
+        );
+
+        if (isMobile) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
+            decoration: BoxDecoration(
+              color: colorScheme.surface.withValues(alpha: 0.95),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                specializationBar,
+                const SizedBox(height: 8),
+                locationBar,
+              ],
+            ),
+          );
+        }
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
+          decoration: BoxDecoration(
+            color: colorScheme.surface.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Flexible(flex: 0, child: specializationBar),
+              const SizedBox(width: 16),
+              Expanded(child: locationBar),
+            ],
+          ),
+        );
+      },
     );
   }
 

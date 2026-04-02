@@ -9,6 +9,27 @@ import '../../../../../core/services/currency_service.dart';
 import '../../../../../core/providers/cart_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../../pages/custom_selection/custom_selection_page.dart';
+import '../../../../../core/services/concierge_manager.dart';
+
+/// Strips HTML tags and decodes common HTML entities from a string.
+String _stripHtml(String html) {
+  // Replace block-level tags with a space so words don't run together
+  String text = html
+      .replaceAll(RegExp(r'<br\s*/?>',    caseSensitive: false), ' ')
+      .replaceAll(RegExp(r'<li[^>]*>',    caseSensitive: false), ' ')
+      .replaceAll(RegExp(r'<p[^>]*>',     caseSensitive: false), ' ')
+      .replaceAll(RegExp(r'</?(ul|ol|tr|td|th|div|h\d)[^>]*>', caseSensitive: false), ' ')
+      .replaceAll(RegExp(r'<[^>]+>'), '') // remove remaining tags
+      .replaceAll('&amp;',  '&')
+      .replaceAll('&lt;',   '<')
+      .replaceAll('&gt;',   '>')
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;',  "'")
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return text;
+}
 
 /// AICERTS Courses Section with Symmetrical Scrollable Rows
 /// - Top row scrolls LEFT, Bottom row scrolls RIGHT
@@ -101,6 +122,19 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
         ),
       );
     }
+  }
+
+  void _handleAskAI(Course course) {
+    if (!mounted) return;
+    ConciergeManager.openAtBottomRightWithPrompt(
+      "I am interested in the '${course.displayTitle}' certification course. "
+      "Could you please provide detailed information about: "
+      "\n1. The full curriculum and learning modules?"
+      "\n2. What are the key benefits and career outcomes?"
+      "\n3. Is there a certification upon completion, and who is the awarding body?"
+      "\n4. What are the prerequisites for this course?"
+      "\n5. How long does it take to complete?",
+    );
   }
 
   void _showAddedToCartSnackbar(BuildContext context, Course course) {
@@ -364,6 +398,7 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
             courses: firstHalf,
             scrollLeft: true,
             onEnroll: _handleEnroll,
+            onAskAI: _handleAskAI,
             onTextClicked: widget.onTextClicked,
             visibleCount: visibleCount,
             edgePadding: edgePadding,
@@ -377,6 +412,7 @@ class _AICERTSCoursesSectionState extends State<AICERTSCoursesSection> {
             courses: secondHalf,
             scrollLeft: false,
             onEnroll: _handleEnroll,
+            onAskAI: _handleAskAI,
             onTextClicked: widget.onTextClicked,
             visibleCount: visibleCount,
             edgePadding: edgePadding,
@@ -427,6 +463,7 @@ class _ScrollableCourseRow extends StatefulWidget {
   final List<Course> courses;
   final bool scrollLeft;
   final Function(Course) onEnroll;
+  final Function(Course) onAskAI;
   final Function(String)? onTextClicked;
   final int visibleCount;
   final double edgePadding;
@@ -437,6 +474,7 @@ class _ScrollableCourseRow extends StatefulWidget {
     required this.courses,
     required this.scrollLeft,
     required this.onEnroll,
+    required this.onAskAI,
     this.onTextClicked,
     required this.visibleCount,
     required this.edgePadding,
@@ -493,6 +531,7 @@ class _ScrollableCourseRowState extends State<_ScrollableCourseRow> {
                 key: ValueKey('${displayCourses[index].id}_$index'),
                 course: displayCourses[index],
                 onEnroll: () => widget.onEnroll(displayCourses[index]),
+                onAskAI: () => widget.onAskAI(displayCourses[index]),
                 onTextClicked: widget.onTextClicked,
                 cardWidth: widget.cardWidth,
               );
@@ -550,6 +589,7 @@ class _ScrollableCourseRowState extends State<_ScrollableCourseRow> {
 class _ModernCourseCard extends StatefulWidget {
   final Course course;
   final VoidCallback onEnroll;
+  final VoidCallback? onAskAI;
   final Function(String)? onTextClicked;
   final double cardWidth;
 
@@ -557,6 +597,7 @@ class _ModernCourseCard extends StatefulWidget {
     super.key,
     required this.course,
     required this.onEnroll,
+    this.onAskAI,
     this.onTextClicked,
     required this.cardWidth,
   });
@@ -651,9 +692,9 @@ class _ModernCourseCardState extends State<_ModernCourseCard> {
     const cardHeight = 480.0;
     const imageHeight = 288.0; // 60% of card height
 
-    // Strip repeated course title from description
-    String description =
-        widget.course.description ?? 'Self-paced industry certification.';
+    // Strip HTML tags and decode common entities, then remove repeated title
+    String description = _stripHtml(
+        widget.course.description ?? 'Self-paced industry certification.');
     final titleLower = widget.course.displayTitle.toLowerCase().trim();
     if (description.toLowerCase().trimLeft().startsWith(titleLower)) {
       description = description.substring(widget.course.displayTitle.length).trimLeft();
@@ -693,12 +734,18 @@ class _ModernCourseCardState extends State<_ModernCourseCard> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  AICERTSCourseCardImage(
-                    featureImageUrl: widget.course.featureImageUrl,
-                    certificateBadgeUrl: widget.course.certificateBadgeUrl,
-                    width: widget.cardWidth,
-                    height: imageHeight,
-                    showBadge: true,
+                  GestureDetector(
+                    onTap: widget.onAskAI,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: AICERTSCourseCardImage(
+                        featureImageUrl: widget.course.featureImageUrl,
+                        certificateBadgeUrl: widget.course.certificateBadgeUrl,
+                        width: widget.cardWidth,
+                        height: imageHeight,
+                        showBadge: true,
+                      ),
+                    ),
                   ),
                   // Price floating bottom-left on image
                   if (priceText != null)

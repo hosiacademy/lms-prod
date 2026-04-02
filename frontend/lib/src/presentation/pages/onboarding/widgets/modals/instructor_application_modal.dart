@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl_phone_number_input/intl_phone_number_input.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:dio/dio.dart';
 import '../../../../../core/api/api_client.dart';
+import '../../../../../core/utils/african_phone_validator.dart';
+import '../../../../widgets/contact_otp_field.dart';
 
 class InstructorApplicationModal extends StatefulWidget {
   const InstructorApplicationModal({Key? key}) : super(key: key);
@@ -33,6 +35,10 @@ class _InstructorApplicationModalState
   String? _errorMessage;
   bool _isSuccess = false;
 
+  bool _emailVerified = false;
+  bool _phoneVerified = false;
+  String _phoneIsoCode = 'ZA';
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -48,6 +54,15 @@ class _InstructorApplicationModalState
 
   Future<void> _submitApplication() async {
     if (!_formKey.currentState!.validate()) return;
+
+    if (!_emailVerified) {
+      setState(() => _errorMessage = 'Please verify your email address first');
+      return;
+    }
+    if (!_phoneVerified) {
+      setState(() => _errorMessage = 'Please verify your phone number first');
+      return;
+    }
 
     // Validate CV is uploaded
     if (_cvFile == null) {
@@ -74,7 +89,8 @@ class _InstructorApplicationModalState
       final formData = FormData.fromMap({
         'applicant_name': _nameController.text.trim(),
         'applicant_email': _emailController.text.trim(),
-        'applicant_phone': _phoneController.text.trim(),
+        'applicant_phone': AfricanPhoneValidator.formatWithCountryCode(
+            _phoneController.text.trim(), _phoneIsoCode),
         'professional_headline': _headlineController.text.trim(),
         'areas_of_expertise': _specializationController.text.trim(),
         'top_qualifications': _qualificationsController.text.trim(),
@@ -132,7 +148,7 @@ class _InstructorApplicationModalState
       }
 
       final response = await ApiClient.post(
-        '/api/v1/facilitators/applications/',
+        '/api/v1/instructors/applications/',
         data: formData,
       );
 
@@ -292,69 +308,44 @@ class _InstructorApplicationModalState
             validator: (v) => v!.isEmpty ? 'Full name is required' : null,
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _buildTextField(
-                  controller: _emailController,
-                  label: 'Email Address',
-                  hint: 'john@example.com',
-                  icon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) => v!.isEmpty || !v.contains('@')
-                      ? 'Valid email is required'
-                      : null,
-                ),
+          TextFormField(
+            controller: _emailController,
+            keyboardType: TextInputType.emailAddress,
+            validator: (v) {
+              if (v == null || v.isEmpty) return 'Email is required';
+              if (!v.contains('@') || !v.contains('.')) return 'Enter a valid email';
+              if (!_emailVerified) return 'Please verify your email first';
+              return null;
+            },
+            decoration: InputDecoration(
+              labelText: 'Email Address',
+              hintText: 'john@example.com',
+              prefixIcon: const Icon(Icons.email_outlined, size: 20),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: isDark ? Colors.grey[800]! : Colors.grey[200]!),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: InternationalPhoneNumberInput(
-                  onInputChanged: (PhoneNumber number) {
-                    _phoneController.text = number.phoneNumber ?? '';
-                  },
-                  selectorConfig: const SelectorConfig(
-                    selectorType: PhoneInputSelectorType.DROPDOWN,
-                    showFlags: true,
-                    setSelectorButtonAsPrefixIcon: true,
-                  ),
-                  ignoreBlank: false,
-                  autoValidateMode: AutovalidateMode.onUserInteraction,
-                  initialValue: PhoneNumber(isoCode: 'ZA'),
-                  textFieldController: _phoneController,
-                  formatInput: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    signed: true,
-                    decimal: true,
-                  ),
-                  inputDecoration: InputDecoration(
-                    labelText: 'Phone Number',
-                    hintText: 'Enter phone number',
-                    prefixIcon: const Icon(Icons.phone_outlined, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                          color:
-                              isDark ? Colors.grey[700]! : Colors.grey[300]!),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                          color:
-                              isDark ? Colors.grey[800]! : Colors.grey[200]!),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide:
-                          BorderSide(color: theme.primaryColor, width: 2),
-                    ),
-                    filled: true,
-                    fillColor: isDark
-                        ? Colors.black.withValues(alpha: 0.2)
-                        : Colors.grey[50]!,
-                  ),
-                ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: theme.primaryColor, width: 2),
               ),
-            ],
+              filled: true,
+              fillColor: isDark ? Colors.black.withValues(alpha: 0.2) : Colors.grey[50]!,
+            ),
+          ),
+          ContactOtpField(
+            contactController: _emailController,
+            contactType: 'email',
+            onVerifiedChanged: (verified) => setState(() => _emailVerified = verified),
+          ),
+          const SizedBox(height: 16),
+          _buildPhoneField(),
+          ContactOtpField(
+            contactController: _phoneController,
+            contactType: 'phone',
+            phoneDialCode: AfricanPhoneValidator.getInfoForCountry(_phoneIsoCode)?.countryCode,
+            onVerifiedChanged: (verified) => setState(() => _phoneVerified = verified),
           ),
           const SizedBox(height: 24),
           _buildSectionTitle('Professional Details'),
@@ -469,6 +460,85 @@ class _InstructorApplicationModalState
           color: Colors.grey,
         ),
       ),
+    );
+  }
+
+  Widget _buildPhoneField() {
+    final colors = Theme.of(context).colorScheme;
+    final validatorCountries = AfricanPhoneValidator.africanPhoneInfo.keys.toList();
+    final info = AfricanPhoneValidator.getInfoForCountry(_phoneIsoCode);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 130,
+          height: 56,
+          decoration: BoxDecoration(
+            border: Border.all(color: colors.outline.withValues(alpha: 0.5)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: _phoneIsoCode,
+              isExpanded: true,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              items: validatorCountries.map((iso) {
+                final countryInfo = AfricanPhoneValidator.getInfoForCountry(iso);
+                return DropdownMenuItem<String>(
+                  value: iso,
+                  child: Row(
+                    children: [
+                      Image.network(
+                        'https://flagcdn.com/w20/${iso.toLowerCase()}.png',
+                        width: 20,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.flag, size: 20),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(countryInfo?.countryCode ?? ''),
+                    ],
+                  ),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) setState(() => _phoneIsoCode = val);
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextFormField(
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(info?.maxDigits ?? 15),
+            ],
+            decoration: const InputDecoration(
+              labelText: 'Phone Number',
+              border: OutlineInputBorder(),
+              counterText: '',
+            ),
+            maxLength: info?.maxDigits,
+            validator: (value) {
+              if (value == null || value.isEmpty) return 'Phone is required';
+              final phoneInfo = AfricanPhoneValidator.getInfoForCountry(_phoneIsoCode);
+              if (phoneInfo != null) {
+                final digits = value.replaceAll(RegExp(r'\D'), '');
+                if (digits.length < phoneInfo.minDigits) {
+                  return 'Minimum ${phoneInfo.minDigits} digits required';
+                }
+                if (digits.length > phoneInfo.maxDigits) {
+                  return 'Maximum ${phoneInfo.maxDigits} digits exceeded';
+                }
+              }
+              if (!_phoneVerified) return 'Please verify your phone first';
+              return null;
+            },
+          ),
+        ),
+      ],
     );
   }
 

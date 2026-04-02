@@ -15,7 +15,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Language, Translation, Country, CountryOverride, State, City, LocalizedPromotion
+from .models import Language, Translation, Country, CountryOverride, State, City
 from .serializers import (
     LanguageListSerializer,
     LanguageDetailSerializer,
@@ -25,7 +25,6 @@ from .serializers import (
     CountryOverrideSerializer,
     TranslationSerializer,
     LocalizationConfigSerializer,
-    PromotionSerializer,
 )
 
 
@@ -128,13 +127,16 @@ class CityViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         queryset = self.queryset
         state_id = self.request.query_params.get('state_id')
+        country_id = self.request.query_params.get('country_id')
         country_code = self.request.query_params.get('country_code')
-        
+
         if state_id:
             queryset = queryset.filter(state_id=state_id)
+        elif country_id:
+            queryset = queryset.filter(state__country_id=country_id)
         elif country_code:
             queryset = queryset.filter(state__country__code=country_code.upper())
-            
+
         return queryset
 
 
@@ -185,30 +187,41 @@ class LocalizationConfigAPIView(APIView):
 
 
 # ----------------------------------------------------------------------
-# Promotions API (Public - filtered by country and date)
+# Promotions API (delegates to unified CouponCode — promotions ARE coupons)
 # ----------------------------------------------------------------------
 class PromotionListView(APIView):
     """
     GET /api/v1/localization/promotions/
-    Returns active promotions for a given country (detected via IP or query param).
+    Returns active promotions for display as animated flyers on the onboarding page.
+
+    Promotions and coupons are unified: every promotion is a CouponCode with
+    display fields (background_color, icon, cta_text, etc.).  A promotion can be
+    global (country_restriction blank) or localised (specific countries M2M).
 
     Query params:
-    ?country=ZA    → filter by country code
-    ?placement=onboarding  → filter by placement (onboarding|home|splash)
+    ?country=ZA           → filter by country code
+    ?placement=onboarding → onboarding|home|splash (default: onboarding)
 
-    Flutter uses this to display animated promo flyers on the onboarding page.
+    Response shape is backward-compatible with the old LocalizedPromotion serializer
+    so the Flutter PromoFlyerWidget works without changes.
     """
     permission_classes = [AllowAny]
 
     def get(self, request):
-        today = timezone.now().date()
+        from apps.payments.models import CouponCode, CouponClientType
+        now = timezone.now()
+        today = now.date()
         country_code = request.query_params.get('country', '').upper().strip()
         placement = request.query_params.get('placement', 'onboarding').lower().strip()
 
-        qs = LocalizedPromotion.objects.filter(
+        qs = CouponCode.objects.filter(
             is_active=True,
-            start_date__lte=today,
-            end_date__gte=today,
+            valid_from__lte=now,
+            valid_until__gte=now,
+        ).exclude(
+            client_type=CouponClientType.CORPORATE,
+        ).exclude(
+            client_type=CouponClientType.PRIVATE,
         )
 
         # Filter by placement flag
@@ -219,15 +232,56 @@ class PromotionListView(APIView):
         else:
             qs = qs.filter(show_on_onboarding=True)
 
-        # Filter by country if provided
+        # Filter by country: match M2M countries or country_restriction or global (both blank)
         if country_code:
-            country_qs = Country.objects.filter(code=country_code, is_active=True)
-            if country_qs.exists():
-                qs = qs.filter(countries__in=country_qs)
+            country_obj = Country.objects.filter(code=country_code, is_active=True).first()
+            if country_obj:
+                # Include: global promos (no countries M2M + no country_restriction)
+                # + promos targeting this country via M2M
+                # + promos with matching country_restriction
+                from django.db.models import Q
+                qs = qs.filter(
+                    Q(countries=country_obj) |
+                    Q(countries__isnull=True, country_restriction='') |
+                    Q(country_restriction=country_code)
+                ).distinct()
 
-        qs = qs.order_by('-priority', '-start_date').distinct()
-        serializer = PromotionSerializer(qs, many=True)
-        return Response(serializer.data)
+        qs = qs.order_by('-priority', '-valid_until')
+
+        data = []
+        for c in qs:
+            if c.usage_limit and c.times_used >= c.usage_limit:
+                continue
+
+            days_left = (c.valid_until - now).days
+            discount_pct = None
+            if c.discount_type in ('percentage', 'capped_percentage'):
+                discount_pct = float(c.discount_value)
+
+            # Backward-compatible shape for Flutter Promotion.fromJson
+            data.append({
+                'id': c.id,
+                'title': c.name,
+                'description': c.description,
+                'promotion_type': c.promotion_type,
+                'image_url': c.image_url or None,
+                'background_color': c.background_color,
+                'text_color': c.text_color,
+                'icon': c.icon,
+                'discount_percentage': discount_pct,
+                'cta_text': c.cta_text,
+                'cta_url': c.cta_url or None,
+                'start_date': c.valid_from.date().isoformat(),
+                'end_date': c.valid_until.date().isoformat(),
+                'priority': c.priority,
+                'show_on_onboarding': c.show_on_onboarding,
+                'is_currently_active': True,
+                'days_remaining': max(0, days_left),
+                # Bonus: include coupon code for promo flyer CTA
+                'code': c.code,
+            })
+
+        return Response(data)
 
 
 # ----------------------------------------------------------------------

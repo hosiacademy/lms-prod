@@ -1024,7 +1024,7 @@ class ApiClient {
   }
 
   static Future<Map<String, dynamic>> getMyInstructorProfile() async {
-    final response = await get('/api/v1/facilitators/profiles/me/');
+    final response = await get('/api/v1/instructors/profiles/me/');
     return response.data as Map<String, dynamic>;
   }
 
@@ -1203,7 +1203,7 @@ class ApiClient {
   }
 
   static Future<Map<String, dynamic>> getFacilitatorMe() async {
-    final response = await get('/api/v1/facilitators/profiles/me/');
+    final response = await get('/api/v1/instructors/profiles/me/');
     return response.data as Map<String, dynamic>;
   }
 
@@ -1221,7 +1221,7 @@ class ApiClient {
       'longitude': longitude,
     };
     final response = await post(
-      '/api/v1/facilitators/profiles/$profileId/clock_in/',
+      '/api/v1/instructors/profiles/$profileId/clock_in/',
       data: payload,
     );
     return response.data as Map<String, dynamic>;
@@ -1233,20 +1233,20 @@ class ApiClient {
   }) async {
     final payload = {'justification': justification};
     final response = await post(
-      '/api/v1/facilitators/profiles/$profileId/clock_out/',
+      '/api/v1/instructors/profiles/$profileId/clock_out/',
       data: payload,
     );
     return response.data as Map<String, dynamic>;
   }
 
   static Future<List<Map<String, dynamic>>> getAttendanceLogs() async {
-    final response = await get('/api/v1/facilitators/attendance/');
+    final response = await get('/api/v1/instructors/attendance/');
     return List<Map<String, dynamic>>.from(_extractList(response.data));
   }
 
   static Future<Map<String, dynamic>> getExecutiveInsights() async {
     final response =
-        await get('/api/v1/facilitators/analytics/executive-insights/');
+        await get('/api/v1/instructors/analytics/executive-insights/');
     return Map<String, dynamic>.from(response.data);
   }
 
@@ -1265,7 +1265,7 @@ class ApiClient {
 
   static Future<List<Map<String, dynamic>>> getPublicInstructors() async {
     final response = await get(
-      '/api/v1/facilitators/profiles/public_list/',
+      '/api/v1/instructors/profiles/public_list/',
       queryParameters: {'limit': 20, 'offset': 0},
     );
     final items = _extractList(response.data);
@@ -1635,6 +1635,47 @@ class ApiClient {
   }) async {
     final payload = {'email': email};
     final response = await post('/api/v1/payments/resend-otp/', data: payload);
+    return response.data as Map<String, dynamic>;
+  }
+
+  // ========== CONTACT VERIFICATION OTP (enrollment forms) ==========
+
+  /// Send OTP to an email address or phone number for contact verification.
+  /// [contactType] must be 'email' or 'phone'.
+  static Future<Map<String, dynamic>> sendContactOTP({
+    required String contact,
+    required String contactType,
+  }) async {
+    final response = await post('/api/v1/payments/contact-otp/send/', data: {
+      'contact': contact,
+      'contact_type': contactType,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Verify the OTP code the user entered for a contact.
+  static Future<Map<String, dynamic>> verifyContactOTP({
+    required String contact,
+    required String contactType,
+    required String otp,
+  }) async {
+    final response = await post('/api/v1/payments/contact-otp/verify/', data: {
+      'contact': contact,
+      'contact_type': contactType,
+      'otp': otp,
+    });
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Resend a contact OTP (subject to 2-minute cooldown).
+  static Future<Map<String, dynamic>> resendContactOTP({
+    required String contact,
+    required String contactType,
+  }) async {
+    final response = await post('/api/v1/payments/contact-otp/resend/', data: {
+      'contact': contact,
+      'contact_type': contactType,
+    });
     return response.data as Map<String, dynamic>;
   }
 }

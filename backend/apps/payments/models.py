@@ -2655,6 +2655,42 @@ class PaymentOTPVerification(models.Model):
         self.save()
 
 
+# ==================== CONTACT VERIFICATION OTP ====================
+
+class ContactVerificationOTP(models.Model):
+    """
+    OTP verification for enrollment form contacts (email + phone).
+    Separate from payment OTP — purely for confirming the contact
+    details a learner typed are real and reachable.
+    """
+    CONTACT_TYPE_EMAIL = 'email'
+    CONTACT_TYPE_PHONE = 'phone'
+    CONTACT_TYPE_CHOICES = [
+        (CONTACT_TYPE_EMAIL, 'Email'),
+        (CONTACT_TYPE_PHONE, 'Phone'),
+    ]
+
+    contact = models.CharField(max_length=255, db_index=True)
+    contact_type = models.CharField(max_length=10, choices=CONTACT_TYPE_CHOICES)
+    otp = models.CharField(max_length=6)
+    verified = models.BooleanField(default=False)
+    is_valid = models.BooleanField(default=True)
+    expires_at = models.DateTimeField()
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("Contact Verification OTP")
+        verbose_name_plural = _("Contact Verification OTPs")
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['contact', 'contact_type', 'verified']),
+        ]
+
+    def __str__(self):
+        return f"{self.contact_type} OTP for {self.contact} – {'✓' if self.verified else '…'}"
+
+
 # ==================== COUPON SYSTEM ====================
 
 class CouponDiscountType(models.TextChoices):
@@ -2680,8 +2716,24 @@ class CouponClientType(models.TextChoices):
     PRIVATE = 'private', 'Private'
 
 
+class CouponPromotionType(models.TextChoices):
+    DISCOUNT = 'discount', 'Discount/Sale'
+    FREE_COURSE = 'free_course', 'Free Course'
+    BUNDLE = 'bundle', 'Bundle Offer'
+    LIMITED_TIME = 'limited_time', 'Limited Time Offer'
+    SEASONAL = 'seasonal', 'Seasonal Campaign'
+    PARTNERSHIP = 'partnership', 'Partnership Offer'
+    REFERRAL = 'referral', 'Referral Program'
+    OTHER = 'other', 'Other'
+
+
 class CouponCode(models.Model):
-    """Promotional coupon codes for checkout discounts."""
+    """
+    Unified promotion + coupon code.
+    Every promotion is a coupon — global (no country restriction) or localised.
+    Display fields (background_color, icon, etc.) power the promo flyer and strip.
+    Functional fields (code, discount_value, valid_until, etc.) power checkout discounts.
+    """
 
     code = models.CharField(max_length=50, unique=True, db_index=True)
     name = models.CharField(max_length=200)
@@ -2703,7 +2755,10 @@ class CouponCode(models.Model):
         default=CouponPathway.ALL)
     country_restriction = models.CharField(
         max_length=2, blank=True,
-        help_text='ISO-2 country code. Leave blank for all countries.')
+        help_text='ISO-2 code for single-country coupon validation. Leave blank for all.')
+    countries = models.ManyToManyField(
+        'localization.Country', blank=True, related_name='coupon_promotions',
+        help_text='Countries where this promotion is displayed. Empty = all countries.')
     client_type = models.CharField(
         max_length=20, choices=CouponClientType.choices,
         default=CouponClientType.ALL)
@@ -2723,6 +2778,29 @@ class CouponCode(models.Model):
     valid_from = models.DateTimeField()
     valid_until = models.DateTimeField()
     is_active = models.BooleanField(default=True)
+
+    # Promotion display (powers PromoFlyerWidget and CurrentPromotionsSection)
+    promotion_type = models.CharField(
+        max_length=50, choices=CouponPromotionType.choices,
+        default=CouponPromotionType.DISCOUNT)
+    background_color = models.CharField(
+        max_length=7, default='#172E3D',
+        help_text='Banner background color (hex code)')
+    text_color = models.CharField(
+        max_length=7, default='#FFFFFF',
+        help_text='Text color (hex code)')
+    icon = models.CharField(
+        max_length=50, blank=True,
+        help_text='Emoji or icon for promotion (e.g. 🎉, 💰, 🎓)')
+    image_url = models.URLField(blank=True, help_text='Optional banner image URL')
+    cta_text = models.CharField(
+        max_length=100, default='Enroll Now',
+        help_text='Call-to-action button text on promo flyer')
+    cta_url = models.URLField(blank=True, help_text='Link when user taps the flyer CTA')
+    priority = models.IntegerField(default=0, help_text='Higher = shown first (0–100)')
+    show_on_onboarding = models.BooleanField(default=True)
+    show_on_home = models.BooleanField(default=True)
+    show_on_splash = models.BooleanField(default=False)
 
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)

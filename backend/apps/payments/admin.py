@@ -9,7 +9,7 @@ try:
         PaymentProviderModel, Order, PaymentTransaction,
         PaymentWebhookLog, PaymentReconciliation, PaymentRefund,
         DepositRecord, Cart, AdminRole, AdminCountryAccess,
-        Enrollment, BulkEnrollment
+        Enrollment, BulkEnrollment, PaymentOTPVerification
     )
     
     # PaymentProviderModel
@@ -269,23 +269,37 @@ try:
 
     @admin.register(CouponCode)
     class CouponCodeAdmin(admin.ModelAdmin):
-        list_display = ('code', 'name', 'discount_badge', 'product_pathway', 'country_restriction',
-                        'usage_progress', 'validity_status', 'valid_until')
-        list_filter = ('is_active', 'discount_type', 'product_pathway', 'client_type')
+        list_display = ('code', 'name', 'discount_badge', 'promotion_type', 'product_pathway',
+                        'country_restriction', 'usage_progress', 'validity_status', 'priority', 'valid_until')
+        list_filter = ('is_active', 'discount_type', 'product_pathway', 'client_type',
+                       'promotion_type', 'show_on_onboarding', 'show_on_home')
         search_fields = ('code', 'name', 'description')
-        readonly_fields = ('times_used', 'created_at', 'updated_at', 'qr_code_preview', 'discount_badge', 'validity_status')
+        readonly_fields = ('times_used', 'created_at', 'updated_at', 'qr_code_preview',
+                           'discount_badge', 'validity_status', 'promo_card_preview')
+        filter_horizontal = ('countries',)
         inlines = [CouponRedemptionInline]
         save_on_top = True
 
         fieldsets = (
-            ('Code', {
-                'fields': ('code', 'qr_code_preview', 'name', 'description', 'is_active')
+            ('Promotion Identity', {
+                'fields': ('code', 'qr_code_preview', 'name', 'description', 'promotion_type', 'is_active')
             }),
-            ('Discount', {
-                'fields': ('discount_type', 'discount_value', 'max_discount_amount', 'discount_badge')
+            ('Discount / Offer', {
+                'fields': ('discount_type', 'discount_value', 'max_discount_amount', 'discount_badge'),
+                'description': 'Leave discount_value at 0 and discount_type=percentage for free/bundle promotions.'
             }),
-            ('Targeting', {
-                'fields': ('product_pathway', 'country_restriction', 'client_type', 'min_purchase_amount')
+            ('Checkout Targeting', {
+                'fields': ('product_pathway', 'country_restriction', 'client_type', 'min_purchase_amount'),
+                'description': 'country_restriction: single-country coupon validation code. Use Countries (below) for multi-country display targeting.'
+            }),
+            ('Display Targeting', {
+                'fields': ('countries', 'priority', 'show_on_onboarding', 'show_on_home', 'show_on_splash'),
+                'description': 'Countries: empty = shown globally. Priority: higher = shown first.'
+            }),
+            ('Promo Flyer Appearance', {
+                'fields': ('background_color', 'text_color', 'icon',
+                           'image_url', 'cta_text', 'cta_url', 'promo_card_preview'),
+                'classes': ('collapse',),
             }),
             ('Limits & Validity', {
                 'fields': ('usage_limit', 'per_user_limit', 'times_used', 'valid_from', 'valid_until', 'validity_status')
@@ -349,6 +363,32 @@ try:
             )
         qr_code_preview.short_description = 'QR Code'
 
+        def promo_card_preview(self, obj):
+            bg = obj.background_color or '#172E3D'
+            fg = obj.text_color or '#FFFFFF'
+            icon = obj.icon or '🎉'
+            discount = ''
+            if obj.discount_type == 'percentage':
+                discount = f'{obj.discount_value:.0f}% OFF — '
+            elif obj.discount_type == 'fixed':
+                discount = f'${obj.discount_value:.0f} OFF — '
+            from django.utils.html import format_html
+            return format_html(
+                '<div style="background:{};color:{};padding:18px;border-radius:14px;'
+                'max-width:320px;font-family:sans-serif;">'
+                '<div style="font-size:28px;text-align:center">{}</div>'
+                '<h3 style="margin:6px 0;text-align:center">{}{}</h3>'
+                '<p style="font-size:12px;text-align:center;opacity:0.85">{}</p>'
+                '<div style="text-align:center;margin-top:12px">'
+                '<span style="background:rgba(255,255,255,0.25);padding:6px 16px;'
+                'border-radius:20px;font-weight:bold">{}</span>'
+                '</div></div>',
+                bg, fg, icon, discount, obj.name,
+                (obj.description or '')[:80],
+                obj.cta_text or 'Enroll Now',
+            )
+        promo_card_preview.short_description = 'Promo Card Preview'
+
         def save_model(self, request, obj, form, change):
             if not change:
                 obj.created_by = request.user
@@ -365,5 +405,16 @@ except Exception as e:
     print(f"Warning: Could not register coupon models: {e}")
     import traceback
     traceback.print_exc()
+
+try:
+    @admin.register(PaymentOTPVerification)
+    class PaymentOTPVerificationAdmin(admin.ModelAdmin):
+        list_display = ('email', 'verified', 'is_valid', 'currency', 'amount', 'expires_at', 'created_at')
+        list_filter = ('verified', 'is_valid', 'currency')
+        search_fields = ('email', 'payment_token')
+        readonly_fields = ('otp', 'payment_token', 'ip_address', 'user_agent', 'created_at', 'updated_at', 'verified_at')
+        ordering = ('-created_at',)
+except Exception as e:
+    print(f"Warning: Could not register PaymentOTPVerification admin: {e}")
 
 print("✓ Payments admin loaded successfully")

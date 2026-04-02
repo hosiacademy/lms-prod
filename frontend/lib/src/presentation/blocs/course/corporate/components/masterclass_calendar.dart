@@ -118,16 +118,36 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
 
   String _getMonthName(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return months[date.month - 1];
   }
 
   String _getFullMonthName(DateTime date) {
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
     ];
     return months[date.month - 1];
   }
@@ -572,8 +592,8 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
               ),
             ],
             border: Border.all(
-              color: widget.streamColor
-                  .withValues(alpha: _isHovered ? 0.5 : 0.2),
+              color:
+                  widget.streamColor.withValues(alpha: _isHovered ? 0.5 : 0.2),
               width: _isHovered ? 1.5 : 1,
             ),
           ),
@@ -590,11 +610,12 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                       padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Stream type badge
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                                horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
                               color: isTechnical
                                   ? const Color(0xFF0D47A1)
@@ -613,14 +634,14 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                               ),
                             ),
                           ),
-                          // Locations count badge (if multiple)
+                          // Locations count badge (if multiple) with improved spacing
                           if (sessions.length > 1)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 3),
+                                  horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: AppTheme.hosiPeach
-                                    .withValues(alpha: 0.9),
+                                color:
+                                    AppTheme.hosiPeach.withValues(alpha: 0.9),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -644,9 +665,8 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               // Fill most of available width, capped for aesthetics
-                              final size =
-                                  (constraints.maxWidth * 0.82).clamp(
-                                      50.0, 180.0);
+                              final size = (constraints.maxWidth * 0.82)
+                                  .clamp(50.0, 180.0);
                               return Container(
                                 width: size,
                                 height: size,
@@ -666,8 +686,7 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                                   child: widget.certificationImageUrl != null
                                       ? _buildCertImage(
                                           widget.certificationImageUrl!)
-                                      : _buildInitialsCircle(
-                                          masterclass.title),
+                                      : _buildInitialsCircle(masterclass.title),
                                 ),
                               );
                             },
@@ -725,8 +744,7 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                         children: [
                           // Header: title
                           Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(10, 10, 10, 6),
+                            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
                             child: Text(
                               masterclass.title,
                               style: theme.textTheme.labelMedium?.copyWith(
@@ -755,11 +773,9 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                               ),
                               itemBuilder: (context, i) {
                                 final session = sessions[i];
-                                final flag =
-                                    _countryFlag(session.countryName);
+                                final flag = _countryFlag(session.countryName);
                                 return Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
                                       child: Column(
@@ -952,9 +968,8 @@ class _QuarterTab extends StatelessWidget {
               Text(
                 'Q${quarter + 1}',
                 style: theme.textTheme.bodyMedium!.copyWith(
-                  color: isActive
-                      ? colorScheme.onPrimary
-                      : colorScheme.onSurface,
+                  color:
+                      isActive ? colorScheme.onPrimary : colorScheme.onSurface,
                   fontWeight: FontWeight.w700,
                   fontSize: 11,
                   height: 1.0,

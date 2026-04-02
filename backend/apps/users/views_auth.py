@@ -1,6 +1,7 @@
-from rest_framework import generics, serializers
+from rest_framework import generics, serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth import get_user_model
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -90,3 +91,37 @@ class DashboardView(generics.GenericAPIView):
             'user': UserSerializer(user).data,
             'dashboard': build_dashboard_data(user),
         })
+
+
+class SetPasswordView(APIView):
+    """
+    POST /api/v1/auth/set-password/
+    Creates/sets a password for a user after successful EFT payment enrollment.
+    Requires the payment reference to verify the user's identity.
+    Accepts: { new_password, reference }
+    """
+    permission_classes = []  # No auth required — user may not have a password yet
+
+    def post(self, request, *args, **kwargs):
+        new_password = request.data.get('new_password', '').strip()
+        reference = request.data.get('reference', '').strip()
+
+        if not new_password or len(new_password) < 8:
+            return Response({'detail': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not reference:
+            return Response({'detail': 'Payment reference is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Look up the enrollment by reference to find the user
+        try:
+            from apps.payments.models import PaymentTransaction
+            transaction = PaymentTransaction.objects.select_related('user').filter(reference=reference).first()
+            if not transaction or not transaction.user:
+                return Response({'detail': 'No enrollment found for this reference.'}, status=status.HTTP_404_NOT_FOUND)
+            user = transaction.user
+        except Exception:
+            return Response({'detail': 'Could not verify payment reference.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
+        return Response({'detail': 'Password set successfully.'}, status=status.HTTP_200_OK)

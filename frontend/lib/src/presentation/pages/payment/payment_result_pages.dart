@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../../../core/api/api_client.dart';
+import 'payment_password_setup.dart';
 
 /// Payment Success Page – Finalizes enrollment only after confirmed payment
 class PaymentSuccessPage extends StatefulWidget {
@@ -69,6 +70,12 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
         _enrollmentResult = result;
         _isFinalizing = false;
       });
+
+      // Show password setup immediately after enrollment is confirmed
+      if (mounted) {
+        final email = extractEmailFromPayload(widget.metadata);
+        await showPasswordSetupDialog(context, reference: widget.reference, email: email);
+      }
     } catch (e) {
       if (mounted) {
         setState(() {

@@ -31,7 +31,9 @@ import '../../blocs/student_portal/location_bloc.dart';
 import '../../widgets/student_portal/cascading_location_dropdowns.dart';
 import '../../widgets/enrollment/company_enrollment_form.dart';
 import '../../../data/models/location.dart' as location_models;
+import '../../../data/models/coupon.dart';
 import '../../pages/payment/payment_provider_selection_page.dart';
+import '../contact_otp_field.dart';
 
 class MultiStepLearnershipEnrollmentModal extends StatefulWidget {
   final Learnership learnership;
@@ -55,9 +57,16 @@ class _MultiStepLearnershipEnrollmentModalState
   int _currentStep = 0;
   bool _isCorporate = false;
   bool _isSubmitting = false;
+  bool _showFormErrors = false; // Highlight incomplete required fields
 
   // Payment option: 'upfront' or 'installments'
   String _paymentOption = 'upfront';
+
+  // Coupon
+  CouponValidation? _activeCoupon;
+  String? _couponError;
+  final TextEditingController _couponController = TextEditingController();
+  bool _isCouponValidating = false;
 
   // Corporate data
   Map<String, dynamic>? _companyData;
@@ -169,6 +178,7 @@ class _MultiStepLearnershipEnrollmentModalState
     for (var learner in _corporateLearners) {
       learner.dispose();
     }
+    _couponController.dispose();
     super.dispose();
   }
 
@@ -216,6 +226,20 @@ class _MultiStepLearnershipEnrollmentModalState
       ),
       child: Row(
         children: [
+          // Back arrow — steps back through enrollment steps, or closes on step 0
+          IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+            onPressed: () {
+              if (_currentStep > 0) {
+                _previousStep();
+              } else {
+                Navigator.of(context).pop();
+              }
+            },
+            color: colors.onPrimaryContainer,
+            tooltip: _currentStep > 0 ? 'Back' : 'Close',
+          ),
+          const SizedBox(width: 4),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,21 +258,19 @@ class _MultiStepLearnershipEnrollmentModalState
                     color: colors.onPrimaryContainer.withValues(alpha: 0.8),
                   ),
                 ),
-                if ((widget.learnership.durationMonths ?? 0) > 0) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.schedule, size: 16, color: colors.onPrimaryContainer.withValues(alpha: 0.7)),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${widget.learnership.durationMonths} months • ${_isCorporate ? 'Corporate' : 'Individual'}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onPrimaryContainer.withValues(alpha: 0.7),
-                        ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(Icons.person, size: 16, color: colors.onPrimaryContainer.withValues(alpha: 0.7)),
+                    const SizedBox(width: 4),
+                    Text(
+                      _isCorporate ? 'Corporate Enrollment' : 'Individual Enrollment',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onPrimaryContainer.withValues(alpha: 0.7),
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -256,6 +278,7 @@ class _MultiStepLearnershipEnrollmentModalState
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.of(context).pop(),
             color: colors.onPrimaryContainer,
+            tooltip: 'Close',
           ),
         ],
       ),
@@ -396,6 +419,76 @@ class _MultiStepLearnershipEnrollmentModalState
           'Select whether you are enrolling as an individual or on behalf of a company.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colors.onSurface,
+          ),
+        ),
+        const SizedBox(height: 16),
+        // Cost summary — shown from the very first step, reactive to currency changes
+        ListenableBuilder(
+          listenable: CurrencyService.instance,
+          builder: (context, _) => Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colors.primary.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.payments_outlined, color: colors.onPrimary, size: 22),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Programme Cost',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurface.withValues(alpha: 0.6),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        CurrencyService.instance.formatUSDAmount(_learnershipPrice),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: colors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Deposit from',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurface.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    Text(
+                      CurrencyService.instance.formatUSDAmount(_learnershipPrice * 0.30),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -681,8 +774,10 @@ class _MultiStepLearnershipEnrollmentModalState
                 Expanded(
                   child: TextField(
                     controller: learner.firstNameController,
+                    textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
                       labelText: 'First Name *',
+                      hintText: 'Enter first name',
                       prefixIcon: Icon(Icons.person_outline),
                       border: OutlineInputBorder(),
                     ),
@@ -692,8 +787,10 @@ class _MultiStepLearnershipEnrollmentModalState
                 Expanded(
                   child: TextField(
                     controller: learner.lastNameController,
+                    textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
                       labelText: 'Last Name *',
+                      hintText: 'Enter last name',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -703,12 +800,13 @@ class _MultiStepLearnershipEnrollmentModalState
             const SizedBox(height: 12),
             TextField(
               controller: learner.emailController,
+              keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(
                 labelText: 'Email Address *',
+                hintText: 'your@email.com',
                 prefixIcon: Icon(Icons.email_outlined),
                 border: OutlineInputBorder(),
               ),
-              keyboardType: TextInputType.emailAddress,
             ),
           ],
         ),
@@ -737,6 +835,8 @@ class _MultiStepLearnershipEnrollmentModalState
             color: colors.onSurface,
           ),
         ),
+        const SizedBox(height: 16),
+        _buildCouponInput(colors),
         const SizedBox(height: 24),
         _buildLearnershipInfoCard(colors),
         const SizedBox(height: 24),
@@ -848,6 +948,7 @@ class _MultiStepLearnershipEnrollmentModalState
         LearnerInformationForm(
           learnerData: _individualLearnerData,
           companyLocation: _isCorporate ? _companyLocation : null,
+          showErrors: _showFormErrors,
         ),
       ],
     );
@@ -1019,7 +1120,7 @@ class _MultiStepLearnershipEnrollmentModalState
     ColorScheme colors,
   ) {
     final evidenceData = _uploadedEvidence[index];
-    final isUploaded = evidenceData.filePath != null;
+    final isUploaded = evidenceData.isUploaded;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -1083,6 +1184,7 @@ class _MultiStepLearnershipEnrollmentModalState
                       onPressed: () {
                         setState(() {
                           evidenceData.filePath = null;
+                          evidenceData.fileBytes = null;
                           evidenceData.fileName = null;
                         });
                       },
@@ -1122,12 +1224,20 @@ class _MultiStepLearnershipEnrollmentModalState
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+        withData: true, // Required on web to get bytes
       );
 
-      if (result != null && result.files.single.path != null) {
+      if (result != null && result.files.isNotEmpty) {
+        final file = result.files.single;
         setState(() {
-          _uploadedEvidence[index].filePath = result.files.single.path;
-          _uploadedEvidence[index].fileName = result.files.single.name;
+          _uploadedEvidence[index].fileName = file.name;
+          if (file.path != null) {
+            // Mobile/desktop: path available
+            _uploadedEvidence[index].filePath = file.path;
+          } else if (file.bytes != null) {
+            // Flutter Web: only bytes available
+            _uploadedEvidence[index].fileBytes = file.bytes;
+          }
         });
       }
     } catch (e) {
@@ -1148,9 +1258,51 @@ class _MultiStepLearnershipEnrollmentModalState
     );
   }
 
+  /// Dollar discount from applied coupon (0 if none)
+  double get _couponDiscountAmount {
+    if (_activeCoupon == null || !_activeCoupon!.valid) return 0.0;
+    return _activeCoupon!.discountAmount ?? 0.0;
+  }
+
+  /// Learnership price after coupon discount
+  double get _discountedLearnershipPrice =>
+      (_learnershipPrice - _couponDiscountAmount).clamp(0.0, double.infinity);
+
+  Future<void> _validateCoupon() async {
+    final code = _couponController.text.trim().toUpperCase();
+    if (code.isEmpty) return;
+    setState(() { _isCouponValidating = true; _couponError = null; });
+    try {
+      final response = await ApiClient.post(
+        '/api/v1/payments/coupons/validate/',
+        data: {
+          'code': code,
+          'amount': _learnershipPrice,
+          'enrollment_type': 'learnership',
+          'country': CurrencyService.instance.countryCode ?? 'ZA',
+          'email': _individualLearnerData.emailController.text.trim(),
+        },
+      );
+      final validation = CouponValidation.fromJson(response.data as Map<String, dynamic>);
+      setState(() {
+        if (validation.valid) {
+          _activeCoupon = validation;
+          _couponError = null;
+        } else {
+          _activeCoupon = null;
+          _couponError = validation.message;
+        }
+      });
+    } catch (e) {
+      setState(() { _couponError = 'Could not validate coupon. Try again.'; });
+    } finally {
+      setState(() => _isCouponValidating = false);
+    }
+  }
+
   Widget _buildPaymentOptionSelection(ThemeData theme, ColorScheme colors) {
-    // HARDENED: Use calculated price from role, not deprecated costUsd
-    final totalAmount = _learnershipPrice;
+    // Coupon-aware amounts
+    final totalAmount = _discountedLearnershipPrice;
     final depositAmount = _calculateDeposit();
     final monthlyInstallment = _calculateMonthlyInstallment();
     final adminFee = _calculateAdminFee();
@@ -1173,6 +1325,8 @@ class _MultiStepLearnershipEnrollmentModalState
         ),
         const SizedBox(height: 24),
         _buildLearnershipInfoCard(colors),
+        const SizedBox(height: 16),
+        _buildCouponInput(colors),
         const SizedBox(height: 24),
         // Option 1: Full Upfront Payment
         _buildPaymentOptionCard(
@@ -1402,9 +1556,7 @@ class _MultiStepLearnershipEnrollmentModalState
   }
 
   double _calculateAdminFee() {
-    // HARDENED: Admin fee is 5% of calculated learnership price
-    final totalAmount = _learnershipPrice;
-    return totalAmount * 0.05; // 5% admin fee
+    return _discountedLearnershipPrice * 0.05; // 5% admin fee on discounted price
   }
 
   Widget _buildPaymentOptionCard({
@@ -1492,8 +1644,7 @@ class _MultiStepLearnershipEnrollmentModalState
   }
 
   Widget _buildReviewAndSubmit(ThemeData theme, ColorScheme colors) {
-    // HARDENED: Use calculated price from role
-    final totalAmount = _learnershipPrice;
+    final totalAmount = _discountedLearnershipPrice;
     final depositAmount = _calculateDeposit();
 
     return Column(
@@ -1607,10 +1758,10 @@ class _MultiStepLearnershipEnrollmentModalState
                     child: Row(
                       children: [
                         Icon(
-                          evidence.filePath != null
+                          evidence.isUploaded
                               ? Icons.check_circle
                               : Icons.warning,
-                          color: evidence.filePath != null
+                          color: evidence.isUploaded
                               ? colors.primary
                               : colors.error,
                           size: 18,
@@ -1652,8 +1803,6 @@ class _MultiStepLearnershipEnrollmentModalState
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
-          if ((widget.learnership.durationMonths ?? 0) > 0)
-            Text('${widget.learnership.durationMonths} months duration'),
           if (widget.learnership.nqfLevel != null && widget.learnership.nqfLevel!.isNotEmpty)
             Text('NQF Level: ${widget.learnership.nqfLevel}'),
           if (widget.learnership.displayLocation.isNotEmpty)
@@ -1934,6 +2083,95 @@ class _MultiStepLearnershipEnrollmentModalState
     );
   }
 
+  Widget _buildCouponInput(ColorScheme colors) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text('🏷️', style: TextStyle(fontSize: 16)),
+            const SizedBox(width: 8),
+            Text(
+              'Have a coupon code?',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: colors.onSurface),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _couponController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  hintText: 'Enter code (e.g. EARLYBIRD-ZA)',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  suffixIcon: _activeCoupon != null
+                      ? GestureDetector(
+                          onTap: () => setState(() {
+                            _activeCoupon = null;
+                            _couponController.clear();
+                            _couponError = null;
+                          }),
+                          child: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+                        )
+                      : null,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: _isCouponValidating ? null : _validateCoupon,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+              child: _isCouponValidating
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Apply'),
+            ),
+          ],
+        ),
+        if (_activeCoupon != null && _activeCoupon!.valid) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.green.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.green.shade300),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_rounded, size: 16, color: Colors.green.shade700),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${_activeCoupon!.summaryLabel} applied — saving ${CurrencyService.instance.formatUSDAmount(_couponDiscountAmount)}',
+                    style: TextStyle(color: Colors.green.shade700, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (_couponError != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.error_outline_rounded, size: 14, color: colors.error),
+              const SizedBox(width: 6),
+              Expanded(child: Text(_couponError!, style: TextStyle(color: colors.error, fontSize: 12))),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildReviewRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -2080,16 +2318,17 @@ class _MultiStepLearnershipEnrollmentModalState
         break;
       case 1: // Personal info
         if (!_individualLearnerData.validate()) {
-          _showError('Please complete all required fields');
+          setState(() => _showFormErrors = true);
+          _showError('Please complete all required fields (highlighted in red)');
           return;
         }
-        setState(() => _currentStep = 2);
+        setState(() { _showFormErrors = false; _currentStep = 2; });
         break;
       case 2: // Prerequisites
         // Check if all required evidence is uploaded
         final prerequisites = widget.learnership.prerequisites ?? [];
         if (prerequisites.isNotEmpty) {
-          final missingEvidence = _uploadedEvidence.where((e) => e.filePath == null).length;
+          final missingEvidence = _uploadedEvidence.where((e) => !e.isUploaded).length;
           if (missingEvidence > 0) {
             _showError('Please upload evidence for all prerequisites');
             return;
@@ -2132,11 +2371,9 @@ class _MultiStepLearnershipEnrollmentModalState
     return _calculateTotalAmount() * 0.30;
   }
 
-  /// HARDENED: Calculate total amount from learnership price
+  /// HARDENED: Calculate total amount from learnership price (coupon-aware)
   double _calculateTotalAmount() {
-    // Use calculated price from role, not deprecated costUsd
-    final basePrice = _learnershipPrice;
-    return basePrice * _corporateLearners.length;
+    return _discountedLearnershipPrice * _corporateLearners.length;
   }
 
   double _calculateMonthlyInstallment() {
@@ -2189,6 +2426,12 @@ class _MultiStepLearnershipEnrollmentModalState
         'monthly_installment': _calculateMonthlyInstallment(),
         'installments_remaining': widget.learnership.durationMonths,
         'currency': widget.learnership.currency ?? 'USD',
+        if (_activeCoupon != null) ...{
+          'coupon_code': _activeCoupon!.code,
+          'coupon_id': _activeCoupon!.couponId,
+          'discount_amount': _couponDiscountAmount,
+          'original_amount': _learnershipPrice * _corporateLearners.length,
+        },
       };
 
       // Build metadata for payment initiation
@@ -2251,11 +2494,12 @@ class _MultiStepLearnershipEnrollmentModalState
           'description': evidence.descriptionController.text,
           'file_path': evidence.filePath,
           'file_name': evidence.fileName,
+          'has_file': evidence.isUploaded,
         };
       }).toList();
 
-      // HARDENED: Use calculated price from role
-      final totalAmount = _learnershipPrice;
+      // Use discounted price if coupon applied
+      final totalAmount = _discountedLearnershipPrice;
       final depositAmount = _calculateDeposit();
       final adminFee = _calculateAdminFee();
       final monthlyInstallment = _calculateMonthlyInstallment();
@@ -2374,6 +2618,12 @@ class _MultiStepLearnershipEnrollmentModalState
         'funding_source': _individualLearnerData.fundingSource ?? 'self_funded',
         'company_vat_number': _individualLearnerData.companyVATController.text.trim(),
         'purchase_order_number': _individualLearnerData.purchaseOrderNumberController.text.trim(),
+        if (_activeCoupon != null) ...{
+          'coupon_code': _activeCoupon!.code,
+          'coupon_id': _activeCoupon!.couponId,
+          'discount_amount': _activeCoupon!.discountAmount,
+          'original_amount': _learnershipPrice,
+        },
 
         // ===== DEBIT ORDER BANKING DETAILS =====
         'requires_debit_order': _individualLearnerData.requiresDebitOrder ?? '',
@@ -2562,8 +2812,12 @@ class LearnerFormData {
   final additionalNotesController = TextEditingController();
   final referralSourceController = TextEditingController(); // How did you hear about us?
 
+  // ===== OTP VERIFICATION =====
+  bool emailVerified = false;
+  bool phoneVerified = false;
+
   bool validate() {
-    // Personal Details
+    // Personal Details (required — rendered in form)
     if (firstNameController.text.isEmpty || lastNameController.text.isEmpty ||
         emailController.text.isEmpty ||
         phoneController.text.isEmpty ||
@@ -2573,62 +2827,31 @@ class LearnerFormData {
       return false;
     }
 
-    // Address
+    // Address (required — rendered in form)
     if (addressController.text.isEmpty ||
         selectedCountry == null ||
         postalCodeController.text.isEmpty) {
       return false;
     }
 
-    // Academic
-    if (highestQualificationController.text.isEmpty ||
-        selectedEducationLevel == null ||
+    // Professional (required — rendered in form)
+    if (selectedEducationLevel == null ||
         occupationController.text.isEmpty) {
       return false;
     }
 
-    // Emergency Contact
+    // Emergency Contact (required — rendered in form)
     if (emergencyNameController.text.isEmpty ||
         emergencyPhoneController.text.isEmpty ||
         selectedEmergencyRelationship == null) {
       return false;
     }
 
-    // SETA Compliance (required for learnerships)
-    if (selectedRace == null ||
-        selectedNationality == null ||
-        employmentStatusController.text.isEmpty) {
-      return false;
-    }
+    // Contact verification
+    if (!emailVerified || !phoneVerified) return false;
 
-    // Next of Kin
-    if (nextOfKinNameController.text.isEmpty ||
-        nextOfKinPhoneController.text.isEmpty ||
-        selectedNextOfKinRelationship == null) {
-      return false;
-    }
-
-    // Payment
-    if (fundingSource == null) {
-      return false;
-    }
-
-    // Bank details if debit order required
-    if (requiresDebitOrder == 'Yes') {
-      if (bankNameController.text.isEmpty ||
-          bankAccountNumberController.text.isEmpty ||
-          bankBranchCodeController.text.isEmpty ||
-          bankAccountTypeController.text.isEmpty ||
-          bankAccountHolderNameController.text.isEmpty) {
-        return false;
-      }
-    }
-
-    // Legal Declarations (all required for learnerships)
-    if (!termsAccepted ||
-        !dataProtectionAccepted ||
-        !certificationDeclarationAccepted ||
-        !setaDeclarationAccepted) {
+    // Terms (required — rendered in form)
+    if (!termsAccepted) {
       return false;
     }
 
@@ -2721,9 +2944,12 @@ class EvidenceUploadData {
   final String prerequisiteName;
   String? filePath;
   String? fileName;
+  List<int>? fileBytes; // For Flutter Web where path is null
   final descriptionController = TextEditingController();
 
   EvidenceUploadData({required this.prerequisiteName});
+
+  bool get isUploaded => filePath != null || fileBytes != null;
 
   void dispose() {
     descriptionController.dispose();
@@ -2737,11 +2963,13 @@ class EvidenceUploadData {
 class LearnerInformationForm extends StatefulWidget {
   final LearnerFormData learnerData;
   final Map<String, dynamic>? companyLocation; // Company location for auto-fill
+  final bool showErrors; // Highlight empty required fields
 
   const LearnerInformationForm({
     super.key,
     required this.learnerData,
     this.companyLocation,
+    this.showErrors = false,
   });
 
   @override
@@ -2823,6 +3051,7 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
                 label: 'First Name *',
                 icon: Icons.person_outline,
                 colors: colors,
+                required: true,
               ),
             ),
             const SizedBox(width: 16),
@@ -2832,6 +3061,7 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
                 label: 'Last Name *',
                 icon: Icons.person_outline,
                 colors: colors,
+                required: true,
               ),
             ),
           ],
@@ -2843,6 +3073,12 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           icon: Icons.email_outlined,
           keyboardType: TextInputType.emailAddress,
           colors: colors,
+          required: true,
+        ),
+        ContactOtpField(
+          contactController: learnerData.emailController,
+          contactType: 'email',
+          onVerifiedChanged: (verified) => setState(() => learnerData.emailVerified = verified),
         ),
         const SizedBox(height: 12),
         _buildPhoneField(
@@ -2854,12 +3090,20 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           },
           colors: colors,
         ),
+        ContactOtpField(
+          contactController: learnerData.phoneController,
+          contactType: 'phone',
+          phoneDialCode: AfricanPhoneValidator.getInfoForCountry(learnerData.phoneIsoCode)?.countryCode,
+          onVerifiedChanged: (verified) => setState(() => learnerData.phoneVerified = verified),
+        ),
+        if (learnerData.emailVerified && learnerData.phoneVerified) ...[
         const SizedBox(height: 12),
         _buildTextField(
           controller: learnerData.idNumberController,
           label: 'ID / Passport Number *',
           icon: Icons.badge_outlined,
           colors: colors,
+          required: true,
         ),
         const SizedBox(height: 12),
         _buildDatePickerField(
@@ -2897,6 +3141,7 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           icon: Icons.home_outlined,
           maxLines: 2,
           colors: colors,
+          required: true,
         ),
         const SizedBox(height: 12),
         BlocProvider(
@@ -2926,6 +3171,7 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           label: 'Postal Code *',
           icon: Icons.markunread_mailbox_outlined,
           colors: colors,
+          required: true,
         ),
         const SizedBox(height: 24),
         _buildSectionHeader('Professional Information', Icons.work, colors),
@@ -2935,6 +3181,7 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           label: 'Current Occupation *',
           icon: Icons.work_outline,
           colors: colors,
+          required: true,
         ),
         const SizedBox(height: 12),
         _buildDropdownField(
@@ -2972,6 +3219,7 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           label: 'Emergency Contact Name *',
           icon: Icons.person_outline,
           colors: colors,
+          required: true,
         ),
         const SizedBox(height: 12),
         _buildPhoneField(
@@ -3039,7 +3287,48 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           contentPadding: EdgeInsets.zero,
           activeColor: colors.primary,
         ),
+        ] else ...[
+          _buildContactsLockedNotice(colors, learnerData),
+        ],
       ],
+    );
+  }
+
+  Widget _buildContactsLockedNotice(ColorScheme colors, LearnerFormData learnerData) {
+    final emailDone = learnerData.emailVerified;
+    final phoneDone = learnerData.phoneVerified;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outline.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, color: colors.onSurfaceVariant, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Verify your contact details to continue',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: colors.onSurface),
+                ),
+                const SizedBox(height: 4),
+                if (!emailDone)
+                  Text('• Email address not yet verified',
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                if (!phoneDone)
+                  Text('• Phone number not yet verified',
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -3121,7 +3410,6 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
               }
               return null;
             },
-            autovalidateMode: AutovalidateMode.onUserInteraction,
           ),
         ),
       ],
@@ -3153,18 +3441,23 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
     int maxLines = 1,
     String? hint,
     required ColorScheme colors,
+    bool required = false,
   }) {
+    final isRequiredAndEmpty = required && widget.showErrors && controller.text.trim().isEmpty;
     return TextField(
       controller: controller,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        errorText: isRequiredAndEmpty ? 'Required' : null,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
         ),
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
+        fillColor: isRequiredAndEmpty
+            ? colors.errorContainer.withValues(alpha: 0.2)
+            : colors.surfaceContainerHighest.withValues(alpha: 0.3),
       ),
       keyboardType: keyboardType,
       maxLines: maxLines,

@@ -55,7 +55,7 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
         setState(() {
           _isLoading = false;
           _errorMessage =
-              'Invalid email or password. Please use the test credentials below or contact support.';
+              'Invalid email or password. Please try again or contact support.';
         });
         return;
       }
@@ -126,76 +126,6 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
 
   void _togglePasswordVisibility() {
     setState(() => _showPassword = !_showPassword);
-  }
-
-  void _fillTestCredentials(String email, String password) {
-    setState(() {
-      _emailController.text = email;
-      _passwordController.text = password;
-      _errorMessage = null;
-    });
-  }
-
-  Future<void> _autoLoginRichard() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final success = await AuthService.login(
-        email: 'richard.masukume@hosiacademy.co.za',
-        password: 'Student@2026!',
-      );
-
-      if (!success) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'Auto-login failed. Please try manual login.';
-        });
-        return;
-      }
-
-      final savedRole = await AuthService.getUserRole();
-      final userName = await AuthService.getUserName();
-      print('✅ Auto-login Success: Role saved = $savedRole, User = $userName');
-
-      setState(() => _isLoading = false);
-
-      widget.onClose();
-      widget.onLoginSuccess();
-      AuthService.fetchPostLoginData();
-
-      if (context.mounted) {
-        String welcomePath;
-        switch (savedRole) {
-          case 'admin':
-            welcomePath = '/welcome/admin';
-            break;
-          case 'payment_admin':
-            welcomePath = '/welcome/payment-admin';
-            break;
-          case 'hr_admin':
-            welcomePath = '/welcome/hr-admin';
-            break;
-          case 'executive_admin':
-            welcomePath = '/welcome/executive-admin';
-            break;
-          case 'instructor':
-          case 'facilitator':
-            welcomePath = '/welcome/instructor';
-            break;
-          default:
-            welcomePath = '/welcome/student';
-        }
-        context.go(welcomePath);
-      }
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Auto-login failed: ${e.toString()}';
-      });
-    }
   }
 
   @override
@@ -333,8 +263,7 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
                           if (value == null || value.isEmpty) {
                             return 'Please enter your email';
                           }
-                          if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,}$')
-                              .hasMatch(value)) {
+                          if (!value.contains('@') || !value.contains('.')) {
                             return 'Please enter a valid email';
                           }
                           return null;
@@ -371,148 +300,6 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
                           }
                           return null;
                         },
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Test Credentials Quick Fill (Development only)
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? colorScheme.primaryContainer
-                                  .withValues(alpha: 0.2)
-                              : Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isDark
-                                ? colorScheme.primary.withValues(alpha: 0.5)
-                                : Colors.blue.shade200,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.science_outlined,
-                                  size: 16,
-                                  color: isDark
-                                      ? colorScheme.primary
-                                      : Colors.blue.shade700,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Test Credentials (Dev Only)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark
-                                        ? colorScheme.primary
-                                        : Colors.blue.shade700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            // Auto-login button for Richard
-                            _buildAutoLoginButton(
-                              label: '⚡ Auto-Login: Richard Masukume (Student)',
-                              color: Colors.green,
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                _buildTestCredentialButton(
-                                  label: 'System Admin',
-                                  icon: Icons.admin_panel_settings,
-                                  email: 'admin@hosiafrica.com',
-                                  password: 'admin1234',
-                                  color: Colors.red,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Instructor',
-                                  icon: Icons.school,
-                                  email: 'sam@hosiafrica.com',
-                                  password: '2222',
-                                  color: Colors.purple,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Student',
-                                  icon: Icons.person,
-                                  email: 'student@hosiafrica.com',
-                                  password: '1111',
-                                  color: Colors.green,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Payment Admin',
-                                  icon: Icons.payments,
-                                  email: 'payment.admin@hosi.academy',
-                                  password: 'Payment@2027',
-                                  color: Colors.teal,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'HR Admin',
-                                  icon: Icons.people_alt,
-                                  email: 'hr.admin@hosi.academy',
-                                  password: 'HRAdmin@2027',
-                                  color: Colors.blueAccent,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Exec Admin',
-                                  icon: Icons.analytics,
-                                  email: 'executive.admin@hosi.academy',
-                                  password: 'Executive@2027',
-                                  color: Colors.indigo,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Instructor: Takawira',
-                                  icon: Icons.menu_book,
-                                  email: 'takawira.mazando@hosiacademy.co.za',
-                                  password: 'Instructor@2026!',
-                                  color: Colors.deepPurple,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Student: Zimbabwe (lnsp)',
-                                  icon: Icons.person_outline,
-                                  email: 'tariro.moyo.zimbabwe@learner.hosiacademy.co.za',
-                                  password: 'Student@2026!',
-                                  color: Colors.brown,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Student: Kenya (lnsp)',
-                                  icon: Icons.person_outline,
-                                  email: 'wanjiru.omondi.kenya@learner.hosiacademy.co.za',
-                                  password: 'Student@2026!',
-                                  color: Colors.green.shade700,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Student: SA (lnsp)',
-                                  icon: Icons.person_outline,
-                                  email: 'thabo.dlamini.southafrica@learner.hosiacademy.co.za',
-                                  password: 'Student@2026!',
-                                  color: Colors.amber.shade700,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Student: Zambia 1 (lnsp)',
-                                  icon: Icons.person_outline,
-                                  email: 'chanda.mwanza.zambia@learner.hosiacademy.co.za',
-                                  password: 'Student@2026!',
-                                  color: Colors.blue.shade700,
-                                ),
-                                _buildTestCredentialButton(
-                                  label: 'Student: Zambia 2 (lnsp)',
-                                  icon: Icons.person_outline,
-                                  email: 'mulenga.phiri.zambia@learner.hosiacademy.co.za',
-                                  password: 'Student@2026!',
-                                  color: Colors.cyan.shade700,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
                       ),
                       const SizedBox(height: 16),
 
@@ -804,80 +591,6 @@ class _LoginSideSheetState extends State<LoginSideSheet> {
           child: Center(
             child: Icon(icon, color: color, size: 22),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTestCredentialButton({
-    required String label,
-    required IconData icon,
-    required String email,
-    required String password,
-    required Color color,
-  }) {
-    return InkWell(
-      onTap: () => _fillTestCredentials(email, password),
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAutoLoginButton({
-    required String label,
-    required Color color,
-  }) {
-    return InkWell(
-      onTap: _isLoading ? null : _autoLoginRichard,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.5), width: 2),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.flash_on,
-              size: 20,
-              color: color,
-            ),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-          ],
         ),
       ),
     );

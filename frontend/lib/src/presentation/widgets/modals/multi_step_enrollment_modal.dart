@@ -1,5 +1,6 @@
 // lib/src/presentation/widgets/modals/multi_step_enrollment_modal.dart
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +18,9 @@ import '../../blocs/student_portal/location_bloc.dart';
 import '../../../data/models/location.dart' as location_models;
 import '../../../data/models/promotion.dart';
 import '../../../core/services/promotion_service.dart';
+import '../contact_otp_field.dart';
 import '../../../data/models/coupon.dart';
+import '../payment/payment_otp_verification.dart';
 // REMOVED: auth_service import - no longer pre-populating user data
 
 class MultiStepEnrollmentModal extends StatefulWidget {
@@ -452,6 +455,56 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     );
   }
 
+  /// Show OTP dialog and return the payment token on success, null on cancel.
+  Future<String?> _showOTPDialog({
+    required String email,
+    required double amount,
+    required String currency,
+    required String country,
+  }) async {
+    if (!mounted) return null;
+    final completer = Completer<String?>();
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PaymentOTPVerification(
+                email: email,
+                amount: amount,
+                currency: currency,
+                country: country,
+                onVerified: (token) {
+                  Navigator.of(ctx).pop();
+                  if (!completer.isCompleted) completer.complete(token);
+                },
+                onError: (error) {
+                  // Dialog stays open so user can retry
+                },
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  if (!completer.isCompleted) completer.complete(null);
+                },
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return completer.future;
+  }
+
   Future<void> _proceedToPayment() async {
     if (_isProcessing) return;
 
@@ -482,6 +535,11 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         'currency': currency,
         'industry': widget.industry,
         'role': widget.role,
+        if (_activeCoupon != null) ...{
+          'coupon_code': _activeCoupon!.code,
+          'coupon_id': _activeCoupon!.couponId,
+          'discount_amount': _activeCoupon!.discountAmount,
+        },
         // Backend needs email to find/create user
         if (_isCorporate)
           'corporate_details': {
@@ -508,7 +566,31 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         'amount': finalAmount,
         'industry': widget.industry,
         'role': widget.role,
+        if (_activeCoupon != null) ...{
+          'coupon_code': _activeCoupon!.code,
+          'coupon_id': _activeCoupon!.couponId,
+          'discount_amount': _activeCoupon!.discountAmount,
+        },
       };
+
+      // OTP verification before payment
+      final paymentEmail = _isCorporate
+          ? _companyEmailController.text.trim()
+          : firstLearner.emailController.text.trim();
+      final displayAmount = CurrencyService.instance.convertFromUSD(finalAmount);
+
+      final paymentToken = await _showOTPDialog(
+        email: paymentEmail,
+        amount: displayAmount,
+        currency: currency,
+        country: country,
+      );
+
+      if (paymentToken == null) {
+        // User cancelled OTP
+        if (mounted) setState(() => _isProcessing = false);
+        return;
+      }
 
       // Cascade form data back to student profile (best-effort)
       if (!_isCorporate && _learners.isNotEmpty) {
@@ -523,9 +605,6 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       );
 
       if (!mounted) return;
-
-      // Convert amount to local currency for display consistency
-      final displayAmount = CurrencyService.instance.convertFromUSD(finalAmount);
 
       await PaymentProviderSelectionPage.show(
         context,
@@ -809,9 +888,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     }).toList();
 
     final baseAmount = _baseAmount;
-
-    // NO discount - same price for online/offline
-    final discount = 0.0;
+    final discountAmount = _activeCoupon?.discountAmount ?? 0.0;
+    final discountedBase = (baseAmount - discountAmount).clamp(0.0, double.infinity);
 
     final data = {
       'quantity': _quantity,
@@ -820,9 +898,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       'learners': learners,
       'currency': CurrencyService.instance.userCurrency,
       'original_amount_usd': baseAmount,
-      'discount_amount': discount,
-      'final_price_per_unit': baseAmount,
-      'total_amount': baseAmount * _quantity,
+      'discount_amount': discountAmount,
+      'final_price_per_unit': discountedBase,
+      'total_amount': discountedBase * _quantity,
+      if (_activeCoupon != null) ...{
+        'coupon_code': _activeCoupon!.code,
+        'coupon_id': _activeCoupon!.couponId,
+      },
     };
 
     if (_isCorporate) {
@@ -918,31 +1000,47 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.masterclass != null
-                        ? 'Enroll in ${widget.masterclass!.title}'
-                        : 'Enroll in Course Bundle (${widget.courses!.length} items)',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: colors.onSurface,
+              // Back arrow — steps back or closes on step 0
+              IconButton(
+                onPressed: () {
+                  if (_currentStep > 0) {
+                    setState(() => _currentStep--);
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
+                icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                tooltip: _currentStep > 0 ? 'Back' : 'Close',
+                color: colors.onSurface,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.masterclass != null
+                          ? 'Enroll in ${widget.masterclass!.title}'
+                          : 'Enroll in Course Bundle (${widget.courses!.length} items)',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: colors.onSurface,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Step ${_currentStep + 1} of ${steps.length}',
-                    style: TextStyle(fontSize: 14, color: colors.onSurface),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'Step ${_currentStep + 1} of ${steps.length}',
+                      style: TextStyle(fontSize: 14, color: colors.onSurface),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close),
+                tooltip: 'Close',
               ),
             ],
           ),
@@ -2189,12 +2287,17 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   keyboardType: TextInputType.emailAddress,
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) return 'Required';
-                    // Simple email validation - allow most formats
                     if (!val.contains('@') || !val.contains('.')) {
                       return 'Enter a valid email';
                     }
+                    if (!learner.emailVerified) return 'Please verify your email first';
                     return null;
                   },
+                ),
+                ContactOtpField(
+                  contactController: learner.emailController,
+                  contactType: 'email',
+                  onVerifiedChanged: (verified) => setState(() => learner.emailVerified = verified),
                 ),
                 const SizedBox(height: 16),
                 _buildPhoneField(
@@ -2205,6 +2308,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     setState(() => learner.phoneIsoCode = newIso);
                   },
                 ),
+                ContactOtpField(
+                  contactController: learner.phoneController,
+                  contactType: 'phone',
+                  phoneDialCode: AfricanPhoneValidator.getInfoForCountry(learner.phoneIsoCode)?.countryCode,
+                  onVerifiedChanged: (verified) => setState(() => learner.phoneVerified = verified),
+                ),
+                if (learner.emailVerified && learner.phoneVerified) ...[
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: learner.idNumberController,
@@ -2447,11 +2557,52 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     ),
                   ],
                 ),
+                ] else ...[
+                  _buildContactsLockedNotice(colors, learner),
+                ],
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildContactsLockedNotice(ColorScheme colors, LearnerFormData learner) {
+    final emailDone = learner.emailVerified;
+    final phoneDone = learner.phoneVerified;
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outline.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, color: colors.onSurfaceVariant, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Verify your contact details to continue',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: colors.onSurface),
+                ),
+                const SizedBox(height: 4),
+                if (!emailDone)
+                  Text('• Email address not yet verified',
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                if (!phoneDone)
+                  Text('• Phone number not yet verified',
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2665,7 +2816,6 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
               }
               return null;
             },
-            autovalidateMode: AutovalidateMode.onUserInteraction,
           ),
         ),
       ],
@@ -2681,6 +2831,8 @@ class LearnerFormData {
   String phoneIsoCode = 'ZA';
   String? formattedPhoneNumber;
   bool isPhoneValid = false;
+  bool emailVerified = false;
+  bool phoneVerified = false;
 
   // ✅ REMOVED: isExistingStudent - NO MORE "ENROLLING AS" CRAP
   // All users manually enter their details - no assumptions
@@ -2748,11 +2900,13 @@ class LearnerFormData {
         return false;
     }
 
+    if (!emailVerified) return false;
+    if (!phoneVerified) return false;
     if (idNumberController.text.trim().isEmpty) return false;
     if (dobController.text.trim().isEmpty) return false;
     if (selectedGender == null) return false;
     if (selectedCountry == null) return false;
-    if (selectedState == null) return false; // Added this line
+    if (selectedState == null) return false;
     if (!termsAccepted) return false;
 
     return true;

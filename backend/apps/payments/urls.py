@@ -62,6 +62,11 @@ from .views.otp_views import (
     VerifyPaymentOTPView,
     ResendPaymentOTPView,
 )
+from .views.contact_otp_views import (
+    SendContactOTPView,
+    VerifyContactOTPView,
+    ResendContactOTPView,
+)
 from .coupon_views import ValidateCouponView, RedeemCouponView, ListCouponsView, PublicCouponsView
 
 urlpatterns = [
@@ -354,6 +359,11 @@ urlpatterns = [
         ResendPaymentOTPView.as_view(),
         name='resend-payment-otp',
     ),
+
+    # Contact Verification OTP (enrollment form email + phone verification)
+    path('contact-otp/send/', SendContactOTPView.as_view(), name='send-contact-otp'),
+    path('contact-otp/verify/', VerifyContactOTPView.as_view(), name='verify-contact-otp'),
+    path('contact-otp/resend/', ResendContactOTPView.as_view(), name='resend-contact-otp'),
 
     # Coupon / Promo Code Endpoints
     path('coupons/', ListCouponsView.as_view(), name='coupon-list'),

@@ -14,110 +14,6 @@ class AuthService {
   static const String _keyUserId = 'user_id';
   static const String _keyDashboardData = 'dashboard_data';
 
-  // Test credentials for development (matching database users table)
-  // Database role_id mapping: 1=Admin, 2=Instructor, 3=Learner
-  static const Map<String, Map<String, String>> _testCredentials = {
-    'admin@hosiafrica.com': {
-      'password': 'admin1234',
-      'name': 'Admin User',
-      'role': 'admin', // role_id = 1
-      'role_id': '1',
-      'id': '1',
-    },
-    // New Admin Roles
-    'payment.admin@hosi.academy': {
-      'password': 'Payment@2027',
-      'name': 'Payment Admin',
-      'role': 'payment_admin',
-      'role_id': '1',
-      'id': '117',
-    },
-    'hr.admin@hosi.academy': {
-      'password': 'HRAdmin@2027',
-      'name': 'HR Admin',
-      'role': 'hr_admin',
-      'role_id': '1',
-      'id': '118',
-    },
-    'executive.admin@hosi.academy': {
-      'password': 'Executive@2027',
-      'name': 'Executive Admin',
-      'role': 'executive_admin',
-      'role_id': '1',
-      'id': '119',
-    },
-    'sam@hosiafrica.com': {
-      'password': '2222',
-      'name': 'Sam Instructor',
-      'role': 'instructor', // role_id = 2
-      'role_id': '2',
-      'id': '2',
-    },
-    'student@hosiafrica.com': {
-      'password': '1111',
-      'name': 'John Doe',
-      'role': 'learner', // role_id = 3
-      'role_id': '3',
-      'id': '3',
-    },
-    // Superuser from database (takawira)
-    'mazandotakawira@gmail.com': {
-      'password': 'admin',
-      'name': 'Takawira Mazando',
-      'role': 'instructor', // role_id = 2
-      'role_id': '2',
-      'id': '4',
-    },
-    // Instructor Takawira Mazando (test case)
-    'takawira.mazando@hosiacademy.co.za': {
-      'password': 'Instructor@2026!',
-      'name': 'Takawira Mazando',
-      'role': 'instructor', // role_id = 2
-      'role_id': '2',
-      'id': '10',
-    },
-    // Takawira's African Students (test case - enrollment & payment flow)
-    'tariro.moyo.zimbabwe@learner.hosiacademy.co.za': {
-      'password': 'Student@2026!',
-      'name': 'Tariro Moyo',
-      'role': 'learner',
-      'role_id': '3',
-      'id': '13',
-      'country': 'Zimbabwe',
-    },
-    'wanjiru.omondi.kenya@learner.hosiacademy.co.za': {
-      'password': 'Student@2026!',
-      'name': 'Wanjiru Omondi',
-      'role': 'learner',
-      'role_id': '3',
-      'id': '14',
-      'country': 'Kenya',
-    },
-    'thabo.dlamini.southafrica@learner.hosiacademy.co.za': {
-      'password': 'Student@2026!',
-      'name': 'Thabo Dlamini',
-      'role': 'learner',
-      'role_id': '3',
-      'id': '15',
-      'country': 'South Africa',
-    },
-    'chanda.mwanza.zambia@learner.hosiacademy.co.za': {
-      'password': 'Student@2026!',
-      'name': 'Chanda Mwanza',
-      'role': 'learner',
-      'role_id': '3',
-      'id': '16',
-      'country': 'Zambia',
-    },
-    'mulenga.phiri.zambia@learner.hosiacademy.co.za': {
-      'password': 'Student@2026!',
-      'name': 'Mulenga Phiri',
-      'role': 'learner',
-      'role_id': '3',
-      'id': '17',
-      'country': 'Zambia',
-    },
-  };
 
   /// Login with email and password
   /// Returns true if credentials are valid, false otherwise
@@ -188,61 +84,14 @@ class AuthService {
             // Continue with default/test data if profile fetch fails
           }
 
-          // Fallback role mapping for known test accounts (if profile fetch failed or returned partial data)
-          if (_testCredentials.containsKey(trimmedEmail)) {
-            final testAccount = _testCredentials[trimmedEmail]!;
-            await prefs.setString(_keyUserName, testAccount['name']!);
-            await prefs.setString('user_role', testAccount['role']!);
-            await prefs.setString('user_role_id', testAccount['role_id']!);
-            if (testAccount.containsKey('id')) {
-              await prefs.setString(_keyUserId, testAccount['id']!);
-            }
-            print(
-                '✅ LOGIN SUCCESS: Backend Authenticated + Local Role Mapping');
-            return true;
-          }
-
           print('✅ LOGIN SUCCESS: Backend Authenticated (Incomplete Profile)');
           return true;
         }
       }
     } catch (e) {
       print('⚠️ Backend login failed: $e');
-      print('⚠️ Falling back to dev/test credentials...');
     }
 
-    // Simulate blockchain verification delay
-    await Future.delayed(const Duration(milliseconds: 300));
-    print('🔗 BLOCKCHAIN: Verifying credentials on-chain...');
-
-    // Check if credentials match any test account
-    if (_testCredentials.containsKey(trimmedEmail)) {
-      final testAccount = _testCredentials[trimmedEmail]!;
-      if (testAccount['password'] == trimmedPassword) {
-        print('🔗 BLOCKCHAIN: Credentials verified ✓');
-        print('🔗 BLOCKCHAIN: Encrypting session token...');
-
-        // Valid test credentials - save authentication state
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool(_keyAuthenticated, true);
-        await prefs.setBool(_keySeenSplash, true);
-        await prefs.setString(_keyUserEmail, trimmedEmail);
-        await prefs.setString(_keyUserName, testAccount['name']!);
-        await prefs.setString('user_role', testAccount['role']!);
-        await prefs.setString('user_role_id', testAccount['role_id']!);
-        if (testAccount.containsKey('id')) {
-          await prefs.setString(_keyUserId, testAccount['id']!);
-        }
-
-        print('🔗 BLOCKCHAIN: Session stored on distributed ledger');
-        print(
-            '✅ DEV LOGIN SUCCESS: $trimmedEmail (${testAccount['role']}, role_id=${testAccount['role_id']})');
-        return true;
-      }
-    }
-
-    // TODO: Add real backend authentication here for production
-    // For now, reject any credentials not in test list
     print('❌ LOGIN FAILED: Invalid credentials for $trimmedEmail');
     return false;
   }

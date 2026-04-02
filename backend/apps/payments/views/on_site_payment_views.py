@@ -122,55 +122,35 @@ def create_on_site_enrollment(request):
         
         # Set country from IP detection or user selection
         # Priority: 1) User selection, 2) IP detection, 3) Default to existing user country
+        # user.country is a ForeignKey to localization.Country — must assign an object, not a string
+        from apps.localization.models import Country as LocalizationCountry
+
+        def _resolve_country(code):
+            """Return Country instance for a 2-letter code, or None if not found."""
+            if not code:
+                return None
+            try:
+                return LocalizationCountry.objects.get(code=code.upper())
+            except LocalizationCountry.DoesNotExist:
+                return None
+
         if selected_office_country:
-            user.country = selected_office_country
+            country_obj = _resolve_country(selected_office_country)
+            if country_obj:
+                user.country = country_obj
         elif user_data.get('country'):
-            user.country = user_data.get('country')
+            country_obj = _resolve_country(user_data.get('country'))
+            if country_obj:
+                user.country = country_obj
         elif not user.country:
-            # Default to Zimbabwe if no country detected
-            user.country = 'ZW'
+            country_obj = _resolve_country('ZW')
+            if country_obj:
+                user.country = country_obj
+
+        # Derive plain code string for metadata / instructions (Country obj or None)
+        country_code = user.country.code if user.country else (selected_office_country or 'ZW')
         user.save()
         
-        # Delegate to existing enrollments view which has all business rules
-        # This ensures consistency with other enrollment flows
-        from apps.enrollments.views import create_provisional_enrollment
-        
-        # Prepare request data for create_provisional_enrollment
-        enrollment_data = {
-            'program_id': program_id,
-            'type': enrollment_type,
-            'method': 'cash',  # Triggers cash_pending status
-            'amount': float(amount),
-            'currency': currency,
-            'user_data': {
-                **user_data,
-                'country': user.country,
-            },
-            'metadata': {
-                **metadata,
-                'payment_method': 'on_site',
-                'selected_office_country': user.country,
-                'office_payment_pending': True,
-            }
-        }
-        
-        # Create a mock request for the delegate view
-        from rest_framework.request import Request
-        from rest_framework.test import APIRequestFactory
-        
-        factory = APIRequestFactory()
-        mock_request = factory.post('/enrollments/provisional/', enrollment_data)
-        mock_request.user = user  # Set authenticated user
-        
-        # Call the existing view (which applies all business rules)
-        # Note: We're calling it directly to reuse the business logic
-        # The save() method in ProvisionalEnrollment will:
-        # - Generate reference code
-        # - Calculate expiry: MIN(14 days, training_date - 3 days)
-        # - Set status='cash_pending'
-        # - Log to Payment Admin and Sales Admin dashboards
-        
-        # Create enrollment directly using the same logic
         from apps.enrollments.models import ProvisionalEnrollment
         
         # Determine training start date for expiry calculation
@@ -185,7 +165,7 @@ def create_on_site_enrollment(request):
                 **metadata,
                 'program_id': program_id,
                 'payment_method': 'on_site',
-                'selected_office_country': user.country,
+                'selected_office_country': country_code,
                 'office_payment_pending': True,
                 'training_start_date': training_start_date.isoformat() if training_start_date else None,
             }
@@ -206,20 +186,20 @@ def create_on_site_enrollment(request):
                     'payment_method': 'on_site',
                     'reference_code': provisional.reference_code,
                     'provisional_enrollment_id': provisional.id,
-                    'selected_office_country': user.country,
+                    'selected_office_country': country_code,
                 }
             )
-            
+
             # Link transaction to provisional enrollment
             provisional.payment_transaction = transaction
             provisional.save()
-        
+
         # Get office locations and instructions for the SELECTED country
-        office_instructions = get_office_instructions(user.country)
-        
+        office_instructions = get_office_instructions(country_code)
+
         # Calculate days until deadline
         days_until_deadline = (provisional.expires_at - timezone.now()).days
-        
+
         return Response({
             'success': True,
             'reference_code': provisional.reference_code,
@@ -228,7 +208,7 @@ def create_on_site_enrollment(request):
             'currency': currency,
             'enrollment_type': enrollment_type,
             'program_id': program_id,
-            'selected_office_country': user.country,
+            'selected_office_country': country_code,
             'days_until_deadline': days_until_deadline,
             'business_rules_applied': {
                 'status': 'cash_pending',
@@ -573,10 +553,10 @@ def get_office_instructions(country_code):
             'locations': [
                 {
                     'city': 'Nairobi',
-                    'address': '789 Moi Avenue, Nairobi CBD',
+                    'address': 'The Oval House, Ring Road, Westlands, 2nd floor',
                     'phone': '+254 20 123 4567',
                     'hours': 'Mon-Fri: 8AM-5PM, Sat: 9AM-1PM',
-                    'landmark': 'Opposite Nairobi Hilton',
+                    'landmark': 'Ring Road Westlands',
                 },
             ],
             'payment_methods': [
@@ -590,10 +570,10 @@ def get_office_instructions(country_code):
             'locations': [
                 {
                     'city': 'Harare',
-                    'address': '321 Samora Machel Avenue, Harare',
+                    'address': '100 Liberation Legacy Way, Harare',
                     'phone': '+263 24 123 4567',
                     'hours': 'Mon-Fri: 8:30AM-4:30PM',
-                    'landmark': 'Near Joina City',
+                    'landmark': 'Liberation Legacy Way',
                 },
             ],
             'payment_methods': [

@@ -2,9 +2,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'dart:async';
 import '../../../core/api/api_client.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../core/services/auth_service.dart';
 
 /// EFT Payment Result Page - Shows pending payment status for EFT/Bank Transfer
 /// Displays bank details and monitors payment verification (24-72 hours)
@@ -65,8 +66,21 @@ class _EftPaymentResultPageState extends State<EftPaymentResultPage> {
   static const int _maxAttempts = 288; // 24 hours at 5-minute intervals
   static const Duration _verificationInterval = Duration(minutes: 5);
 
-  // Company bank details (in production, fetch from backend)
+  // Bank details: use API response when available, fallback to ZA defaults
   Map<String, String> get _companyBankDetails {
+    final apiBank = _paymentData?['bank_details'] as Map<String, dynamic>?;
+    if (apiBank != null) {
+      return {
+        'bank_name': apiBank['bank_name']?.toString() ?? 'FNB Business',
+        'account_number': apiBank['account_number']?.toString() ?? '',
+        'account_name': apiBank['account_name']?.toString() ?? '',
+        'branch_code': apiBank['branch_code']?.toString() ?? '',
+        'account_type': apiBank['account_type']?.toString() ?? 'Current Account',
+        'swift_code': apiBank['swift_code']?.toString() ?? '',
+        'currency': apiBank['currency']?.toString() ?? widget.currency,
+        'reference': apiBank['reference']?.toString() ?? widget.reference,
+      };
+    }
     return {
       'bank_name': 'FNB Business',
       'account_number': '123456789',
@@ -584,6 +598,10 @@ Program: ${widget.programTitle}
                 }),
                 Divider(),
                 _buildBankDetailRow('Account Type', details['account_type']!, Icons.work),
+                if ((details['swift_code'] ?? '').isNotEmpty) ...[
+                  Divider(),
+                  _buildBankDetailRow('SWIFT Code', details['swift_code']!, Icons.language),
+                ],
                 Divider(),
                 // Reference - Highlighted
                 Container(
@@ -869,13 +887,12 @@ Program: ${widget.programTitle}
             ),
           ],
         ),
-        if (_paymentVerified)
+        if (_paymentVerified) ...[
+          SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () {
-                Navigator.of(context).popUntil((route) => route.isFirst);
-              },
+              onPressed: () => _navigateToDashboard(),
               icon: Icon(Icons.dashboard),
               label: Text('Go to Dashboard'),
               style: ElevatedButton.styleFrom(
@@ -886,9 +903,27 @@ Program: ${widget.programTitle}
               ),
             ),
           ),
+        ],
       ],
     );
   }
+
+  Future<void> _navigateToDashboard() async {
+    final role = await AuthService.getUserRole();
+    if (!mounted) return;
+    String path;
+    switch (role) {
+      case 'admin': path = '/welcome/admin'; break;
+      case 'payment_admin': path = '/welcome/payment-admin'; break;
+      case 'hr_admin': path = '/welcome/hr-admin'; break;
+      case 'executive_admin': path = '/welcome/executive-admin'; break;
+      case 'instructor':
+      case 'facilitator': path = '/welcome/instructor'; break;
+      default: path = '/welcome/student'; break;
+    }
+    context.go(path);
+  }
+
 
   Widget _buildImportantNoticeCard(ThemeData theme, ColorScheme colors) {
     return Container(

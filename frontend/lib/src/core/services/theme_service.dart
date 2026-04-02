@@ -75,7 +75,7 @@ class ThemeService extends ChangeNotifier {
 
       // Sync with Django backend API
       final response = await ApiClient.post(
-        '/api/v1/user/theme/',
+        '/api/v1/users/theme/',
         data: {'theme_mode': mode.name},
       );
 
@@ -101,7 +101,7 @@ class ThemeService extends ChangeNotifier {
     try {
       print('📥 ThemeService: Fetching from backend...');
 
-      final response = await ApiClient.get('/api/v1/user/theme/');
+      final response = await ApiClient.get('/api/v1/users/theme/');
       if (response.statusCode == 200) {
         final themeName = response.data['theme_mode'] as String?;
         if (themeName != null) {

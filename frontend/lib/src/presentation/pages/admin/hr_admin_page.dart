@@ -56,7 +56,7 @@ class _HRAdminPageState extends State<HRAdminPage> {
       // Fetch instructor applications
       List<Map<String, dynamic>> applicationsList = [];
       try {
-        final appsResponse = await ApiClient.get('/api/v1/facilitators/applications/');
+        final appsResponse = await ApiClient.get('/api/v1/instructors/applications/');
         if (appsResponse.data != null) {
           applicationsList = List<Map<String, dynamic>>.from(
             (appsResponse.data is Map ? appsResponse.data['results'] : appsResponse.data) ?? []
@@ -496,7 +496,7 @@ class _HRAdminPageState extends State<HRAdminPage> {
     final applicantName = app['applicant_name'] ?? 'Applicant';
     
     try {
-      final response = await ApiClient.get('/api/v1/facilitators/applications/$appId/join_interview/');
+      final response = await ApiClient.get('/api/v1/instructors/applications/$appId/join_interview/');
       if (response.data != null && response.data['join_url'] != null) {
         final joinUrl = response.data['join_url'];
         final meetingId = response.data['meeting_id'];

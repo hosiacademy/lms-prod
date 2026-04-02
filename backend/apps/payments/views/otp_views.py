@@ -246,20 +246,26 @@ class ResendPaymentOTPView(APIView):
             
             # Generate new OTP
             otp = str(random.randint(100000, 999999))
-            
+
+            # Fetch last OTP's payment details BEFORE invalidating
+            last_otp = PaymentOTPVerification.objects.filter(
+                email=email,
+                verified=False
+            ).order_by('-created_at').first()
+
             # Invalidate previous OTPs
             PaymentOTPVerification.objects.filter(
                 email=email,
                 verified=False
             ).update(verified=True, is_valid=False)
-            
-            # Create new OTP record
+
+            # Create new OTP record, reusing previous payment details
             otp_record = PaymentOTPVerification.objects.create(
                 email=email,
                 otp=otp,
-                amount=recent_otp.amount if recent_otp else 0,
-                currency=recent_otp.currency if recent_otp else 'USD',
-                country=recent_otp.country if recent_otp else 'ZA',
+                amount=last_otp.amount if last_otp else 0,
+                currency=last_otp.currency if last_otp else 'USD',
+                country=last_otp.country if last_otp else 'ZA',
                 expires_at=timezone.now() + timedelta(minutes=10),
             )
             

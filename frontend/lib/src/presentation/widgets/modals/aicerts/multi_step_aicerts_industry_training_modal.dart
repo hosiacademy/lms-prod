@@ -1517,7 +1517,6 @@ class _MultiStepAICERTSIndustryTrainingModalState
               }
               return null;
             },
-            autovalidateMode: AutovalidateMode.onUserInteraction,
           ),
         ),
       ],

@@ -16,6 +16,9 @@ class LearnershipState {
   final String searchQuery;
   final bool isLoading;
   final String? error;
+  // Derived from API data — no hardcoding
+  final String? categoryName;
+  final List<String> specializations;
 
   LearnershipState({
     required this.learnerships,
@@ -29,6 +32,8 @@ class LearnershipState {
     required this.searchQuery,
     required this.isLoading,
     this.error,
+    this.categoryName,
+    this.specializations = const [],
   });
 
   LearnershipState copyWith({
@@ -43,6 +48,8 @@ class LearnershipState {
     String? searchQuery,
     bool? isLoading,
     String? error,
+    String? categoryName,
+    List<String>? specializations,
   }) {
     return LearnershipState(
       learnerships: learnerships ?? this.learnerships,
@@ -57,6 +64,8 @@ class LearnershipState {
       searchQuery: searchQuery ?? this.searchQuery,
       isLoading: isLoading ?? this.isLoading,
       error: error ?? this.error,
+      categoryName: categoryName ?? this.categoryName,
+      specializations: specializations ?? this.specializations,
     );
   }
 }
@@ -64,7 +73,7 @@ class LearnershipState {
 class LearnershipDataProvider {
   final ValueNotifier<LearnershipState> stateNotifier;
   List<Learnership> _allLearnerships = [];
-  final String? _categoryFilter; // Optional category filter
+  final String? _categoryFilter;
 
   LearnershipDataProvider({String? initialSpecialization, String? categoryFilter})
       : _categoryFilter = categoryFilter,
@@ -77,6 +86,7 @@ class LearnershipDataProvider {
           cities: [],
           searchQuery: '',
           isLoading: true,
+          specializations: [],
         ));
 
   LearnershipState get state => stateNotifier.value;
@@ -89,26 +99,50 @@ class LearnershipDataProvider {
     _updateState(isLoading: true, error: null);
 
     try {
-      // Use a 15-second timeout to fail fast if the backend is slow/unreachable
       final learnerships = await ApiClient.getLearnerships(
         category: _categoryFilter,
       ).timeout(const Duration(seconds: 15));
 
       _allLearnerships = learnerships;
 
-      // Extract unique countries and cities
-      final countries = <String>{};
-      final cities = <String>{};
+      // Derive category name and specializations directly from API data
+      final categoryName = _categoryFilter ??
+          learnerships
+              .map((l) => l.category)
+              .where((c) => c != null && c!.isNotEmpty)
+              .map((c) => c!)
+              .toSet()
+              .join(' / ');
 
-      for (final learnership in learnerships) {
-        if (learnership.country != null) countries.add(learnership.country!);
-        if (learnership.city != null) cities.add(learnership.city!);
-      }
+      final specializations = learnerships
+          .map((l) => l.specialization)
+          .where((s) => s.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+
+      final countries = learnerships
+          .map((l) => l.country)
+          .where((c) => c != null)
+          .map((c) => c!)
+          .toSet()
+          .toList()
+        ..sort();
+
+      final cities = learnerships
+          .map((l) => l.city)
+          .where((c) => c != null)
+          .map((c) => c!)
+          .toSet()
+          .toList()
+        ..sort();
 
       _updateState(
         learnerships: learnerships,
-        countries: countries.toList()..sort(),
-        cities: cities.toList()..sort(),
+        countries: countries,
+        cities: cities,
+        categoryName: categoryName.isNotEmpty ? categoryName : null,
+        specializations: specializations,
         isLoading: false,
       );
 
@@ -116,14 +150,12 @@ class LearnershipDataProvider {
     } on TimeoutException catch (_) {
       _updateState(
         isLoading: false,
-        error:
-            'Learnerships could not be loaded — server is taking too long. Please try again.',
+        error: 'Learnerships could not be loaded — server is taking too long. Please try again.',
       );
     } catch (e) {
       _updateState(
         isLoading: false,
-        error:
-            'Unable to load learnerships. Please check your connection and try again.',
+        error: 'Unable to load learnerships. Please check your connection and try again.',
       );
     }
   }
@@ -151,56 +183,27 @@ class LearnershipDataProvider {
   void _applyFilters() {
     var filtered = List<Learnership>.from(_allLearnerships);
 
-    // Filter by specialization with improved matching logic
     if (state.selectedSpecialization != 'all') {
+      final selected = state.selectedSpecialization.toLowerCase();
       filtered = filtered.where((l) {
         final spec = l.specialization.toLowerCase();
-        final category = l.category?.toLowerCase() ?? '';
-        final selected = state.selectedSpecialization.toLowerCase();
-        // Match specialization type based on filter
-        switch (selected) {
-          case 'ai_dev':
-          case 'ai dev':
-            return spec.contains('ai') ||
-                spec.contains('intelligence') ||
-                spec.contains('machine') ||
-                (l.role?.toLowerCase().contains('ai') ?? false) ||
-                (l.role?.toLowerCase().contains('ml') ?? false);
-
-          case 'cloud':
-            return spec.contains('cloud') ||
-                (l.role?.toLowerCase().contains('cloud') ?? false);
-
-          case 'data_science':
-          case 'data science':
-            return spec.contains('data') ||
-                (l.role?.toLowerCase().contains('data') ?? false);
-
-          case 'security':
-            return spec.contains('security') ||
-                (l.role?.toLowerCase().contains('security') ?? false);
-
-          default:
-            // Fallback to contains check
-            return spec.contains(selected) ||
-                category.contains(selected) ||
-                (l.role?.toLowerCase().contains(selected) ?? false);
-        }
+        final cat = l.category?.toLowerCase() ?? '';
+        final role = l.role?.toLowerCase() ?? '';
+        return spec == selected ||
+            spec.contains(selected) ||
+            cat.contains(selected) ||
+            role.contains(selected);
       }).toList();
     }
 
-    // Filter by country
     if (state.selectedCountry != null) {
-      filtered =
-          filtered.where((l) => l.country == state.selectedCountry).toList();
+      filtered = filtered.where((l) => l.country == state.selectedCountry).toList();
     }
 
-    // Filter by city
     if (state.selectedCity != null) {
       filtered = filtered.where((l) => l.city == state.selectedCity).toList();
     }
 
-    // Filter by search query
     if (state.searchQuery.isNotEmpty) {
       final query = state.searchQuery.toLowerCase();
       filtered = filtered.where((l) {
@@ -212,7 +215,6 @@ class LearnershipDataProvider {
       }).toList();
     }
 
-    // Separate upcoming and enrollment open
     final upcoming = filtered.where((l) => l.isUpcoming).toList();
     final enrollmentOpen = filtered.where((l) => l.isEnrollmentOpen).toList();
 
@@ -239,6 +241,8 @@ class LearnershipDataProvider {
     String? searchQuery,
     bool? isLoading,
     String? error,
+    String? categoryName,
+    List<String>? specializations,
   }) {
     stateNotifier.value = state.copyWith(
       learnerships: learnerships,
@@ -252,6 +256,8 @@ class LearnershipDataProvider {
       searchQuery: searchQuery,
       isLoading: isLoading,
       error: error,
+      categoryName: categoryName,
+      specializations: specializations,
     );
   }
 }

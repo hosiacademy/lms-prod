@@ -416,7 +416,20 @@ def check_eft_status(request, reference):
                 transaction.metadata['customer_bank_details'].get('submitted_at')
         else:
             response_data['bank_details_submitted'] = False
-        
+
+        # Include company bank details for the result page display
+        try:
+            _currency_country = {'ZAR': 'ZA', 'USD': 'ZA', 'KES': 'KE', 'NGN': 'NG', 'GHS': 'GH'}
+            country_code = (
+                (transaction.metadata.get('country') if transaction.metadata else None)
+                or _currency_country.get(transaction.currency, 'ZA')
+            )
+            bank_details = get_company_bank_details(country_code)
+            bank_details['reference'] = reference
+            response_data['bank_details'] = bank_details
+        except Exception:
+            pass
+
         return Response(response_data)
         
     except Exception as e:

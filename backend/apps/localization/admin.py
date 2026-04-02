@@ -251,7 +251,14 @@ class CountryOverrideAdmin(admin.ModelAdmin):
 @admin.register(LocalizedPromotion)
 class LocalizedPromotionAdmin(admin.ModelAdmin):
     """
-    Manage country-specific promotions that appear as animated flyers on the onboarding page.
+    DEPRECATED — Use Payments › Coupon Codes instead.
+
+    Promotions and coupons are now unified. Every promotion is a CouponCode with
+    display fields (background_color, icon, cta_text, countries M2M, etc.).
+    The /api/v1/localization/promotions/ endpoint now proxies to CouponCode.
+
+    This model and admin are retained for historical records only.
+    New promotions should be created via Payments › Coupon Codes.
     """
     list_display = (
         'title', 'promotion_type', 'discount_badge', 'countries_list',

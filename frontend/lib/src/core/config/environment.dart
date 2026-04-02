@@ -40,35 +40,38 @@ class Environment {
 
   // ========== API Configuration (your main backend) ==========
 
-  /// Base API URL for your own backend (without trailing slash)
+  /// Base API URL for your own backend (without trailing slash).
+  /// Cached after first access so the origin lookup + log runs once only.
+  static String? _cachedApiBaseUrl;
   static String get apiBaseUrl {
+    if (_cachedApiBaseUrl != null) return _cachedApiBaseUrl!;
+
     const envUrl = String.fromEnvironment('API_BASE_URL');
-    if (envUrl.isNotEmpty) return envUrl;
+    if (envUrl.isNotEmpty) {
+      _cachedApiBaseUrl = envUrl;
+      return _cachedApiBaseUrl!;
+    }
 
     // On web, backend is served from the same origin via nginx proxy
-    // This ensures API calls use the same protocol (HTTP/HTTPS) as the frontend
     try {
       final origin = html.window.location.origin;
       if (origin != null && origin.isNotEmpty) {
-        print('🌐 Using origin for API URL: $origin');
-        return origin; // Always use same origin, nginx will proxy
+        print('🌐 API base URL: $origin');
+        _cachedApiBaseUrl = origin;
+        return _cachedApiBaseUrl!;
       }
     } catch (e) {
       print('⚠️ Failed to get window.location.origin: $e');
     }
 
-    // Fallback based on environment
     if (isProduction) {
-      print('🌐 Production: Using production domain');
-      return 'https://www.hosiacademy.africa';
+      _cachedApiBaseUrl = 'https://www.hosiacademy.africa';
     } else if (isStaging) {
-      print('🌐 Staging: Using staging domain');
-      return 'https://staging.hosiacademy.africa';
+      _cachedApiBaseUrl = 'https://staging.hosiacademy.africa';
+    } else {
+      _cachedApiBaseUrl = 'http://localhost:7000';
     }
-    
-    // Development fallback
-    print('🌐 Development: Using localhost fallback');
-    return 'http://localhost:7000';
+    return _cachedApiBaseUrl!;
   }
 
   /// API timeout in seconds

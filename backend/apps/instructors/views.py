@@ -83,6 +83,15 @@ class InstructorViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    def public_list(self, request):
+        """Public list of active instructors for the onboarding page."""
+        limit = int(request.query_params.get('limit', 12))
+        offset = int(request.query_params.get('offset', 0))
+        qs = Instructor.objects.filter(is_active=True).select_related('user').order_by('-overall_rating')[offset:offset + limit]
+        serializer = self.get_serializer(qs, many=True)
+        return Response({'results': serializer.data, 'count': Instructor.objects.filter(is_active=True).count()})
+
     @action(detail=False, methods=['get'])
     def top_performers(self, request):
         """Get top performing instructors."""

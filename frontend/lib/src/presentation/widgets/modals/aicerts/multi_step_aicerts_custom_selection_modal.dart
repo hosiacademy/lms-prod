@@ -1512,7 +1512,6 @@ class _MultiStepAICERTSCustomSelectionModalState
               }
               return null;
             },
-            autovalidateMode: AutovalidateMode.onUserInteraction,
           ),
         ),
       ],

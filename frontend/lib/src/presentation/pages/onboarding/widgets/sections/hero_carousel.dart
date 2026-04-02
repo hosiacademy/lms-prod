@@ -33,13 +33,13 @@ class _HeroCarouselSectionState extends State<HeroCarouselSection> {
 
   static const _courseImages = [
     'assets/images/onboarding/course_1.jpg',
-    'assets/images/onboarding/course_2.jpg',
-    'assets/images/onboarding/course_3.jpg',
+    'assets/images/AI_2.png',  // Replaced: Classroom with AI robot
+    'assets/images/AI_1.png',  // Replaced: Was "ARTIFICIAL TENELIGENCE" (wrong spelling)
     'assets/images/onboarding/course_4.jpg',
     'assets/images/onboarding/course_5.jpg',
     'assets/images/onboarding/course_6.jpg',
     'assets/images/onboarding/course_7.jpg',
-    'assets/images/onboarding/course_8.jpg',
+    'assets/images/AI_3.png',  // Replaced: Was "Path to AI Certs" inscription
   ];
 
   @override
@@ -58,21 +58,22 @@ class _HeroCarouselSectionState extends State<HeroCarouselSection> {
 
   void _startAutoPlay() {
     _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
-      if (_pageController.hasClients && widget.courses.isNotEmpty) {
-        final maxPages = widget.courses.isNotEmpty ? widget.courses.length * 10 : 80;
-        if (_currentPage >= maxPages - 1) {
-          _pageController.jumpToPage(0);
-          _currentPage = 0;
-          return;
-        }
-        final nextPage = _currentPage + 1;
-        _pageController.animateToPage(
-          nextPage,
-          duration: const Duration(milliseconds: 800),
-          curve: Curves.easeInOut,
-        );
-        _currentPage = nextPage;
+      if (!_pageController.hasClients) return;
+      // Use actual count (or 8 placeholders if courses haven't loaded yet)
+      final coursesCount = widget.courses.isNotEmpty ? widget.courses.length : 8;
+      final maxPages = coursesCount * 10;
+      if (_currentPage >= maxPages - 1) {
+        _pageController.jumpToPage(0);
+        _currentPage = 0;
+        return;
       }
+      final nextPage = _currentPage + 1;
+      _pageController.animateToPage(
+        nextPage,
+        duration: const Duration(milliseconds: 800),
+        curve: Curves.easeInOut,
+      );
+      _currentPage = nextPage;
     });
   }
 

@@ -121,7 +121,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       if (_hasAccess('staff_mgmt')) {
         tasks.add(ApiClient.getUsersByRole(1)); // Admins
         tasks.add(ApiClient.getUsersByRole(2)); // Instructors
-        tasks.add(ApiClient.get('/api/v1/facilitators/profiles/')
+        tasks.add(ApiClient.get('/api/v1/instructors/profiles/')
             .then((r) => r.data));
         tasks.add(ApiClient.getFacilitatorOvertimeRequests());
       }

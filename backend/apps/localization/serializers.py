@@ -201,7 +201,7 @@ class LanguageDetailSerializer(LanguageListSerializer):
 class CountrySerializer(serializers.ModelSerializer):
     class Meta:
         model = Country
-        fields = ('id', 'code', 'name', 'is_active')
+        fields = ('id', 'code', 'name', 'is_active', 'phone_code')
 
 
 class StateSerializer(serializers.ModelSerializer):

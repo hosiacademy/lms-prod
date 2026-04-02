@@ -1,13 +1,11 @@
 // lib/src/presentation/widgets/payment/eft_payment_widget.dart
-// EFT/BANK TRANSFER - Country-specific banks ONLY
+// EFT/BANK TRANSFER — Show company bank details, user transfers independently
 
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/constants/african_currencies.dart';
-import '../../../core/config/african_banks.dart';
+import '../../pages/payment/payment_password_setup.dart';
 
 class EftPaymentWidget extends StatefulWidget {
   final double amount;
@@ -15,7 +13,7 @@ class EftPaymentWidget extends StatefulWidget {
   final String programId;
   final String programType;
   final String reference;
-  final String country; // CRITICAL: Determines which banks to show
+  final String country;
   final Map<String, dynamic>? enrollmentPayload;
   final VoidCallback onPaymentSuccess;
   final Function(String error) onPaymentError;
@@ -38,141 +36,98 @@ class EftPaymentWidget extends StatefulWidget {
 }
 
 class _EftPaymentWidgetState extends State<EftPaymentWidget> {
-  final _formKey = GlobalKey<FormState>();
-  
-  // Customer's bank account details
-  final _bankNameController = TextEditingController();
-  final _accountHolderController = TextEditingController();
-  final _accountNumberController = TextEditingController();
-  final _branchCodeController = TextEditingController();
+  bool _isLoading = true;
+  bool _isConfirming = false;
+  String? _error;
 
-  bool _isLoading = false;
-  bool _agreedToTerms = false;
-  bool _useUniversalBranch = true; // Default to Universal branch
-
-  // Country selection - User can choose ANY country to pay from
-  String _selectedCountryCode = 'KE'; // Default to Kenya
-  List<AfricanBank> _countryBanks = [];
-  String? _selectedBankCode;
-
-  // List of African countries for selection
-  final List<Map<String, String>> _availableCountries = [
-    {'code': 'KE', 'name': 'Kenya', 'flag': '🇰🇪'},
-    {'code': 'ZW', 'name': 'Zimbabwe', 'flag': '🇿🇼'},
-    {'code': 'ZA', 'name': 'South Africa', 'flag': '🇿🇦'},
-    {'code': 'NG', 'name': 'Nigeria', 'flag': '🇳🇬'},
-    {'code': 'GH', 'name': 'Ghana', 'flag': '🇬🇭'},
-    {'code': 'UG', 'name': 'Uganda', 'flag': '🇺🇬'},
-    {'code': 'TZ', 'name': 'Tanzania', 'flag': '🇹🇿'},
-    {'code': 'ZM', 'name': 'Zambia', 'flag': '🇿🇲'},
-    {'code': 'RW', 'name': 'Rwanda', 'flag': '🇷🇼'},
-    {'code': 'BW', 'name': 'Botswana', 'flag': '🇧🇼'},
-    {'code': 'NA', 'name': 'Namibia', 'flag': '🇳🇦'},
-    {'code': 'MW', 'name': 'Malawi', 'flag': '🇲🇼'},
-    {'code': 'MZ', 'name': 'Mozambique', 'flag': '🇲🇿'},
-  ];
+  String _reference = '';
+  Map<String, dynamic> _bankDetails = {};
+  List<String> _instructions = [];
+  String? _expiresAt;
 
   @override
   void initState() {
     super.initState();
-    _loadCountryBanks();
+    _reference = widget.reference;
+    _initiateEft();
   }
 
-  void _loadCountryBanks() {
-    // Load banks for the SELECTED country (user can change this)
-    final countryData = AfricanBanksData.getBanksByCountry(_selectedCountryCode);
-    
+  Future<void> _initiateEft() async {
     setState(() {
-      if (countryData != null) {
-        _countryBanks = countryData.banks;
-        // Auto-select first bank if available
-        if (_countryBanks.isNotEmpty) {
-          _selectedBankCode = _countryBanks.first.code;
-          _bankNameController.text = _countryBanks.first.name;
-        }
-      } else {
-        _countryBanks = [];
-      }
+      _isLoading = true;
+      _error = null;
     });
-  }
-
-  @override
-  void dispose() {
-    _bankNameController.dispose();
-    _accountHolderController.dispose();
-    _accountNumberController.dispose();
-    _branchCodeController.dispose();
-    super.dispose();
-  }
-
-  // Submit customer's bank details for EFT payment
-  Future<void> _submitBankDetails() async {
-    if (!_formKey.currentState!.validate()) {
-      widget.onPaymentError('Please fill in all bank account details');
-      return;
-    }
-    if (!_agreedToTerms) {
-      widget.onPaymentError('Please accept the terms and conditions');
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
     try {
-      // Use default email for payment
-      final email = 'mazandotakawira@gmail.com';
+      final result = await ApiClient.initiateEftPayment(
+        programId: widget.programId,
+        type: widget.programType,
+        amount: widget.amount,
+        currency: widget.currency,
+        country: widget.country,
+        metadata: widget.enrollmentPayload ?? {},
+      );
 
-      // First, initiate EFT payment to create transaction record
-      try {
-        final initResult = await ApiClient.initiateEftPayment(
-          programId: widget.programId,
-          type: widget.programType,
-          amount: widget.amount,
-          currency: widget.currency,
-          country: widget.country,
-          metadata: widget.enrollmentPayload ?? {},
-        );
-        
-        // Use the reference from initiation if available
-        final effectiveReference = initResult['reference'] ?? widget.reference;
-        
-        // Submit customer's bank account details to backend
-        await ApiClient.submitBankDetails(
-          reference: effectiveReference,
-          bankName: _bankNameController.text.trim(),
-          accountHolder: _accountHolderController.text.trim(),
-          accountNumber: _accountNumberController.text.trim(),
-          branchCode: _useUniversalBranch ? 'UNIVERSAL' : _branchCodeController.text.trim(),
-        );
+      final bankDetails = result['bank_details'];
+      final instructions = result['instructions'];
 
-        // Create provisional enrollment
-        final result = await ApiClient.createProvisionalEnrollment(
-          programId: widget.programId,
-          type: widget.programType,
-          userData: {
-            'email': email,
-            'bank_name': _bankNameController.text.trim(),
-            'bank_code': _selectedBankCode,
-            'account_holder': _accountHolderController.text.trim(),
-            'account_number': _accountNumberController.text.trim(),
-            'branch_code': _useUniversalBranch ? 'UNIVERSAL' : _branchCodeController.text.trim(),
-            'country': widget.country,
-            'reference': effectiveReference,
-          },
-          method: 'eft',
-          amount: widget.amount,
-        );
+      setState(() {
+        _reference = result['reference'] ?? widget.reference;
+        _bankDetails = (bankDetails is Map<String, dynamic>) ? bankDetails : {};
+        _instructions = (instructions is List)
+            ? List<String>.from(instructions)
+            : [
+                'Transfer ${_formatCurrency(widget.currency)}${widget.amount.toStringAsFixed(2)} to the account above',
+                'Use reference: $_reference',
+                'Payment verified within 24–72 hours',
+              ];
+        _expiresAt = result['expires_at'];
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
 
-        widget.onPaymentSuccess();
-      } catch (e) {
-        widget.onPaymentError(e.toString());
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
+  Future<void> _confirmTransfer() async {
+    setState(() => _isConfirming = true);
+    try {
+      await ApiClient.createProvisionalEnrollment(
+        programId: widget.programId,
+        type: widget.programType,
+        userData: {
+          'country': widget.country,
+          'reference': _reference,
+        },
+        method: 'eft',
+        amount: widget.amount,
+      );
+
+      // Show password setup immediately — user has a provisional spot, give them access now
+      if (mounted) {
+        final email = extractEmailFromPayload(widget.enrollmentPayload);
+        await showPasswordSetupDialog(
+          context,
+          reference: _reference,
+          email: email,
+          onDone: widget.onPaymentSuccess,
+        );
       }
     } catch (e) {
       widget.onPaymentError(e.toString());
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _isConfirming = false);
+    } finally {
+      if (mounted) setState(() => _isConfirming = false);
     }
+  }
+
+  void _copy(String value, String label) {
+    Clipboard.setData(ClipboardData(text: value));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$label copied'), duration: const Duration(seconds: 2)),
+    );
   }
 
   @override
@@ -180,523 +135,337 @@ class _EftPaymentWidgetState extends State<EftPaymentWidget> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
+    if (_isLoading) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(48),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline, color: colors.error, size: 48),
+              const SizedBox(height: 12),
+              Text('Could not load bank details', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Text(_error!, style: TextStyle(color: colors.error, fontSize: 12)),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: _initiateEft,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Card(
       elevation: 4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: colors.primary.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.account_balance, size: 24),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: colors.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Bank Transfer (EFT)',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                  child: Icon(Icons.account_balance, color: colors.primary, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Bank Transfer (EFT)',
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        'Transfer directly from your bank',
+                        style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+
+            // Amount
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [colors.primaryContainer, colors.primaryContainer.withOpacity(0.5)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.primary.withOpacity(0.3)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Amount to Transfer',
+                          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_formatCurrency(widget.currency)}${widget.amount.toStringAsFixed(2)}',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.primary,
                         ),
+                      ),
+                    ],
+                  ),
+                  if (_expiresAt != null)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('Pay before', style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11)),
                         Text(
-                          '${_countryBanks.length} banks available in ${_getCountryName()}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colors.onSurfaceVariant,
-                          ),
+                          _formatExpiry(_expiresAt!),
+                          style: TextStyle(fontWeight: FontWeight.w600, color: colors.primary, fontSize: 13),
                         ),
                       ],
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Company Bank Details
+            Text(
+              'Transfer to this account',
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: colors.primary.withOpacity(0.25)),
+                borderRadius: BorderRadius.circular(12),
+                color: colors.surfaceContainerHighest.withOpacity(0.2),
+              ),
+              child: Column(
+                children: [
+                  if (_bankDetails['bank_name'] != null)
+                    _buildDetailRow(context, 'Bank', _bankDetails['bank_name'], copyable: false),
+                  if (_bankDetails['account_name'] != null)
+                    _buildDetailRow(context, 'Account Name', _bankDetails['account_name'], copyable: false),
+                  if (_bankDetails['account_type'] != null)
+                    _buildDetailRow(context, 'Account Type', _bankDetails['account_type'], copyable: false),
+                  if (_bankDetails['account_number'] != null)
+                    _buildDetailRow(context, 'Account Number', _bankDetails['account_number'].toString(), copyable: true),
+                  if (_bankDetails['branch_code'] != null)
+                    _buildDetailRow(context, 'Branch Code', _bankDetails['branch_code'].toString(), copyable: true),
+                  if (_bankDetails['swift_code'] != null)
+                    _buildDetailRow(context, 'SWIFT / BIC', _bankDetails['swift_code'].toString(), copyable: true),
+                  _buildDetailRow(context, 'Reference', _reference, copyable: true, highlight: true),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Warning — use exact reference
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.amber.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.amber.shade600.withOpacity(0.5)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: Colors.amber.shade700, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Use the exact reference number above when making the transfer. This is how we match your payment.',
+                      style: TextStyle(fontSize: 12, color: Colors.amber.shade900, height: 1.4),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+            ),
+            const SizedBox(height: 20),
 
-              // Amount Display - PROPER CURRENCY FORMAT
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      colors.primaryContainer,
-                      colors.primaryContainer.withOpacity(0.5),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.primary.withOpacity(0.3)),
-                ),
+            // Instructions
+            if (_instructions.isNotEmpty) ...[
+              Text(
+                'Steps to complete payment',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ..._instructions.asMap().entries.map((e) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Transfer Amount',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${_formatCurrency(widget.currency)}${widget.amount.toStringAsFixed(2)}',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      width: 22,
+                      height: 22,
+                      margin: const EdgeInsets.only(top: 1, right: 10),
                       decoration: BoxDecoration(
-                        color: colors.primary.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
+                        color: colors.primary.withOpacity(0.15),
+                        shape: BoxShape.circle,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Center(
+                        child: Text(
+                          '${e.key + 1}',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: colors.primary),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(e.value, style: const TextStyle(fontSize: 13, height: 1.4)),
+                    ),
+                  ],
+                ),
+              )),
+              const SizedBox(height: 20),
+            ],
+
+            // Confirm Button
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _isConfirming ? null : _confirmTransfer,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colors.primary,
+                  foregroundColor: colors.onPrimary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  elevation: 2,
+                ),
+                child: _isConfirming
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
+                    : const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.info_outline, size: 14, color: colors.primary),
-                          const SizedBox(width: 4),
+                          Icon(Icons.check_circle_outline, size: 20),
+                          SizedBox(width: 8),
                           Text(
-                            'Direct Bank Transfer',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: colors.primary,
-                            ),
+                            'I Have Made the Transfer',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
               ),
-              const SizedBox(height: 24),
-
-              // Instructions
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.primaryContainer.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: colors.primary.withOpacity(0.3)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.lightbulb_outline, color: colors.primary, size: 20),
-                        const SizedBox(width: 8),
-                        Text(
-                          'How EFT Payment Works',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: colors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '1. Select your bank and enter your account details\n'
-                      '2. We\'ll send you our company bank account details\n'
-                      '3. Transfer ${_formatCurrency(widget.currency)}${widget.amount.toStringAsFixed(2)} to our account\n'
-                      '4. Use reference: ${widget.reference}\n'
-                      '5. We\'ll verify and confirm your enrollment',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: Text(
+                'Your enrollment will be confirmed once payment is verified (24–72 hrs)',
+                style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
-
-              // COUNTRY SELECTOR - User chooses which country's bank to pay from
-              Text(
-                'Select Payment Country',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Choose the country where you have a bank account',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Country Dropdown
-              DropdownButtonFormField<String>(
-                value: _selectedCountryCode,
-                decoration: InputDecoration(
-                  labelText: 'Country',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  filled: true,
-                  fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
-                  prefixIcon: const Icon(Icons.public),
-                ),
-                items: _availableCountries.map((country) {
-                  return DropdownMenuItem(
-                    value: country['code'],
-                    child: Row(
-                      children: [
-                        Text(country['flag']!, style: const TextStyle(fontSize: 20)),
-                        const SizedBox(width: 8),
-                        Text(country['name']!),
-                      ],
-                    ),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedCountryCode = value!;
-                    _loadCountryBanks(); // Reload banks for selected country
-                  });
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // YOUR BANK SELECTION - COUNTRY SPECIFIC
-              Text(
-                'Select Your Bank',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Bank Dropdown - ONLY banks for selected country
-              if (_countryBanks.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  value: _selectedBankCode,
-                  decoration: InputDecoration(
-                    labelText: 'Bank',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    filled: true,
-                    fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
-                    prefixIcon: const Icon(Icons.account_balance),
-                  ),
-                  items: _countryBanks.map((bank) {
-                    return DropdownMenuItem(
-                      value: bank.code,
-                      child: Text(bank.name),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedBankCode = value;
-                      final selectedBank = _countryBanks.firstWhere(
-                        (b) => b.code == value,
-                        orElse: () => _countryBanks.isNotEmpty ? _countryBanks.first : AfricanBank(code: '', name: ''),
-                      );
-                      _bankNameController.text = selectedBank.name;
-                    });
-                  },
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please select a bank';
-                    }
-                    return null;
-                  },
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colors.errorContainer.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: colors.error),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.error_outline, color: colors.onErrorContainer),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'No banks available for ${_getCountryName()}. Please select another payment method.',
-                          style: TextStyle(color: colors.onErrorContainer),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 24),
-
-              // YOUR BANK ACCOUNT DETAILS
-              Text(
-                'Your Bank Account Details',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'We need your bank details to verify the payment',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Bank Name (auto-filled from selection)
-              TextFormField(
-                controller: _bankNameController,
-                enabled: false, // Auto-filled from bank selection
-                decoration: InputDecoration(
-                  labelText: 'Bank Name',
-                  hintText: 'Selected from list above',
-                  prefixIcon: const Icon(Icons.account_balance),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  filled: true,
-                  fillColor: colors.surfaceContainerHighest.withOpacity(0.1),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Account Holder Name
-              TextFormField(
-                controller: _accountHolderController,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  labelText: 'Account Holder Name',
-                  hintText: 'Full name as it appears on your bank account',
-                  prefixIcon: const Icon(Icons.person),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  filled: true,
-                  fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Account holder name required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Account Number
-              TextFormField(
-                controller: _accountNumberController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  labelText: 'Account Number',
-                  hintText: 'Your bank account number',
-                  prefixIcon: const Icon(Icons.numbers),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  filled: true,
-                  fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Account number required';
-                  }
-                  if (value.length < 6) {
-                    return 'Invalid account number';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Branch Code - Default to Universal
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CheckboxListTile(
-                    title: Text(
-                      'Use Universal Branch Code (Recommended)',
-                      style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-                    ),
-                    value: _useUniversalBranch,
-                    onChanged: (value) {
-                      setState(() {
-                        _useUniversalBranch = value ?? true;
-                      });
-                    },
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: colors.primary,
-                  ),
-                  if (!_useUniversalBranch) ...[
-                    TextFormField(
-                      controller: _branchCodeController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        labelText: 'Branch Code',
-                        hintText: 'Bank branch code',
-                        prefixIcon: const Icon(Icons.code),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        filled: true,
-                        fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
-                        helperText: 'Also known as routing number or sort code',
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Branch code required';
-                        }
-                        if (value.length < 4) {
-                          return 'Invalid branch code';
-                        }
-                        return null;
-                      },
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // Terms Acceptance
-              CheckboxListTile(
-                title: Text(
-                  'I authorize the bank transfer and confirm the account details are correct',
-                  style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-                ),
-                value: _agreedToTerms,
-                onChanged: (value) {
-                  setState(() => _agreedToTerms = value ?? false);
-                },
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                activeColor: colors.primary,
-              ),
-              const SizedBox(height: 24),
-
-              // Submit Button
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: (_agreedToTerms && !_isLoading) ? _submitBankDetails : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    elevation: 2,
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.send, size: 18),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Submit Bank Details',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Security Notice
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.surfaceVariant.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.shield_outlined, size: 16, color: colors.onSurfaceVariant),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Your bank details are encrypted and stored securely',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  String _getCountryName() {
-    final country = AfricanCurrencies.getCountryByCode(widget.country);
-    return country?.name ?? widget.country.toUpperCase();
+  Widget _buildDetailRow(
+    BuildContext context,
+    String label,
+    String value, {
+    bool copyable = false,
+    bool highlight = false,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outlineVariant.withOpacity(0.4))),
+        color: highlight ? colors.primary.withOpacity(0.06) : null,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: highlight ? FontWeight.bold : FontWeight.w500,
+                color: highlight ? colors.primary : colors.onSurface,
+                fontFamily: highlight ? 'monospace' : null,
+              ),
+            ),
+          ),
+          if (copyable)
+            GestureDetector(
+              onTap: () => _copy(value, label),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Icon(Icons.copy, size: 16, color: colors.primary),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   String _formatCurrency(String currency) {
-    // PROPER currency formatting - NO MIXING
     switch (currency.toUpperCase()) {
-      case 'KES':
-        return 'KSh ';  // Kenya Shilling
-      case 'USD':
-        return '\$';     // US Dollar
-      case 'ZAR':
-        return 'R';      // South African Rand
-      case 'ZMW':
-        return 'ZK';     // Zambian Kwacha
-      case 'UGX':
-        return 'USh ';   // Ugandan Shilling
-      case 'TZS':
-        return 'TSh ';   // Tanzanian Shilling
-      case 'NGN':
-        return '₦';      // Nigerian Naira
-      case 'GHS':
-        return '₵';      // Ghanaian Cedi
-      default:
-        return '$currency ';
+      case 'KES': return 'KSh ';
+      case 'USD': return '\$';
+      case 'ZAR': return 'R';
+      case 'ZMW': return 'ZK';
+      case 'UGX': return 'USh ';
+      case 'TZS': return 'TSh ';
+      case 'NGN': return '₦';
+      case 'GHS': return '₵';
+      default: return '$currency ';
+    }
+  }
+
+  String _formatExpiry(String isoDate) {
+    try {
+      final dt = DateTime.parse(isoDate).toLocal();
+      return '${dt.day}/${dt.month}/${dt.year}';
+    } catch (_) {
+      return isoDate;
     }
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../core/services/theme_service.dart';
 import '../../../core/services/concierge_manager.dart';
@@ -449,25 +450,29 @@ class _EnrollmentPageHeaderState extends State<EnrollmentPageHeader> {
 
                     const SizedBox(width: 12),
 
-                    /*
-                    // Back Arrow removed as per user request
+                    // Back arrow — always present for mobile/small screen navigation
                     if (widget.showBackButton)
                       Tooltip(
-                        message: 'Back to Home',
+                        message: 'Back',
                         child: IconButton(
                           icon: Icon(
-                            Icons.arrow_back,
-                            color: colors.error,
-                            size: 22,
+                            Icons.arrow_back_ios_new_rounded,
+                            color: colors.onSurface,
+                            size: screenWidth < 600 ? 18 : 22,
                           ),
                           onPressed: widget.onBack ??
                               () {
-                                // Navigate to onboarding page
-                                context.go('/onboarding');
+                                if (Navigator.of(context).canPop()) {
+                                  Navigator.of(context).pop();
+                                } else {
+                                  context.go('/onboarding');
+                                }
                               },
+                          style: IconButton.styleFrom(
+                            backgroundColor: colors.primaryContainer.withValues(alpha: 0.3),
+                          ),
                         ),
                       ),
-                    */
 
                     // Custom trailing widget if provided
                     if (widget.trailing != null) ...[

@@ -110,6 +110,12 @@ class Country(models.Model):
     )
     name = models.CharField(max_length=100, help_text=_("Full country name"))
     is_active = models.BooleanField(default=True)
+    phone_code = models.CharField(
+        max_length=10,
+        blank=True,
+        null=True,
+        help_text=_("Country phone calling code (e.g., '+27')")
+    )
 
     class Meta:
         db_table = 'localization_countries'

@@ -13,6 +13,7 @@ import 'payment_result_page.dart' as result_page;
 import 'cash_payment_instructions_page.dart';
 import '../../widgets/payment/hosted_checkout_widget.dart';
 import '../../widgets/payment/eft_payment_widget.dart';
+import 'payment_password_setup.dart';
 
 class PaymentProviderSelectionPage extends StatefulWidget {
   final String reference; // from initiatePayment
@@ -885,6 +886,7 @@ class _PaymentProviderSelectionPageState
               programType: widget.programType,
               amount: widget.amount,
               currency: widget.currency,
+              email: extractEmailFromPayload(widget.paymentMetadata),
             );
           },
           onPaymentError: (error) {
@@ -1122,7 +1124,7 @@ class _PaymentProviderSelectionPageState
                 programId: widget.programId,
                 amount: widget.amount,
                 currency: widget.currency,
-
+                email: extractEmailFromPayload(widget.paymentMetadata),
               );
             },
             onPaymentError: (error) {

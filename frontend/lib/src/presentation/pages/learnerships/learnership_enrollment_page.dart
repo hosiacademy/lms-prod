@@ -28,6 +28,8 @@ class PathwayDetailModal extends StatelessWidget {
   final List<String> prerequisites;
   final List<String> certifications;
   final List<String> projects;
+  final String? priceFormatted;
+  final String? depositFormatted;
 
   const PathwayDetailModal({
     super.key,
@@ -38,6 +40,8 @@ class PathwayDetailModal extends StatelessWidget {
     required this.prerequisites,
     required this.certifications,
     required this.projects,
+    this.priceFormatted,
+    this.depositFormatted,
   });
 
   @override
@@ -130,6 +134,66 @@ class PathwayDetailModal extends StatelessWidget {
                           height: 1.5,
                         ),
                       ),
+                      if (priceFormatted != null) ...[
+                        const SizedBox(height: 24),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: pathwayColor.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: pathwayColor.withValues(alpha: 0.3)),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.payments_outlined, color: pathwayColor, size: 22),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Total Programme Cost',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colors.onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                    Text(
+                                      priceFormatted!,
+                                      style: TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        color: pathwayColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (depositFormatted != null)
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      'Deposit from',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: colors.onSurface.withValues(alpha: 0.5),
+                                      ),
+                                    ),
+                                    Text(
+                                      depositFormatted!,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.onSurface,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (prerequisites.isNotEmpty) ...[
                         const SizedBox(height: 32),
                         Text(
@@ -309,6 +373,7 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
+      resizeToAvoidBottomInset: true,
       body: _buildMainContent(),
     );
   }
@@ -323,9 +388,14 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
           EnrollmentPageHeader(
             title: 'Learnerships',
             subtitle: 'Work-Integrated Learning Programs',
-            showBackButton: false,
             searchController: _searchController,
-            onBack: () => context.go('/onboarding'),
+            onBack: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                context.go('/onboarding');
+              }
+            },
           ),
         if (widget.embedMode)
           Padding(
@@ -363,20 +433,23 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Technical AI Career Pathways',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700, color: colors.onSurface),
-                  ),
-                  Text(
-                    'Structured 6-9 month programmes',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: colors.onSurface),
-                  ),
-                ],
+              ValueListenableBuilder<LearnershipState>(
+                valueListenable: _dataProvider.stateNotifier,
+                builder: (context, state, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      state.categoryName ?? 'Career Pathways',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700, color: colors.onSurface),
+                    ),
+                    Text(
+                      '${state.learnerships.length} programme${state.learnerships.length == 1 ? '' : 's'}',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: colors.onSurface),
+                    ),
+                  ],
+                ),
               ),
               ElevatedButton.icon(
                 onPressed: () => setState(
@@ -420,6 +493,7 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
                       selectedCity: state.selectedCity,
                       countries: state.countries,
                       cities: state.cities,
+                      specializations: state.specializations,
                       onSpecializationChanged: (val) {
                         _dataProvider.setSpecialization(val);
                         _setLearnershipAsPrompt(
@@ -514,13 +588,17 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
                 );
               }
 
-              return GridView.builder(
-                padding: const EdgeInsets.all(16),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 380,
-                  childAspectRatio: 0.92,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobile = constraints.maxWidth < 600;
+                  return GridView.builder(
+                padding: EdgeInsets.all(isMobile ? 12 : 16),
+                physics: const AlwaysScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: isMobile ? constraints.maxWidth : 380,
+                  childAspectRatio: isMobile ? 1.1 : 0.92,
+                  crossAxisSpacing: isMobile ? 12 : 16,
+                  mainAxisSpacing: isMobile ? 12 : 16,
                 ),
                 itemCount: state.learnerships.length,
                 itemBuilder: (context, index) {
@@ -536,6 +614,8 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
                           learnership); // Card body click → descriptive modal
                     },
                     onEnroll: () => _showEnrollmentModal(learnership),
+                  );
+                },
                   );
                 },
               );
@@ -562,6 +642,10 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
         prerequisites: learnership.prerequisites ?? [],
         certifications: pathwayData['certifications'] ?? [],
         projects: pathwayData['projects'] ?? [],
+        priceFormatted: learnership.formattedPrice,
+        depositFormatted: CurrencyService.instance.formatUSDAmount(
+          learnership.calculatedPriceUsd * 0.30,
+        ),
       ),
     );
   }
@@ -1053,15 +1137,6 @@ class _LearnershipCardState extends State<_LearnershipCard> {
                                   : colors.error,
                               fontWeight: FontWeight.w600,
                               fontSize: 9,
-                            ),
-                          ),
-                          // Display price in local currency (not USD)
-                          Text(
-                            learnership.formattedPrice,
-                            style: TextStyle(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 10,
                             ),
                           ),
                         ],

@@ -36,101 +36,164 @@ class MasterclassFilters extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surface.withValues(alpha: 0.95),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          // Type filters - wrapped in Flexible to prevent overflow
-          Flexible(
-            flex: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildTypeButton(
-                    label: 'All',
-                    type: 'all',
-                    context: context,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildTypeButton(
-                    label: 'Technical',
-                    type: 'technical',
-                    context: context,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildTypeButton(
-                    label: 'Professional',
-                    type: 'professional',
-                    context: context,
-                  ),
-                ],
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isMobile = constraints.maxWidth < 600;
+        final isSmallMobile = constraints.maxWidth < 400; // Extra small screens
+
+        // Type filter bar with better mobile spacing
+        final typeBar = Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ), // Increased padding
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildTypeButton(label: 'All', type: 'all', context: context),
+                const SizedBox(width: 10), // Increased spacing
+                _buildTypeButton(
+                  label: 'Technical',
+                  type: 'technical',
+                  context: context,
+                ),
+                const SizedBox(width: 10),
+                _buildTypeButton(
+                  label: 'Professional',
+                  type: 'professional',
+                  context: context,
+                ),
+              ],
             ),
           ),
+        );
 
-          const SizedBox(width: 16),
-
-          // Location filters - expands to fill remaining space
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _buildCompactDropdown(
-                      label: 'Country',
-                      icon: Icons.public,
-                      value: selectedCountry,
-                      items: countries,
-                      onChanged: onCountryChanged,
-                      context: context,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildCompactDropdown(
-                      label: 'City',
-                      icon: Icons.location_on,
-                      value: selectedCity,
-                      items: cities,
-                      onChanged: onCityChanged,
-                      enabled: selectedCountry != null,
-                      context: context,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildCompactDropdown(
-                      label: 'Venue',
-                      icon: Icons.apartment,
-                      value: selectedVenue,
-                      items: venues,
-                      onChanged: onVenueChanged,
-                      enabled: selectedCity != null,
-                      context: context,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        final locationBar = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(6),
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildCompactDropdown(
+                  label: 'Country',
+                  icon: Icons.public,
+                  value: selectedCountry,
+                  items: countries,
+                  onChanged: onCountryChanged,
+                  context: context,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildCompactDropdown(
+                  label: 'City',
+                  icon: Icons.location_on,
+                  value: selectedCity,
+                  items: cities,
+                  onChanged: onCityChanged,
+                  enabled: selectedCountry != null,
+                  context: context,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildCompactDropdown(
+                  label: 'Venue',
+                  icon: Icons.apartment,
+                  value: selectedVenue,
+                  items: venues,
+                  onChanged: onVenueChanged,
+                  enabled: selectedCity != null,
+                  context: context,
+                ),
+              ),
+            ],
+          ),
+        );
+
+        // Mobile: dropdowns stacked vertically for usability with improved spacing
+        final mobileLocationBar = Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: 12, vertical: 12), // Increased padding
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildCompactDropdown(
+                label: 'Country',
+                icon: Icons.public,
+                value: selectedCountry,
+                items: countries,
+                onChanged: onCountryChanged,
+                context: context,
+              ),
+              const SizedBox(height: 12), // Increased from 8
+              _buildCompactDropdown(
+                label: 'City',
+                icon: Icons.location_on,
+                value: selectedCity,
+                items: cities,
+                onChanged: onCityChanged,
+                enabled: selectedCountry != null,
+                context: context,
+              ),
+              const SizedBox(height: 12),
+              _buildCompactDropdown(
+                label: 'Venue',
+                icon: Icons.apartment,
+                value: selectedVenue,
+                items: venues,
+                onChanged: onVenueChanged,
+                enabled: selectedCity != null,
+                context: context,
+              ),
+            ],
+          ),
+        );
+
+        if (isMobile) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
+            decoration: BoxDecoration(
+              color: colorScheme.surface.withValues(alpha: 0.95),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [typeBar, const SizedBox(height: 8), mobileLocationBar],
+            ),
+          );
+        }
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
+          decoration: BoxDecoration(
+            color: colorScheme.surface.withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Flexible(flex: 0, child: typeBar),
+              const SizedBox(width: 16),
+              Expanded(child: locationBar),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -159,7 +222,7 @@ class MasterclassFilters extends StatelessWidget {
         }
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: isActive ? colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
@@ -226,14 +289,18 @@ class MasterclassFilters extends StatelessWidget {
       value: value,
       hint: Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Icon(icon,
-              size: 14, color: colorScheme.onSurface.withValues(alpha: 0.9)),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurface.withValues(alpha: 0.9),
+              size: 16, color: colorScheme.onSurface.withValues(alpha: 0.9)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurface.withValues(alpha: 0.9),
+              ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -245,8 +312,8 @@ class MasterclassFilters extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: colorScheme.primary),
-              const SizedBox(width: 6),
+              Icon(icon, size: 16, color: colorScheme.primary),
+              const SizedBox(width: 8),
               Text(
                 'All',
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -274,6 +341,53 @@ class MasterclassFilters extends StatelessWidget {
       onChanged: enabled ? onChanged : null,
       decoration: InputDecoration(
         border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(
+            color: colorScheme.outline.withValues(alpha: 0.2),
+            width: 1,
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(
+            color: colorScheme.outline.withValues(alpha: 0.2),
+            width: 1,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(
+            color: colorScheme.primary,
+            width: 1,
+          ),
+        ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 14),  // Increased padding
+        filled: true,
+        fillColor: enabled
+            ? colorScheme.surface
+            : colorScheme.surface.withValues(alpha: 0.5),
+        isDense: false,  // Changed to false for better touch targets
+        constraints: const BoxConstraints(minHeight: 52),  // Increased min height
+      ),
+      isExpanded: true,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: colorScheme.onSurface,
+      ),
+      icon: Icon(
+        Icons.arrow_drop_down,
+        size: 24,
+        color: colorScheme.onSurface.withValues(alpha: 0.8),
+      ),
+      dropdownColor: colorScheme.surface,
+      borderRadius: BorderRadius.circular(6),
+      alignment: AlignmentDirectional.centerStart,  // Ensure alignment
+    );
+        }).toList(),
+      ],
+      onChanged: enabled ? onChanged : null,
+      decoration: InputDecoration(
+        border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide(
             color: colorScheme.outline.withValues(alpha: 0.2),
@@ -289,28 +403,24 @@ class MasterclassFilters extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(
-            color: colorScheme.primary,
-            width: 1,
-          ),
+          borderSide: BorderSide(color: colorScheme.primary, width: 1),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 10,
+        ),
         filled: true,
         fillColor: enabled
             ? colorScheme.surface
             : colorScheme.surface.withValues(alpha: 0.5),
-        isCollapsed: true,
-        constraints: const BoxConstraints(
-          minHeight: 32,
-        ),
+        isDense: true,
+        constraints: const BoxConstraints(minHeight: 44),
       ),
       isExpanded: true,
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: colorScheme.onSurface,
-      ),
+      style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurface),
       icon: Icon(
         Icons.arrow_drop_down,
-        size: 16,
+        size: 20,
         color: colorScheme.onSurface.withValues(alpha: 0.8),
       ),
       dropdownColor: colorScheme.surface,

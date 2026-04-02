@@ -56,7 +56,7 @@ class ConciergeManager {
     final iframe = html.IFrameElement()
       ..id = _id
       ..src = _url
-      ..allow = 'microphone'
+      ..allow = 'microphone *'
       ..style.cssText = [
         'position:fixed',
         'top:${top}px',
@@ -67,6 +67,7 @@ class ConciergeManager {
         'border:none',
         'border-radius:1rem',
         'pointer-events:auto',
+        '-webkit-transition:height 0.25s ease',
         'transition:height 0.25s ease',
       ].join(';');
     html.document.body!.append(iframe);
@@ -109,17 +110,19 @@ class ConciergeManager {
     final iframe = html.IFrameElement()
       ..id = _id
       ..src = _url
-      ..allow = 'microphone'
+      ..allow = 'microphone *'
       ..style.cssText = [
         'position:fixed',
-        'bottom:80px',
-        'right:16px',
+        'bottom:calc(80px + env(safe-area-inset-bottom, 0px))',
+        'right:calc(16px + env(safe-area-inset-right, 0px))',
         'width:${_panelWidth}px',
         'height:${_collapsedHeight}px',
         'z-index:99999',
         'border:none',
         'border-radius:1rem',
         'pointer-events:auto',
+        '-webkit-overflow-scrolling:touch',
+        '-webkit-transition:height 0.25s ease',
         'transition:height 0.25s ease',
       ].join(';');
     html.document.body!.append(iframe);
@@ -148,6 +151,16 @@ class ConciergeManager {
     } else {
       openAtBottomRight();
     }
+  }
+
+  /// Open bottom-right and send [prompt] once the iframe has loaded.
+  static void openAtBottomRightWithPrompt(String prompt) {
+    if (!kIsWeb) return;
+    openAtBottomRight();
+    final iframe = html.document.getElementById(_id) as html.IFrameElement?;
+    if (iframe == null) return;
+    // Send the prompt after the iframe content has fully loaded
+    iframe.onLoad.first.then((_) => sendPrompt(prompt));
   }
 
   /// Only sends a message — never creates the iframe.

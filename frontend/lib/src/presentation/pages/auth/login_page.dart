@@ -77,14 +77,6 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void _fillTestCredentials(String email, String password) {
-    setState(() {
-      _emailController.text = email;
-      _passwordController.text = password;
-      _errorMessage = null;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -198,8 +190,10 @@ class _LoginPageState extends State<LoginPage> {
 
                         TextFormField(
                           controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
                           decoration: InputDecoration(
                             labelText: 'Email Address',
+                            hintText: 'your@email.com',
                             prefixIcon: const Icon(Icons.email_outlined),
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           ),
@@ -250,8 +244,6 @@ class _LoginPageState extends State<LoginPage> {
                         
                         const SizedBox(height: 48),
                         _buildBlockchainBadge(colorScheme),
-                        const SizedBox(height: 32),
-                        _buildDevAccess(colorScheme),
                       ],
                     ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0),
                   ),
@@ -290,38 +282,4 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildDevAccess(ColorScheme colorScheme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Quick Dev Access:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _devBtn('Admin', 'admin@hosiafrica.com', 'admin1234', Colors.red),
-            _devBtn('Student', 'student@hosiafrica.com', '1111', Colors.green),
-            _devBtn('Instructor', 'sam@hosiafrica.com', '2222', Colors.purple),
-            _devBtn('🎓 Richard (AICERTS)', 'richard.masukume@hosiacademy.co.za', 'Richard@2026', Colors.blue),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _devBtn(String label, String email, String pass, Color color) {
-    return InkWell(
-      onTap: () => _fillTestCredentials(email, pass),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
-        ),
-        child: Text(label, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold)),
-      ),
-    );
-  }
 }

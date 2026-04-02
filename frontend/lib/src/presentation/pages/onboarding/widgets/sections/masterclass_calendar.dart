@@ -1,4 +1,5 @@
 // lib/src/presentation/blocs/course/corporate/components/masterclass_calendar.dart
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:frontend/src/data/models/masterclass.dart';
@@ -188,46 +189,54 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
 
     return Column(
       children: [
-        // === MONTH TABS - 99.5% width ===
+        // === MONTH TABS - horizontally scrollable ===
         Container(
           width: double.infinity,
-          margin: const EdgeInsets.symmetric(horizontal: 8.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // ALL Tab
-              _buildMonthTab(
-                monthDate: _baseDate,
-                index: 0,
-                isSelected: _selectedMonthIndex == 0,
-                quarter: 0,
-                isHighlighted: false,
-                theme: theme,
-                colorScheme: colorScheme,
-                label: 'ALL',
-                showYear: false,
-              ),
-              const SizedBox(width: 4),
-              // January to December Tabs
-              ...List.generate(12, (index) {
-                final monthDate = _availableMonths[index];
-                final actualIndex = index + 1;
-                final isSelected = actualIndex == _selectedMonthIndex;
-                final quarter = _getQuarterForDate(monthDate);
-                final isHighlighted =
-                    _highlightedMonthIndices.contains(actualIndex);
-
-                return _buildMonthTab(
-                  monthDate: monthDate,
-                  index: actualIndex,
-                  isSelected: isSelected,
-                  quarter: quarter,
-                  isHighlighted: isHighlighted,
+          margin:
+              const EdgeInsets.symmetric(horizontal: 12.0), // Increased margin
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+                horizontal: 4), // Add padding for scroll
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                // ALL Tab
+                _buildMonthTab(
+                  monthDate: _baseDate,
+                  index: 0,
+                  isSelected: _selectedMonthIndex == 0,
+                  quarter: 0,
+                  isHighlighted: false,
                   theme: theme,
                   colorScheme: colorScheme,
-                );
-              }),
-            ],
+                  label: 'ALL',
+                ),
+                // January to December Tabs
+                ...List.generate(12, (index) {
+                  final monthDate = _availableMonths[index];
+                  final actualIndex = index + 1;
+                  final isSelected = actualIndex == _selectedMonthIndex;
+                  final quarter = _getQuarterForDate(monthDate);
+                  final isHighlighted =
+                      _highlightedMonthIndices.contains(actualIndex);
+
+                  return Padding(
+                    padding: const EdgeInsets.only(
+                        left: 10), // Increased from 6 to 10
+                    child: _buildMonthTab(
+                      monthDate: monthDate,
+                      index: actualIndex,
+                      isSelected: isSelected,
+                      quarter: quarter,
+                      isHighlighted: isHighlighted,
+                      theme: theme,
+                      colorScheme: colorScheme,
+                    ),
+                  );
+                }),
+              ],
+            ),
           ),
         ),
 
@@ -262,7 +271,6 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
     required ThemeData theme,
     required ColorScheme colorScheme,
     String? label,
-    bool showYear = true,
   }) {
     final quarterColors = [
       colorScheme.primary,
@@ -280,56 +288,42 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
       backgroundColor = colorScheme.surface.withValues(alpha: 0.7);
     }
 
-    return Expanded(
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedMonthIndex = index;
+          _highlightedQuarter = null;
+          _highlightedMonthIndices = [];
+        });
+      },
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 1),
-        child: GestureDetector(
-          onTap: () {
-            setState(() {
-              _selectedMonthIndex = index;
-              _highlightedQuarter = null;
-              _highlightedMonthIndices = [];
-            });
-          },
-          child: Container(
-            height: 44,
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(
-                color: isSelected
-                    ? quarterColor
-                    : isHighlighted
-                        ? quarterColor.withValues(alpha: 0.5)
-                        : colorScheme.outline.withValues(alpha: 0.2),
-                width: isSelected ? 2 : 1,
-              ),
+        width: 64, // Increased from 56 for better mobile touch targets
+        height: 48, // Increased from 44 for better mobile touch targets
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(6), // Slightly larger radius
+          border: Border.all(
+            color: isSelected
+                ? quarterColor
+                : isHighlighted
+                    ? quarterColor.withValues(alpha: 0.5)
+                    : colorScheme.outline.withValues(alpha: 0.2),
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            label ?? _getMonthName(monthDate),
+            style: theme.textTheme.labelMedium!.copyWith(
+              color: (isSelected || isHighlighted)
+                  ? colorScheme.onPrimary
+                  : colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+              fontSize: 12, // Slightly larger font
             ),
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label ?? _getMonthName(monthDate),
-                    style: theme.textTheme.labelMedium!.copyWith(
-                      color: (isSelected || isHighlighted)
-                          ? colorScheme.onPrimary
-                          : colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (showYear)
-                    Text(
-                      '${monthDate.year}',
-                      style: theme.textTheme.bodySmall!.copyWith(
-                        color: (isSelected || isHighlighted)
-                            ? colorScheme.onPrimary.withValues(alpha: 0.9)
-                            : colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible, // Allow full text display
           ),
         ),
       ),
@@ -363,7 +357,7 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
         return int.parse(aParts[1]).compareTo(int.parse(bParts[1]));
       });
 
-    // Create quarter tabs
+    // Create quarter tabs with proper alignment
     for (final key in sortedKeys) {
       final monthsInQuarter = quarters[key]!;
       final year = monthsInQuarter.first.year;
@@ -373,7 +367,8 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
         Expanded(
           flex: monthsInQuarter.length,
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 1),
+            margin:
+                const EdgeInsets.symmetric(horizontal: 2), // Increased margin
             child: _QuarterTab(
               year: year,
               quarter: quarter,
@@ -440,19 +435,32 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 768;
-        final isLarge = constraints.maxWidth > 1200;
-        final crossAxisCount = isMobile ? 2 : (isLarge ? 4 : 3);
-        final childAspectRatio =
-            isMobile ? 0.65 : 0.75; // Adjusted for full image visibility
+        final w = constraints.maxWidth;
+        final int crossAxisCount;
+        final double childAspectRatio;
+        if (w < 420) {
+          crossAxisCount = 1;
+          childAspectRatio =
+              1.45; // single column — wider card, comfortable height
+        } else if (w < 768) {
+          crossAxisCount = 2;
+          childAspectRatio = 0.68; // 2-col portrait cards
+        } else if (w < 1200) {
+          crossAxisCount = 3;
+          childAspectRatio = 0.72;
+        } else {
+          crossAxisCount = 4;
+          childAspectRatio = 0.72;
+        }
 
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding:
+              const EdgeInsets.symmetric(horizontal: 16), // Increased padding
           child: GridView.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
+              crossAxisSpacing: 16, // Increased spacing
+              mainAxisSpacing: 16,
               childAspectRatio: childAspectRatio,
             ),
             itemCount: masterclasses.length,
@@ -499,7 +507,19 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
     final streamColor =
         isTechnical ? colorScheme.primary : colorScheme.secondary;
 
-    // Wrap in Draggable for drag-and-drop functionality
+    final card = _MasterclassHoverCard(
+      masterclass: masterclass,
+      streamColor: streamColor,
+      certificationImageUrl: certificationImageUrl,
+      theme: theme,
+      colorScheme: colorScheme,
+      onTap: () => widget.onMasterclassTap(masterclass),
+      onEnroll: () => widget.onEnrollTap(masterclass),
+    );
+
+    // Drag-and-drop only on web/desktop — on mobile it conflicts with taps
+    if (!kIsWeb) return card;
+
     return LongPressDraggable<Masterclass>(
       data: masterclass,
       feedback: Material(
@@ -522,27 +542,8 @@ class MasterclassCalendarState extends State<MasterclassCalendar> {
           ),
         ),
       ),
-      childWhenDragging: Opacity(
-        opacity: 0.3,
-        child: _MasterclassHoverCard(
-          masterclass: masterclass,
-          streamColor: streamColor,
-          certificationImageUrl: certificationImageUrl,
-          theme: theme,
-          colorScheme: colorScheme,
-          onTap: () => widget.onMasterclassTap(masterclass),
-          onEnroll: () => widget.onEnrollTap(masterclass),
-        ),
-      ),
-      child: _MasterclassHoverCard(
-        masterclass: masterclass,
-        streamColor: streamColor,
-        certificationImageUrl: certificationImageUrl,
-        theme: theme,
-        colorScheme: colorScheme,
-        onTap: () => widget.onMasterclassTap(masterclass),
-        onEnroll: () => widget.onEnrollTap(masterclass),
-      ),
+      childWhenDragging: Opacity(opacity: 0.3, child: card),
+      child: card,
     );
   }
 }
@@ -594,28 +595,29 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow
-                  .withValues(alpha: _isHovered ? 0.08 : 0.04),
-              blurRadius: _isHovered ? 12 : 6,
-              offset: Offset(0, _isHovered ? 4 : 2),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            color: colorScheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: colorScheme.shadow
+                    .withValues(alpha: _isHovered ? 0.08 : 0.04),
+                blurRadius: _isHovered ? 12 : 6,
+                offset: Offset(0, _isHovered ? 4 : 2),
+              ),
+            ],
+            border: Border.all(
+              color:
+                  widget.streamColor.withValues(alpha: _isHovered ? 0.3 : 0.1),
+              width: 1,
             ),
-          ],
-          border: Border.all(
-            color: widget.streamColor.withValues(alpha: _isHovered ? 0.3 : 0.1),
-            width: 1,
           ),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            onTap: widget.onTap,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -712,17 +714,17 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
 
                       if (masterclass.streamType != null)
                         Positioned(
-                          top: 8,
-                          left: 8,
+                          top: 10,
+                          left: 10,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
+                                horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: colorScheme.secondary,
+                              color: widget.streamColor,
                               borderRadius: BorderRadius.circular(4),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
+                                  color: Colors.black.withValues(alpha: 0.25),
                                   blurRadius: 4,
                                 ),
                               ],
@@ -733,7 +735,7 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                                 color: Colors.white,
                                 fontSize: 9,
                                 fontWeight: FontWeight.bold,
-                                letterSpacing: 1.0,
+                                letterSpacing: 1.2,
                               ),
                             ),
                           ),
@@ -766,7 +768,7 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                                 if (masterclass.city != null ||
                                     masterclass.venue != null)
                                   Padding(
-                                    padding: const EdgeInsets.only(top: 4),
+                                    padding: const EdgeInsets.only(top: 6),
                                     child: _CompactDetail(
                                       icon: Icons.location_on_rounded,
                                       label: masterclass.city ??
@@ -791,9 +793,11 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      // Enroll Button
+                      // Enroll Button — independent GestureDetector so it
+                      // never conflicts with the card-level tap
                       SizedBox(
                         width: double.infinity,
+                        height: 48, // min touch target
                         child: ElevatedButton(
                           onPressed: widget.onEnroll,
                           style: ElevatedButton.styleFrom(
@@ -804,6 +808,7 @@ class _MasterclassHoverCardState extends State<_MasterclassHoverCard> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                           child: const Text(
                             'ENROLL NOW',
@@ -891,41 +896,26 @@ class _QuarterTab extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 32,
+        height: 36, // Increased height
         decoration: BoxDecoration(
           color: isActive ? quarterColor : quarterColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(6), // Slightly larger radius
           border: Border.all(
             color: quarterColor.withValues(alpha: isActive ? 1 : 0.3),
             width: isActive ? 1.5 : 1,
           ),
         ),
         child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                'Q${quarter + 1}',
-                style: theme.textTheme.bodyMedium!.copyWith(
-                  color:
-                      isActive ? colorScheme.onPrimary : colorScheme.onSurface,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  height: 1.0,
-                ),
-              ),
-              Text(
-                '$year',
-                style: theme.textTheme.bodySmall!.copyWith(
-                  color: isActive
-                      ? colorScheme.onPrimary.withValues(alpha: 0.9)
-                      : colorScheme.onSurface.withValues(alpha: 0.6),
-                  fontWeight: FontWeight.w500,
-                  fontSize: 8,
-                  height: 1.0,
-                ),
-              ),
-            ],
+          child: Text(
+            'Q${quarter + 1} \'${year.toString().substring(2)}',
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: isActive ? colorScheme.onPrimary : colorScheme.onSurface,
+              fontWeight: FontWeight.w700,
+              fontSize: 12, // Consistent font size
+              height: 1.0, // Tight line height to prevent wrapping
+            ),
+            maxLines: 1,
+            textAlign: TextAlign.center,
           ),
         ),
       ),

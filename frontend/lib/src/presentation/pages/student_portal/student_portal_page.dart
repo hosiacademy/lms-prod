@@ -169,8 +169,7 @@ class _StudentPortalPageState extends State<StudentPortalPage>
     try {
       String? ssoUrl;
       if (course.type == 'aicerts') {
-        // Add implementation for getAicertsEnrollmentSSOUrl when ready
-        ssoUrl = null;
+        ssoUrl = await ApiClient.getAICertsSSOUrl(course.enrollmentId);
       } else {
         ssoUrl = await ApiClient.getEnrollmentSSOUrl(course.enrollmentId);
       }
@@ -193,12 +192,15 @@ class _StudentPortalPageState extends State<StudentPortalPage>
 
   Future<void> _retryCourseSync(_PortalCourse course) async {
     _showSnackBar('Retrying enrollment sync…');
-    // Implementation for retryAICertsEnrollmentSync goes here
-    final ok = false;
-    if (ok) {
+    try {
+      await ApiClient.post(
+        '/api/v1/aicerts/enrollments/${course.enrollmentId}/retry-sync/',
+        data: {},
+      );
       _showSnackBar('Sync requested. Refreshing…');
       await _fetchEnrollments();
-    } else {
+    } catch (e) {
+      debugPrint('Retry sync error: $e');
       _showSnackBar(
           'Sync retry failed. Our team has been notified — please try again later.');
     }

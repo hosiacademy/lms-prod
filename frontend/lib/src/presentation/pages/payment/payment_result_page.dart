@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_client.dart';
+import 'payment_password_setup.dart';
 
 class PaymentResultPage extends StatefulWidget {
   final String reference;
@@ -11,6 +12,7 @@ class PaymentResultPage extends StatefulWidget {
   final String programType;
   final double amount;
   final String currency;
+  final String email;
 
   const PaymentResultPage({
     super.key,
@@ -19,6 +21,7 @@ class PaymentResultPage extends StatefulWidget {
     required this.programType,
     required this.amount,
     required this.currency,
+    this.email = '',
   });
 
   static Future<void> show(
@@ -28,6 +31,7 @@ class PaymentResultPage extends StatefulWidget {
     required String programType,
     required double amount,
     required String currency,
+    String email = '',
   }) {
     return Navigator.push(
       context,
@@ -38,6 +42,7 @@ class PaymentResultPage extends StatefulWidget {
           programType: programType,
           amount: amount,
           currency: currency,
+          email: email,
         ),
       ),
     );
@@ -75,6 +80,12 @@ class _PaymentResultPageState extends State<PaymentResultPage> {
         if (status == 'success' || status == 'successful' || status == 'completed') {
           _isSuccess = true;
           _statusMessage = 'Payment Successful!';
+          // Show password setup immediately after card payment verified
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              showPasswordSetupDialog(context, reference: widget.reference, email: widget.email);
+            }
+          });
         } else if (status == 'failed' || status == 'cancelled') {
           _isSuccess = false;
           _statusMessage = status == 'cancelled' 

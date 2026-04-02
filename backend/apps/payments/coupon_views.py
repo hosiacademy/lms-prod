@@ -1,9 +1,17 @@
 # apps/payments/coupon_views.py
 from django.utils import timezone
+from django.core.cache import cache
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny
+
+_COUNTRY_NAMES = {
+    'KE': 'Kenya', 'ZA': 'South Africa', 'ZM': 'Zambia',
+    'ZW': 'Zimbabwe', 'NG': 'Nigeria', 'GH': 'Ghana',
+    'UG': 'Uganda', 'TZ': 'Tanzania', 'RW': 'Rwanda',
+    'ET': 'Ethiopia', 'EG': 'Egypt', 'MA': 'Morocco',
+}
 
 
 def _get_client_ip(request):
@@ -11,6 +19,28 @@ def _get_client_ip(request):
     if x_forwarded:
         return x_forwarded.split(',')[0].strip()
     return request.META.get('REMOTE_ADDR')
+
+
+def _get_country_from_ip(ip):
+    """Geolocate an IP address to ISO-2 country code via ipapi.co.
+    Returns None if undetermined (fail-open). Results are cached for 1 hour."""
+    if not ip or ip in ('127.0.0.1', '::1', 'localhost'):
+        return None
+    cache_key = f'ip_country_{ip}'
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+    try:
+        import requests as req
+        r = req.get(f'https://ipapi.co/{ip}/country/', timeout=3)
+        if r.status_code == 200:
+            country = r.text.strip().upper()
+            if len(country) == 2 and country.isalpha():
+                cache.set(cache_key, country, 3600)
+                return country
+    except Exception:
+        pass
+    return None
 
 
 class ValidateCouponView(APIView):
@@ -61,10 +91,19 @@ class ValidateCouponView(APIView):
         elif coupon.product_pathway != 'all' and coupon.product_pathway != mapped:
             return Response({'valid': False, 'message': f'This coupon is not valid for {enrollment_type} enrollments.'})
 
-        # Country check
-        country = request.data.get('country', '').upper()
-        if coupon.country_restriction and country and coupon.country_restriction.upper() != country:
-            return Response({'valid': False, 'message': f'This coupon is only valid in {coupon.country_restriction}.'})
+        # Country check — server-side IP geo-validation for country-restricted coupons
+        if coupon.country_restriction:
+            client_ip = _get_client_ip(request)
+            ip_country = _get_country_from_ip(client_ip)
+            restricted_to = coupon.country_restriction.upper()
+            country_name = _COUNTRY_NAMES.get(restricted_to, restricted_to)
+            if ip_country and ip_country != restricted_to:
+                return Response({'valid': False, 'message': f'This coupon is only valid in {country_name}.'})
+            elif not ip_country:
+                # IP geo failed — fall back to client-provided country
+                country = request.data.get('country', '').upper()
+                if country and country != restricted_to:
+                    return Response({'valid': False, 'message': f'This coupon is only valid in {country_name}.'})
 
         # Minimum purchase
         try:
@@ -199,11 +238,6 @@ _PATHWAY_LABELS = {
     'aicerts_custom_industry': 'AICERTS, Custom & Industry Training',
 }
 
-_COUNTRY_NAMES = {
-    'KE': 'Kenya', 'ZA': 'South Africa', 'ZM': 'Zambia',
-    'ZW': 'Zimbabwe', 'NG': 'Nigeria', 'GH': 'Ghana',
-}
-
 
 class PublicCouponsView(APIView):
     """
@@ -250,7 +284,20 @@ class PublicCouponsView(APIView):
             pathway_label = _PATHWAY_LABELS.get(c.product_pathway, c.product_pathway)
             country_label = _COUNTRY_NAMES.get(c.country_restriction, c.country_restriction) if c.country_restriction else None
 
+            is_auto_applied = c.product_pathway == 'aicerts_custom_industry'
+            # Show the code on the card only for auto-applied promotions;
+            # event-specific codes (country-restricted) are sent privately to attendees.
+            show_code = is_auto_applied
+
+            # Determine discount_percentage for promo flyer
+            discount_pct = None
+            if c.discount_type == 'percentage':
+                discount_pct = float(c.discount_value)
+            elif c.discount_type == 'capped_percentage':
+                discount_pct = float(c.discount_value)
+
             data.append({
+                # Coupon strip fields
                 'id': c.id,
                 'code': c.code,
                 'name': c.name,
@@ -259,8 +306,27 @@ class PublicCouponsView(APIView):
                 'discount_value': float(c.discount_value),
                 'discount_label': discount_label,
                 'pathway_label': pathway_label,
+                'pathway': c.product_pathway,
                 'country_label': country_label,
                 'days_remaining': max(0, days_left),
-                'is_auto_applied': c.product_pathway == 'aicerts_custom_industry',
+                'is_auto_applied': is_auto_applied,
+                'show_code': show_code,
+                # Promo flyer display fields
+                'title': c.name,
+                'promotion_type': c.promotion_type,
+                'background_color': c.background_color,
+                'text_color': c.text_color,
+                'icon': c.icon,
+                'image_url': c.image_url,
+                'discount_percentage': discount_pct,
+                'cta_text': c.cta_text,
+                'cta_url': c.cta_url,
+                'priority': c.priority,
+                'show_on_onboarding': c.show_on_onboarding,
+                'show_on_home': c.show_on_home,
+                'show_on_splash': c.show_on_splash,
+                'start_date': c.valid_from.date().isoformat(),
+                'end_date': c.valid_until.date().isoformat(),
+                'is_currently_active': c.is_currently_valid,
             })
         return Response(data)

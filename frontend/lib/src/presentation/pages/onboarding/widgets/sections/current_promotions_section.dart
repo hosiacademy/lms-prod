@@ -10,9 +10,11 @@ class _PromoData {
   final String description;
   final String discountLabel;
   final String pathwayLabel;
+  final String pathway;
   final String? countryLabel;
   final int daysRemaining;
   final bool isAutoApplied;
+  final bool showCode;
 
   const _PromoData({
     required this.id,
@@ -21,9 +23,11 @@ class _PromoData {
     required this.description,
     required this.discountLabel,
     required this.pathwayLabel,
+    required this.pathway,
     this.countryLabel,
     required this.daysRemaining,
     required this.isAutoApplied,
+    required this.showCode,
   });
 
   factory _PromoData.fromJson(Map<String, dynamic> j) => _PromoData(
@@ -33,15 +37,21 @@ class _PromoData {
         description: j['description'] as String? ?? '',
         discountLabel: j['discount_label'] as String,
         pathwayLabel: j['pathway_label'] as String,
+        pathway: j['pathway'] as String? ?? '',
         countryLabel: j['country_label'] as String?,
         daysRemaining: j['days_remaining'] as int? ?? 0,
         isAutoApplied: j['is_auto_applied'] as bool? ?? false,
+        showCode: j['show_code'] as bool? ?? true,
       );
 }
 
 /// Horizontal scrollable "Current Promotions" strip shown on the onboarding page.
 class CurrentPromotionsSection extends StatefulWidget {
-  const CurrentPromotionsSection({super.key});
+  /// Called when user taps "Enroll →" on an event-specific (non-auto) promo card.
+  /// Receives the promo pathway string (e.g. 'masterclass').
+  final void Function(String pathway)? onEnrollTap;
+
+  const CurrentPromotionsSection({super.key, this.onEnrollTap});
 
   @override
   State<CurrentPromotionsSection> createState() =>
@@ -98,7 +108,7 @@ class _CurrentPromotionsSectionState extends State<CurrentPromotionsSection> {
     final hPad = screenWidth < 768 ? 20.0 : 64.0;
 
     return Container(
-      padding: const EdgeInsets.only(top: 32, bottom: 32),
+      padding: const EdgeInsets.symmetric(vertical: 28),
       decoration: BoxDecoration(
         color: theme.brightness == Brightness.dark
             ? colors.surface
@@ -115,50 +125,54 @@ class _CurrentPromotionsSectionState extends State<CurrentPromotionsSection> {
             padding: EdgeInsets.symmetric(horizontal: hPad),
             child: Row(
               children: [
-                const Text('🏷️', style: TextStyle(fontSize: 22)),
-                const SizedBox(width: 10),
+                const Text('🏷️', style: TextStyle(fontSize: 20)),
+                const SizedBox(width: 12),
                 Text(
-                  'CURRENT PROMOTIONS',
+                  'PROMOTIONS',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
-                    fontSize: screenWidth < 768 ? 18 : 22,
+                    fontSize: screenWidth < 768 ? 16 : 18,
                     letterSpacing: 1.2,
                     color: colors.onSurface,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
-                    color: Colors.green.shade600,
+                    color: colors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                        color: colors.primary.withValues(alpha: 0.2)),
                   ),
                   child: Text(
-                    '${_promos.length} ACTIVE',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    '${_promos.length} Active',
+                    style: TextStyle(
+                      color: colors.primary,
                       fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           SizedBox(
-            height: 172,
+            height: 180,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: hPad),
+              padding: EdgeInsets.only(left: hPad, right: hPad - 14),
               itemCount: _promos.length,
-              itemBuilder: (ctx, i) {
-                final promo = _promos[i];
-                final bg = _palette[i % _palette.length];
-                return _PromoCard(promo: promo, bg: bg);
-              },
+              itemBuilder: (context, i) => _PromoCard(
+                promo: _promos[i],
+                bg: _palette[i % _palette.length],
+                onEnrollTap: widget.onEnrollTap != null
+                    ? () => widget.onEnrollTap!(_promos[i].pathway)
+                    : null,
+              ),
             ),
           ),
         ],
@@ -170,8 +184,9 @@ class _CurrentPromotionsSectionState extends State<CurrentPromotionsSection> {
 class _PromoCard extends StatefulWidget {
   final _PromoData promo;
   final Color bg;
+  final VoidCallback? onEnrollTap;
 
-  const _PromoCard({required this.promo, required this.bg});
+  const _PromoCard({required this.promo, required this.bg, this.onEnrollTap});
 
   @override
   State<_PromoCard> createState() => _PromoCardState();
@@ -195,7 +210,7 @@ class _PromoCardState extends State<_PromoCard> {
     const fg = Colors.white;
 
     return Container(
-      width: 260,
+      width: 268,
       margin: const EdgeInsets.only(right: 14),
       decoration: BoxDecoration(
         color: bg,
@@ -228,7 +243,7 @@ class _PromoCardState extends State<_PromoCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Discount badge
+                // Discount badge row
                 Row(
                   children: [
                     Container(
@@ -284,7 +299,7 @@ class _PromoCardState extends State<_PromoCard> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
-                // Applies to
+                // Pathway + country
                 Row(
                   children: [
                     Icon(Icons.category_outlined,
@@ -306,53 +321,12 @@ class _PromoCardState extends State<_PromoCard> {
                   ],
                 ),
                 const Spacer(),
-                // Code + Copy button
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          promo.code,
-                          style: const TextStyle(
-                            color: fg,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: _copy,
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.3)),
-                        ),
-                        child: Icon(
-                          _copied ? Icons.check_rounded : Icons.copy_rounded,
-                          size: 16,
-                          color: _copied ? Colors.green.shade300 : fg,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                // Bottom action — code (auto) or enroll button (event)
+                if (promo.showCode) _buildCodeRow(fg) else _buildEnrollRow(fg),
                 if (promo.daysRemaining > 0) ...[
                   const SizedBox(height: 6),
                   Text(
-                    '${promo.daysRemaining} days remaining',
+                    '${promo.daysRemaining} day${promo.daysRemaining == 1 ? '' : 's'} remaining',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.55),
                       fontSize: 10,
@@ -363,6 +337,85 @@ class _PromoCardState extends State<_PromoCard> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCodeRow(Color fg) {
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              widget.promo.code,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.5,
+                fontFamily: 'monospace',
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: _copy,
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+              border:
+                  Border.all(color: Colors.white.withValues(alpha: 0.3)),
+            ),
+            child: Icon(
+              _copied ? Icons.check_rounded : Icons.copy_rounded,
+              size: 16,
+              color: _copied ? Colors.green.shade300 : fg,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEnrollRow(Color fg) {
+    return GestureDetector(
+      onTap: widget.onEnrollTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.lock_outline, size: 13, color: Colors.white),
+            const SizedBox(width: 6),
+            const Text(
+              'I have a code — Enroll',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.arrow_forward_rounded,
+                size: 13, color: Colors.white.withValues(alpha: 0.8)),
+          ],
+        ),
       ),
     );
   }

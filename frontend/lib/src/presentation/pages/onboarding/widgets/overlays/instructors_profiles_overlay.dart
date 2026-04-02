@@ -46,7 +46,7 @@ class _InstructorsProfilesOverlayState
   Future<List<InstructorProfile>> _fetchInstructors() async {
     try {
       final response = await ApiClient.get(
-        '/api/v1/facilitators/profiles/public_list/',
+        '/api/v1/instructors/profiles/public_list/',
         queryParameters: {'limit': 12, 'offset': 0},
       );
 

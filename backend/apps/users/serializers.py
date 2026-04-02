@@ -35,11 +35,29 @@ class UserSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         """
         Add human-readable role name.
-        Common mapping: 1=Admin, 2=Instructor, 3=Student
+        For role_id=1 (Admin), checks AdminRole entries to return the specific
+        admin sub-role (executive_admin, hr_admin, payment_admin) or 'admin' for superusers.
         """
         ret = super().to_representation(instance)
-        role_map = {1: 'Admin', 2: 'Instructor', 3: 'Student'}
-        ret['role_name'] = role_map.get(instance.role_id, 'Unknown')
+        if instance.role_id == 1 or instance.is_superuser:
+            try:
+                from apps.payments.models import AdminRole
+                if AdminRole.is_executive_admin(instance):
+                    ret['role_name'] = 'executive_admin'
+                elif AdminRole.is_hr_admin(instance):
+                    ret['role_name'] = 'hr_admin'
+                elif AdminRole.is_payment_admin(instance):
+                    ret['role_name'] = 'payment_admin'
+                else:
+                    ret['role_name'] = 'admin'
+            except Exception:
+                ret['role_name'] = 'admin'
+        elif instance.role_id == 2:
+            ret['role_name'] = 'instructor'
+        elif instance.role_id == 3:
+            ret['role_name'] = 'learner'
+        else:
+            ret['role_name'] = 'unknown'
         return ret
 
 

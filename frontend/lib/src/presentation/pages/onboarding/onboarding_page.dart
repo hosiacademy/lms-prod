@@ -2,9 +2,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../widgets/promo_flyer_widget.dart';
-import '../../../data/models/promotion.dart';
-import '../../../core/services/currency_service.dart';
 import 'widgets/onboarding_header.dart';
 import 'widgets/login_side_sheet.dart';
 import 'widgets/sections/benefits_grid.dart';
@@ -75,7 +72,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
   bool _showCartPanel = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GlobalKey _pathwaysSectionKey = GlobalKey();
-  Promotion? _activePromo;  // promo applied from the flyer CTA
 
   void scrollToPathways() {
     final context = _pathwaysSectionKey.currentContext;
@@ -540,7 +536,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             _showEnrollmentPage(context, const CombinedMasterclassPage());
                           },
                         ),
-                        const CurrentPromotionsSection(),
+                        CurrentPromotionsSection(
+                          onEnrollTap: (pathway) {
+                            if (pathway == 'masterclass') {
+                              _showEnrollmentPage(context, const CombinedMasterclassPage());
+                            } else if (pathway == 'aicerts_custom_industry' || pathway == 'aicerts') {
+                              _showEnrollmentPage(context, const CustomSelectionPage());
+                            } else if (pathway == 'industry_training') {
+                              _showEnrollmentPage(context, const IndustryTrainingEnrollmentPage());
+                            } else {
+                              _showEnrollmentPage(context, const CombinedMasterclassPage());
+                            }
+                          },
+                        ),
                         AICERTSCoursesSection(
                           onTextClicked: _populateAISearch,
                         ),
@@ -984,25 +992,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 ],
               ),
             ),
-          // ── Animated Promo Flyer (drops from top, auto-dismisses) ──────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: IgnorePointer(
-              ignoring: false,
-              child: PromoFlyerWidget(
-                countryCode: CurrencyService.instance.countryCode ?? 'ZA',
-                onCtaTap: (promo) {
-                  if (!_isDisposed && mounted) {
-                    setState(() => _activePromo = promo);
-                    // Navigate to enrollment so promo is applied
-                    _showEnrollmentPage(context, const CombinedMasterclassPage());
-                  }
-                },
-              ),
-            ),
-          ),
           // ── Floating Concierge FAB (bottom-right, smart-shift) ──────────
           ValueListenableBuilder<bool>(
             valueListenable: ConciergeManager.isOpen,
