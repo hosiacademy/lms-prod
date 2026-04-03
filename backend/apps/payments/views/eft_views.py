@@ -174,8 +174,8 @@ def initiate_eft_payment(request):
                 expires_at=timezone.now() + timedelta(hours=72),  # 72 hour expiry
             )
         
-        # Get company bank details for the country (dynamic from database)
-        bank_details = get_company_bank_details(country)
+        # Get company bank details — match country + currency for multi-currency countries (e.g. Zambia)
+        bank_details = get_company_bank_details(country, currency=currency)
         bank_details['reference'] = reference
         
         # Calculate expiry time
@@ -424,7 +424,7 @@ def check_eft_status(request, reference):
                 (transaction.metadata.get('country') if transaction.metadata else None)
                 or _currency_country.get(transaction.currency, 'ZA')
             )
-            bank_details = get_company_bank_details(country_code)
+            bank_details = get_company_bank_details(country_code, currency=transaction.currency)
             bank_details['reference'] = reference
             response_data['bank_details'] = bank_details
         except Exception:
@@ -1150,24 +1150,28 @@ def generate_eft_reference() -> str:
     return f"EFT-{date_part}-{random_part}"
 
 
-def get_company_bank_details(country_code: str = 'ZA') -> Dict[str, str]:
+def get_company_bank_details(country_code: str = 'ZA', currency: str = None) -> Dict[str, str]:
     """
-    Get company bank details for a specific country.
-    Falls back to default South Africa account if no country-specific account found.
+    Get company bank details for a specific country and optional currency.
+    Priority: exact currency match for country → country default → ZA default.
     """
     try:
         from ..models import CompanyBankAccount
-        
-        # Try to get country-specific active account
-        account = CompanyBankAccount.objects.filter(
-            country__code=country_code,
-            is_active=True
-        ).order_by('-is_default', 'priority').first()
-        
+
+        qs = CompanyBankAccount.objects.filter(country__code=country_code, is_active=True)
+
+        # 1. Exact currency match for this country
+        if currency:
+            account = qs.filter(currency=currency).order_by('-is_default', 'priority').first()
+            if account:
+                return account.get_bank_details_dict()
+
+        # 2. Country default (any currency)
+        account = qs.order_by('-is_default', 'priority').first()
         if account:
             return account.get_bank_details_dict()
-        
-        # Fallback to default ZA account if no country-specific account
+
+        # 3. Fallback to ZA default
         if country_code != 'ZA':
             account = CompanyBankAccount.objects.filter(
                 country__code='ZA',
