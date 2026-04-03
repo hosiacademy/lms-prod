@@ -599,8 +599,7 @@ def get_pending_eft_payments(request):
     try:
         # Check permissions
         user = request.user
-        allowed_roles = ['admin', 'payment_admin', 'executive_admin']
-        if not hasattr(user, 'role') or user.role not in allowed_roles:
+        if not (user.is_staff or user.is_superuser or getattr(user, 'role_id', None) == 1):
             return Response(
                 {'error': 'Insufficient permissions'},
                 status=status.HTTP_403_FORBIDDEN
@@ -764,8 +763,7 @@ def verify_eft_payment(request):
     try:
         # Check permissions
         user = request.user
-        allowed_roles = ['admin', 'payment_admin', 'executive_admin']
-        if not hasattr(user, 'role') or user.role not in allowed_roles:
+        if not (user.is_staff or user.is_superuser or getattr(user, 'role_id', None) == 1):
             return Response(
                 {'error': 'Insufficient permissions'},
                 status=status.HTTP_403_FORBIDDEN
@@ -901,8 +899,7 @@ def reject_eft_payment(request):
     try:
         # Check permissions
         user = request.user
-        allowed_roles = ['admin', 'payment_admin', 'executive_admin']
-        if not hasattr(user, 'role') or user.role not in allowed_roles:
+        if not (user.is_staff or user.is_superuser or getattr(user, 'role_id', None) == 1):
             return Response(
                 {'error': 'Insufficient permissions'},
                 status=status.HTTP_403_FORBIDDEN
@@ -1025,8 +1022,7 @@ def get_eft_statistics(request):
     try:
         # Check permissions
         user = request.user
-        allowed_roles = ['admin', 'payment_admin', 'executive_admin']
-        if not hasattr(user, 'role') or user.role not in allowed_roles:
+        if not (user.is_staff or user.is_superuser or getattr(user, 'role_id', None) == 1):
             return Response(
                 {'error': 'Insufficient permissions'},
                 status=status.HTTP_403_FORBIDDEN
