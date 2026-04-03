@@ -1169,14 +1169,15 @@ class _LearnershipCardState extends State<_LearnershipCard> {
                   ),
                 ),
 
-                // ── Body ────────────────────────────────────────────
+                // ── Body — spaceEvenly so every row gets an equal share ──
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Status pill + delivery mode
+                        // ① Status pill + delivery/duration
                         Row(
                           children: [
                             Container(
@@ -1214,31 +1215,23 @@ class _LearnershipCardState extends State<_LearnershipCard> {
                               ),
                             ),
                             const Spacer(),
-                            // Delivery + duration compact
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(CourseIcons.getDeliveryModeIcon(learnership.deliveryMode),
-                                    size: 12, color: colors.onSurface.withValues(alpha: 0.5)),
-                                const SizedBox(width: 3),
-                                Text(
-                                  '${learnership.deliveryModeDisplay} · ${learnership.formattedDuration}',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: colors.onSurface.withValues(alpha: 0.55),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
+                            Icon(CourseIcons.getDeliveryModeIcon(learnership.deliveryMode),
+                                size: 12, color: colors.onSurface.withValues(alpha: 0.5)),
+                            const SizedBox(width: 3),
+                            Text(
+                              '${learnership.deliveryModeDisplay} · ${learnership.formattedDuration}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: colors.onSurface.withValues(alpha: 0.55),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ],
                         ),
 
-                        const SizedBox(height: 10),
-
-                        // Description
-                        Flexible(
-                          flex: 2,
+                        // ② Description — clamped to 3 lines, fills its row
+                        SizedBox(
+                          height: 52,
                           child: Text(
                             learnership.focus ?? learnership.description ?? 'Work-integrated learning programme',
                             style: TextStyle(
@@ -1251,68 +1244,59 @@ class _LearnershipCardState extends State<_LearnershipCard> {
                           ),
                         ),
 
-                        const SizedBox(height: 10),
-
-                        // Certification chips
-                        if (certList.isNotEmpty)
-                          Flexible(
-                            flex: 2,
-                            child: Wrap(
-                              spacing: 5,
-                              runSpacing: 5,
-                              children: certList.take(3).map((cert) => Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: cardColor.withValues(alpha: isDark ? 0.18 : 0.09),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: cardColor.withValues(alpha: 0.25)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.verified_outlined, size: 10, color: cardColor),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      cert,
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        color: isDark
-                                            ? cardColor.withValues(alpha: 0.9)
-                                            : cardColor,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )).toList(),
-                            ),
-                          ),
-
-                        const Spacer(),
-
-                        // Accreditation
-                        if (learnership.accreditationBody != null && learnership.accreditationBody!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(
-                              children: [
-                                Icon(Icons.gavel_rounded, size: 11, color: colors.onSurface.withValues(alpha: 0.38)),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    learnership.accreditationBody!,
+                        // ③ Certification chips — clamped height so wrap never overflows
+                        SizedBox(
+                          height: 54,
+                          child: Wrap(
+                            spacing: 5,
+                            runSpacing: 5,
+                            children: certList.take(3).map((cert) => Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: cardColor.withValues(alpha: isDark ? 0.18 : 0.09),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: cardColor.withValues(alpha: 0.25)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.verified_outlined, size: 10, color: cardColor),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    cert,
                                     style: TextStyle(
-                                      fontSize: 10,
-                                      color: colors.onSurface.withValues(alpha: 0.45),
-                                      fontStyle: FontStyle.italic,
+                                      fontSize: 9.5,
+                                      color: isDark ? cardColor.withValues(alpha: 0.9) : cardColor,
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            )).toList(),
                           ),
+                        ),
+
+                        // ④ Accreditation — always present, fills its row
+                        Row(
+                          children: [
+                            Icon(Icons.gavel_rounded, size: 11, color: colors.onSurface.withValues(alpha: 0.38)),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                (learnership.accreditationBody?.isNotEmpty == true)
+                                    ? learnership.accreditationBody!
+                                    : 'Hosi Academy',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: colors.onSurface.withValues(alpha: 0.45),
+                                  fontStyle: FontStyle.italic,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
