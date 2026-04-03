@@ -1,7 +1,7 @@
 // lib/src/presentation/widgets/modals/multi_step_learnership_enrollment_modal.dart
-// 
+//
 // CORRECT Learnership Enrollment Pathway
-// 
+//
 // Business Logic:
 // 1. Individual Enrollment:
 //    - Learner completes full enrollment form
@@ -70,7 +70,7 @@ class _MultiStepLearnershipEnrollmentModalState
 
   // Corporate data
   Map<String, dynamic>? _companyData;
-  
+
   // Company location for auto-filling learner location
   Map<String, dynamic>? _companyLocation;
 
@@ -131,10 +131,13 @@ class _MultiStepLearnershipEnrollmentModalState
       _fillString(l.bankAccountNumberController, p['bank_account_number']);
       _fillString(l.bankBranchCodeController, p['bank_branch_code']);
       _fillString(l.bankAccountTypeController, p['bank_account_type']);
-      _fillString(l.bankAccountHolderNameController, p['bank_account_holder_name']);
-      if ((p['gender'] as String? ?? '').isNotEmpty) l.selectedGender = p['gender'] as String;
+      _fillString(
+          l.bankAccountHolderNameController, p['bank_account_holder_name']);
+      if ((p['gender'] as String? ?? '').isNotEmpty)
+        l.selectedGender = p['gender'] as String;
       if ((p['emergency_contact_relationship'] as String? ?? '').isNotEmpty)
-        l.selectedEmergencyRelationship = p['emergency_contact_relationship'] as String;
+        l.selectedEmergencyRelationship =
+            p['emergency_contact_relationship'] as String;
       if ((p['highest_qualification'] as String? ?? '').isNotEmpty)
         l.selectedEducationLevel = p['highest_qualification'] as String;
       if (mounted) setState(() {});
@@ -149,26 +152,43 @@ class _MultiStepLearnershipEnrollmentModalState
   Future<void> _cascadeProfileUpdate() async {
     final l = _individualLearnerData;
     final data = <String, dynamic>{};
-    if (l.phoneController.text.trim().isNotEmpty) data['phone'] = l.phoneController.text.trim();
-    if (l.idNumberController.text.trim().isNotEmpty) data['id_number'] = l.idNumberController.text.trim();
-    if (l.dobController.text.trim().isNotEmpty) data['date_of_birth'] = l.dobController.text.trim();
-    if (l.addressController.text.trim().isNotEmpty) data['address'] = l.addressController.text.trim();
-    if (l.postalCodeController.text.trim().isNotEmpty) data['postal_code'] = l.postalCodeController.text.trim();
-    if (l.occupationController.text.trim().isNotEmpty) data['job_title'] = l.occupationController.text.trim();
-    if (l.institutionController.text.trim().isNotEmpty) data['qualification_institution'] = l.institutionController.text.trim();
-    if (l.emergencyNameController.text.trim().isNotEmpty) data['emergency_contact_name'] = l.emergencyNameController.text.trim();
-    if (l.emergencyPhoneController.text.trim().isNotEmpty) data['emergency_contact_phone'] = l.emergencyPhoneController.text.trim();
+    if (l.phoneController.text.trim().isNotEmpty)
+      data['phone'] = l.phoneController.text.trim();
+    if (l.idNumberController.text.trim().isNotEmpty)
+      data['id_number'] = l.idNumberController.text.trim();
+    if (l.dobController.text.trim().isNotEmpty)
+      data['date_of_birth'] = l.dobController.text.trim();
+    if (l.addressController.text.trim().isNotEmpty)
+      data['address'] = l.addressController.text.trim();
+    if (l.postalCodeController.text.trim().isNotEmpty)
+      data['postal_code'] = l.postalCodeController.text.trim();
+    if (l.occupationController.text.trim().isNotEmpty)
+      data['job_title'] = l.occupationController.text.trim();
+    if (l.institutionController.text.trim().isNotEmpty)
+      data['qualification_institution'] = l.institutionController.text.trim();
+    if (l.emergencyNameController.text.trim().isNotEmpty)
+      data['emergency_contact_name'] = l.emergencyNameController.text.trim();
+    if (l.emergencyPhoneController.text.trim().isNotEmpty)
+      data['emergency_contact_phone'] = l.emergencyPhoneController.text.trim();
     if (l.selectedGender != null) data['gender'] = l.selectedGender;
-    if (l.selectedEmergencyRelationship != null) data['emergency_contact_relationship'] = l.selectedEmergencyRelationship;
-    if (l.selectedEducationLevel != null) data['highest_qualification'] = l.selectedEducationLevel;
+    if (l.selectedEmergencyRelationship != null)
+      data['emergency_contact_relationship'] = l.selectedEmergencyRelationship;
+    if (l.selectedEducationLevel != null)
+      data['highest_qualification'] = l.selectedEducationLevel;
     if (l.selectedCountry != null) data['country'] = l.selectedCountry!.id;
     if (l.selectedState != null) data['state'] = l.selectedState!.id;
     if (l.selectedCity != null) data['city'] = l.selectedCity!.id;
-    if (l.bankNameController.text.trim().isNotEmpty) data['bank_name'] = l.bankNameController.text.trim();
-    if (l.bankAccountNumberController.text.trim().isNotEmpty) data['bank_account_number'] = l.bankAccountNumberController.text.trim();
-    if (l.bankBranchCodeController.text.trim().isNotEmpty) data['bank_branch_code'] = l.bankBranchCodeController.text.trim();
-    if (l.bankAccountTypeController.text.trim().isNotEmpty) data['bank_account_type'] = l.bankAccountTypeController.text.trim();
-    if (l.bankAccountHolderNameController.text.trim().isNotEmpty) data['bank_account_holder_name'] = l.bankAccountHolderNameController.text.trim();
+    if (l.bankNameController.text.trim().isNotEmpty)
+      data['bank_name'] = l.bankNameController.text.trim();
+    if (l.bankAccountNumberController.text.trim().isNotEmpty)
+      data['bank_account_number'] = l.bankAccountNumberController.text.trim();
+    if (l.bankBranchCodeController.text.trim().isNotEmpty)
+      data['bank_branch_code'] = l.bankBranchCodeController.text.trim();
+    if (l.bankAccountTypeController.text.trim().isNotEmpty)
+      data['bank_account_type'] = l.bankAccountTypeController.text.trim();
+    if (l.bankAccountHolderNameController.text.trim().isNotEmpty)
+      data['bank_account_holder_name'] =
+          l.bankAccountHolderNameController.text.trim();
     if (data.isNotEmpty) await ApiClient.updateStudentProfile(data);
   }
 
@@ -186,15 +206,26 @@ class _MultiStepLearnershipEnrollmentModalState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final mq = MediaQuery.of(context);
+    final keyboardH = mq.viewInsets.bottom;
+    final sw = mq.size.width;
+    final sh = mq.size.height;
+    // Horizontal inset: tighter on small phones
+    final hInset = sw < 380 ? 6.0 : (sw < 600 ? 10.0 : 16.0);
 
     return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(), // Dismiss keyboard on tap outside
+      onTap: () => FocusScope.of(context).unfocus(),
       behavior: HitTestBehavior.translucent,
       child: Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(16),
+        // Bottom inset = keyboard height so dialog shifts above keyboard
+        insetPadding: EdgeInsets.fromLTRB(hInset, 16, hInset, keyboardH + 8),
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 900, maxHeight: 950),
+          constraints: BoxConstraints(
+            maxWidth: 900,
+            // Shrink with keyboard so navigation buttons stay visible
+            maxHeight: sh - keyboardH - 40,
+          ),
           decoration: BoxDecoration(
             color: colors.surface,
             borderRadius: BorderRadius.circular(16),
@@ -204,9 +235,17 @@ class _MultiStepLearnershipEnrollmentModalState
               _buildHeader(theme, colors),
               _buildProgressIndicator(colors),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: _buildStepContent(theme, colors),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final w = constraints.maxWidth;
+                    final hPad = (w * 0.05).clamp(10.0, 24.0);
+                    return SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 20),
+                      child: _buildStepContent(theme, colors, w),
+                    );
+                  },
                 ),
               ),
               _buildNavigationButtons(colors),
@@ -257,14 +296,21 @@ class _MultiStepLearnershipEnrollmentModalState
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onPrimaryContainer.withValues(alpha: 0.8),
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(Icons.person, size: 16, color: colors.onPrimaryContainer.withValues(alpha: 0.7)),
+                    Icon(Icons.person,
+                        size: 16,
+                        color:
+                            colors.onPrimaryContainer.withValues(alpha: 0.7)),
                     const SizedBox(width: 4),
                     Text(
-                      _isCorporate ? 'Corporate Enrollment' : 'Individual Enrollment',
+                      _isCorporate
+                          ? 'Corporate Enrollment'
+                          : 'Individual Enrollment',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onPrimaryContainer.withValues(alpha: 0.7),
                       ),
@@ -289,10 +335,16 @@ class _MultiStepLearnershipEnrollmentModalState
     final totalSteps = _isCorporate ? 4 : 5;
     final stepLabels = _isCorporate
         ? ['Type', 'Company', 'Learners', 'Payment']
-        : ['Type', 'Personal Info', 'Prerequisites', 'Payment Option', 'Review'];
-    
+        : [
+            'Type',
+            'Personal Info',
+            'Prerequisites',
+            'Payment Option',
+            'Review'
+          ];
+
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.3),
         border: Border(bottom: BorderSide(color: colors.outlineVariant)),
@@ -301,7 +353,7 @@ class _MultiStepLearnershipEnrollmentModalState
         children: List.generate(totalSteps, (index) {
           final isActive = _currentStep == index;
           final isCompleted = _currentStep > index;
-          
+
           return Expanded(
             child: Row(
               children: [
@@ -309,8 +361,8 @@ class _MultiStepLearnershipEnrollmentModalState
                   child: Column(
                     children: [
                       Container(
-                        width: 32,
-                        height: 32,
+                        width: 28,
+                        height: 28,
                         decoration: BoxDecoration(
                           color: isCompleted
                               ? colors.primary
@@ -325,11 +377,14 @@ class _MultiStepLearnershipEnrollmentModalState
                         ),
                         child: Center(
                           child: isCompleted
-                              ? Icon(Icons.check, color: colors.onPrimary, size: 18)
+                              ? Icon(Icons.check,
+                                  color: colors.onPrimary, size: 18)
                               : Text(
                                   '${index + 1}',
                                   style: TextStyle(
-                                    color: isActive ? colors.onPrimary : colors.onSurface,
+                                    color: isActive
+                                        ? colors.onPrimary
+                                        : colors.onSurface,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -341,7 +396,8 @@ class _MultiStepLearnershipEnrollmentModalState
                         style: TextStyle(
                           fontSize: 10,
                           color: isActive ? colors.primary : colors.onSurface,
-                          fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                          fontWeight:
+                              isActive ? FontWeight.w600 : FontWeight.normal,
                         ),
                         textAlign: TextAlign.center,
                         maxLines: 1,
@@ -351,13 +407,14 @@ class _MultiStepLearnershipEnrollmentModalState
                   ),
                 ),
                 if (index < totalSteps - 1)
-                  Container(
-                    width: 24,
-                    height: 2,
-                    color: isCompleted && _currentStep > index + 1
-                        ? colors.primary
-                        : colors.outlineVariant,
-                    margin: const EdgeInsets.only(bottom: 20),
+                  SizedBox(
+                    width: 16,
+                    child: Container(
+                      height: 2,
+                      color: isCompleted && _currentStep > index + 1
+                          ? colors.primary
+                          : colors.outlineVariant,
+                    ),
                   ),
               ],
             ),
@@ -367,7 +424,7 @@ class _MultiStepLearnershipEnrollmentModalState
     );
   }
 
-  Widget _buildStepContent(ThemeData theme, ColorScheme colors) {
+  Widget _buildStepContent(ThemeData theme, ColorScheme colors, double w) {
     if (_isCorporate) {
       // Corporate Enrollment Steps
       switch (_currentStep) {
@@ -440,7 +497,8 @@ class _MultiStepLearnershipEnrollmentModalState
                     color: colors.primary,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.payments_outlined, color: colors.onPrimary, size: 22),
+                  child: Icon(Icons.payments_outlined,
+                      color: colors.onPrimary, size: 22),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -457,7 +515,8 @@ class _MultiStepLearnershipEnrollmentModalState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        CurrencyService.instance.formatUSDAmount(_learnershipPrice),
+                        CurrencyService.instance
+                            .formatUSDAmount(_learnershipPrice),
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
@@ -478,7 +537,8 @@ class _MultiStepLearnershipEnrollmentModalState
                       ),
                     ),
                     Text(
-                      CurrencyService.instance.formatUSDAmount(_learnershipPrice * 0.30),
+                      CurrencyService.instance
+                          .formatUSDAmount(_learnershipPrice * 0.30),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -503,7 +563,8 @@ class _MultiStepLearnershipEnrollmentModalState
         const SizedBox(height: 16),
         _buildEnrollmentTypeCard(
           title: 'Corporate Enrollment',
-          subtitle: 'Enroll multiple employees - they will complete their own details via email',
+          subtitle:
+              'Enroll multiple employees - they will complete their own details via email',
           icon: Icons.business,
           isSelected: _isCorporate,
           onTap: () => setState(() => _isCorporate = true),
@@ -643,7 +704,7 @@ class _MultiStepLearnershipEnrollmentModalState
       onSubmit: (companyData) {
         setState(() {
           _companyData = companyData;
-          
+
           // Extract and store company location for auto-filling learner forms
           _companyLocation = {
             'country_id': companyData['selected_country'],
@@ -651,7 +712,7 @@ class _MultiStepLearnershipEnrollmentModalState
             'city_id': companyData['selected_city'],
             'country_code': companyData['country_code'],
           };
-          
+
           _currentStep++;
         });
       },
@@ -927,7 +988,8 @@ class _MultiStepLearnershipEnrollmentModalState
   // INDIVIDUAL ENROLLMENT STEPS
   // ============================================================================
 
-  Widget _buildIndividualLearnerInformation(ThemeData theme, ColorScheme colors) {
+  Widget _buildIndividualLearnerInformation(
+      ThemeData theme, ColorScheme colors) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -954,7 +1016,8 @@ class _MultiStepLearnershipEnrollmentModalState
     );
   }
 
-  Widget _buildPrerequisitesEvidenceUpload(ThemeData theme, ColorScheme colors) {
+  Widget _buildPrerequisitesEvidenceUpload(
+      ThemeData theme, ColorScheme colors) {
     final prerequisites = widget.learnership.prerequisites ?? [];
 
     return Column(
@@ -984,7 +1047,8 @@ class _MultiStepLearnershipEnrollmentModalState
             ),
             child: Row(
               children: [
-                Icon(Icons.check_circle_outline, color: colors.primary, size: 24),
+                Icon(Icons.check_circle_outline,
+                    color: colors.primary, size: 24),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -1168,7 +1232,8 @@ class _MultiStepLearnershipEnrollmentModalState
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.insert_drive_file, color: colors.primary, size: 20),
+                    Icon(Icons.insert_drive_file,
+                        color: colors.primary, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1180,7 +1245,8 @@ class _MultiStepLearnershipEnrollmentModalState
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.delete_outline, color: colors.error, size: 20),
+                      icon: Icon(Icons.delete_outline,
+                          color: colors.error, size: 20),
                       onPressed: () {
                         setState(() {
                           evidenceData.filePath = null;
@@ -1199,7 +1265,8 @@ class _MultiStepLearnershipEnrollmentModalState
                   labelText: 'Description (optional)',
                   hintText: 'Briefly describe this document',
                   border: OutlineInputBorder(),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
                 maxLines: 2,
               ),
@@ -1271,7 +1338,10 @@ class _MultiStepLearnershipEnrollmentModalState
   Future<void> _validateCoupon() async {
     final code = _couponController.text.trim().toUpperCase();
     if (code.isEmpty) return;
-    setState(() { _isCouponValidating = true; _couponError = null; });
+    setState(() {
+      _isCouponValidating = true;
+      _couponError = null;
+    });
     try {
       final response = await ApiClient.post(
         '/api/v1/payments/coupons/validate/',
@@ -1283,7 +1353,8 @@ class _MultiStepLearnershipEnrollmentModalState
           'email': _individualLearnerData.emailController.text.trim(),
         },
       );
-      final validation = CouponValidation.fromJson(response.data as Map<String, dynamic>);
+      final validation =
+          CouponValidation.fromJson(response.data as Map<String, dynamic>);
       setState(() {
         if (validation.valid) {
           _activeCoupon = validation;
@@ -1294,7 +1365,9 @@ class _MultiStepLearnershipEnrollmentModalState
         }
       });
     } catch (e) {
-      setState(() { _couponError = 'Could not validate coupon. Try again.'; });
+      setState(() {
+        _couponError = 'Could not validate coupon. Try again.';
+      });
     } finally {
       setState(() => _isCouponValidating = false);
     }
@@ -1419,7 +1492,8 @@ class _MultiStepLearnershipEnrollmentModalState
                         ),
                       ),
                       Text(
-                        CurrencyService.instance.formatUSDAmount(monthlyInstallment),
+                        CurrencyService.instance
+                            .formatUSDAmount(monthlyInstallment),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colors.primary,
@@ -1489,7 +1563,8 @@ class _MultiStepLearnershipEnrollmentModalState
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline, size: 16, color: colors.onErrorContainer),
+                    Icon(Icons.info_outline,
+                        size: 16, color: colors.onErrorContainer),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1556,7 +1631,8 @@ class _MultiStepLearnershipEnrollmentModalState
   }
 
   double _calculateAdminFee() {
-    return _discountedLearnershipPrice * 0.05; // 5% admin fee on discounted price
+    return _discountedLearnershipPrice *
+        0.05; // 5% admin fee on discounted price
   }
 
   Widget _buildPaymentOptionCard({
@@ -1685,10 +1761,14 @@ class _MultiStepLearnershipEnrollmentModalState
                 ),
               ),
               const SizedBox(height: 12),
-              _buildReviewRow('Name', '${_individualLearnerData.firstNameController.text} ${_individualLearnerData.lastNameController.text}'),
-              _buildReviewRow('Email', _individualLearnerData.emailController.text),
-              _buildReviewRow('Phone', _individualLearnerData.phoneController.text),
-              _buildReviewRow('ID Number', _individualLearnerData.idNumberController.text),
+              _buildReviewRow('Name',
+                  '${_individualLearnerData.firstNameController.text} ${_individualLearnerData.lastNameController.text}'),
+              _buildReviewRow(
+                  'Email', _individualLearnerData.emailController.text),
+              _buildReviewRow(
+                  'Phone', _individualLearnerData.phoneController.text),
+              _buildReviewRow(
+                  'ID Number', _individualLearnerData.idNumberController.text),
             ],
           ),
         ),
@@ -1712,7 +1792,9 @@ class _MultiStepLearnershipEnrollmentModalState
               const SizedBox(height: 12),
               _buildReviewRow(
                 'Payment Option',
-                _paymentOption == 'upfront' ? 'Full Payment' : 'Monthly Installments',
+                _paymentOption == 'upfront'
+                    ? 'Full Payment'
+                    : 'Monthly Installments',
               ),
               _buildReviewRow(
                 'Amount Due Now',
@@ -1723,7 +1805,8 @@ class _MultiStepLearnershipEnrollmentModalState
               if (_paymentOption == 'installments') ...[
                 _buildReviewRow(
                   'Monthly Installment',
-                  CurrencyService.instance.formatUSDAmount(_calculateMonthlyInstallment()),
+                  CurrencyService.instance
+                      .formatUSDAmount(_calculateMonthlyInstallment()),
                 ),
                 _buildReviewRow(
                   'Duration',
@@ -1803,7 +1886,8 @@ class _MultiStepLearnershipEnrollmentModalState
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
-          if (widget.learnership.nqfLevel != null && widget.learnership.nqfLevel!.isNotEmpty)
+          if (widget.learnership.nqfLevel != null &&
+              widget.learnership.nqfLevel!.isNotEmpty)
             Text('NQF Level: ${widget.learnership.nqfLevel}'),
           if (widget.learnership.displayLocation.isNotEmpty)
             Text('Location: ${widget.learnership.displayLocation}'),
@@ -1812,12 +1896,13 @@ class _MultiStepLearnershipEnrollmentModalState
     );
   }
 
-  Widget _buildCertificationTrackBreakdown(ThemeData theme, ColorScheme colors) {
+  Widget _buildCertificationTrackBreakdown(
+      ThemeData theme, ColorScheme colors) {
     final track = widget.learnership.certificationTrack;
     if (track == null) return const SizedBox.shrink();
 
     final currencyService = CurrencyService.instance;
-    
+
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
@@ -1833,7 +1918,8 @@ class _MultiStepLearnershipEnrollmentModalState
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: colors.primaryContainer,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
             ),
             child: Row(
               children: [
@@ -1853,7 +1939,8 @@ class _MultiStepLearnershipEnrollmentModalState
                       Text(
                         track.name,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onPrimaryContainer.withValues(alpha: 0.8),
+                          color:
+                              colors.onPrimaryContainer.withValues(alpha: 0.8),
                         ),
                       ),
                     ],
@@ -1862,7 +1949,7 @@ class _MultiStepLearnershipEnrollmentModalState
               ],
             ),
           ),
-          
+
           // Phase breakdown
           Padding(
             padding: const EdgeInsets.all(16),
@@ -1898,13 +1985,14 @@ class _MultiStepLearnershipEnrollmentModalState
               ],
             ),
           ),
-          
+
           // Cost summary
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: colors.primaryContainer.withValues(alpha: 0.3),
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(12)),
               border: Border(
                 top: BorderSide(color: colors.outlineVariant),
               ),
@@ -2015,39 +2103,39 @@ class _MultiStepLearnershipEnrollmentModalState
         ),
         const SizedBox(height: 8),
         ...items.map((item) => Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    if (item.description.isNotEmpty)
-                      Text(
-                        item.description,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurface.withValues(alpha: 0.6),
-                          fontSize: 11,
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          style: theme.textTheme.bodySmall,
                         ),
-                      ),
-                  ],
-                ),
+                        if (item.description.isNotEmpty)
+                          Text(
+                            item.description,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurface.withValues(alpha: 0.6),
+                              fontSize: 11,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    item.formattedCertCost ??
+                        currencyService.formatUSDAmount(item.certCost),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                item.formattedCertCost ??
-                    currencyService.formatUSDAmount(item.certCost),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        )),
+            )),
       ],
     );
   }
@@ -2093,7 +2181,10 @@ class _MultiStepLearnershipEnrollmentModalState
             const SizedBox(width: 8),
             Text(
               'Have a coupon code?',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: colors.onSurface),
+              style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: colors.onSurface),
             ),
           ],
         ),
@@ -2106,8 +2197,10 @@ class _MultiStepLearnershipEnrollmentModalState
                 textCapitalization: TextCapitalization.characters,
                 decoration: InputDecoration(
                   hintText: 'Enter code (e.g. EARLYBIRD-ZA)',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   suffixIcon: _activeCoupon != null
                       ? GestureDetector(
                           onTap: () => setState(() {
@@ -2115,7 +2208,8 @@ class _MultiStepLearnershipEnrollmentModalState
                             _couponController.clear();
                             _couponError = null;
                           }),
-                          child: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+                          child: const Icon(Icons.close_rounded,
+                              size: 18, color: Colors.grey),
                         )
                       : null,
                 ),
@@ -2127,10 +2221,14 @@ class _MultiStepLearnershipEnrollmentModalState
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.primary,
                 foregroundColor: colors.onPrimary,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
               child: _isCouponValidating
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2))
                   : const Text('Apply'),
             ),
           ],
@@ -2146,12 +2244,16 @@ class _MultiStepLearnershipEnrollmentModalState
             ),
             child: Row(
               children: [
-                Icon(Icons.check_circle_rounded, size: 16, color: Colors.green.shade700),
+                Icon(Icons.check_circle_rounded,
+                    size: 16, color: Colors.green.shade700),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     '${_activeCoupon!.summaryLabel} applied — saving ${CurrencyService.instance.formatUSDAmount(_couponDiscountAmount)}',
-                    style: TextStyle(color: Colors.green.shade700, fontSize: 13, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                        color: Colors.green.shade700,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -2164,7 +2266,9 @@ class _MultiStepLearnershipEnrollmentModalState
             children: [
               Icon(Icons.error_outline_rounded, size: 14, color: colors.error),
               const SizedBox(width: 6),
-              Expanded(child: Text(_couponError!, style: TextStyle(color: colors.error, fontSize: 12))),
+              Expanded(
+                  child: Text(_couponError!,
+                      style: TextStyle(color: colors.error, fontSize: 12))),
             ],
           ),
         ],
@@ -2225,9 +2329,14 @@ class _MultiStepLearnershipEnrollmentModalState
   Widget _buildNavigationButtons(ColorScheme colors) {
     final totalSteps = _isCorporate ? 4 : 5;
     final isLastStep = _currentStep == totalSteps - 1;
+    final sw = MediaQuery.of(context).size.width;
+    final isNarrow = sw < 400;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.symmetric(
+        horizontal: isNarrow ? 12 : 20,
+        vertical: isNarrow ? 12 : 16,
+      ),
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border(top: BorderSide(color: colors.outlineVariant)),
@@ -2236,14 +2345,18 @@ class _MultiStepLearnershipEnrollmentModalState
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           if (_currentStep > 0)
-            TextButton(
+            TextButton.icon(
               onPressed: _isSubmitting ? null : _previousStep,
-              child: const Text('Back'),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
+              label: const Text('Back'),
               style: TextButton.styleFrom(
                 foregroundColor: colors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                textStyle: const TextStyle(
-                  fontSize: 16,
+                padding: EdgeInsets.symmetric(
+                  horizontal: isNarrow ? 10 : 16,
+                  vertical: isNarrow ? 10 : 12,
+                ),
+                textStyle: TextStyle(
+                  fontSize: isNarrow ? 14 : 16,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -2254,20 +2367,29 @@ class _MultiStepLearnershipEnrollmentModalState
             onPressed: _isSubmitting ? null : _handleNextButton,
             icon: _isSubmitting
                 ? const SizedBox(
-                    width: 18,
-                    height: 18,
+                    width: 16,
+                    height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(isLastStep ? Icons.check : Icons.arrow_forward),
-            label: Text(
-              isLastStep ? 'Proceed to Payment' : 'Next',
+                : Icon(isLastStep ? Icons.check : Icons.arrow_forward,
+                    size: isNarrow ? 16 : 18),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                isLastStep ? 'Proceed to Payment' : 'Next',
+                maxLines: 1,
+              ),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.primary,
               foregroundColor: colors.onPrimary,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              textStyle: const TextStyle(
-                fontSize: 16,
+              minimumSize: Size(isNarrow ? 100 : 120, isNarrow ? 42 : 48),
+              padding: EdgeInsets.symmetric(
+                horizontal: isNarrow ? 12 : 16,
+                vertical: isNarrow ? 10 : 12,
+              ),
+              textStyle: TextStyle(
+                fontSize: isNarrow ? 14 : 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -2300,7 +2422,8 @@ class _MultiStepLearnershipEnrollmentModalState
         break;
       case 2: // Learners list
         if (!_validateCorporateLearners()) {
-          _showError('Please add at least one learner with valid name and email');
+          _showError(
+              'Please add at least one learner with valid name and email');
           return;
         }
         setState(() => _currentStep = 3);
@@ -2319,16 +2442,28 @@ class _MultiStepLearnershipEnrollmentModalState
       case 1: // Personal info
         if (!_individualLearnerData.validate()) {
           setState(() => _showFormErrors = true);
-          _showError('Please complete all required fields (highlighted in red)');
+          _showError(
+              'Please complete all required fields (highlighted in red)');
           return;
         }
-        setState(() { _showFormErrors = false; _currentStep = 2; });
+        // Check OTP verification for email and phone
+        if (!_individualLearnerData.emailVerified ||
+            !_individualLearnerData.phoneVerified) {
+          _showError(
+              'Please complete both email and phone verification before proceeding.');
+          return;
+        }
+        setState(() {
+          _showFormErrors = false;
+          _currentStep = 2;
+        });
         break;
       case 2: // Prerequisites
         // Check if all required evidence is uploaded
         final prerequisites = widget.learnership.prerequisites ?? [];
         if (prerequisites.isNotEmpty) {
-          final missingEvidence = _uploadedEvidence.where((e) => !e.isUploaded).length;
+          final missingEvidence =
+              _uploadedEvidence.where((e) => !e.isUploaded).length;
           if (missingEvidence > 0) {
             _showError('Please upload evidence for all prerequisites');
             return;
@@ -2347,9 +2482,10 @@ class _MultiStepLearnershipEnrollmentModalState
 
   bool _validateCorporateLearners() {
     if (_corporateLearners.isEmpty) return false;
-    
+
     for (var learner in _corporateLearners) {
-      if (learner.firstNameController.text.trim().isEmpty || learner.lastNameController.text.trim().isEmpty ||
+      if (learner.firstNameController.text.trim().isEmpty ||
+          learner.lastNameController.text.trim().isEmpty ||
           learner.emailController.text.trim().isEmpty) {
         return false;
       }
@@ -2399,7 +2535,8 @@ class _MultiStepLearnershipEnrollmentModalState
         return {
           'first_name': learner.firstNameController.text.trim(),
           'last_name': learner.lastNameController.text.trim(),
-          'full_name': '${learner.firstNameController.text.trim()} ${learner.lastNameController.text.trim()}',
+          'full_name':
+              '${learner.firstNameController.text.trim()} ${learner.lastNameController.text.trim()}',
           'email': learner.emailController.text.trim(),
         };
       }).toList();
@@ -2551,73 +2688,106 @@ class _MultiStepLearnershipEnrollmentModalState
         },
 
         // ===== LEARNER PERSONAL INFORMATION =====
-        'learner_first_name': _individualLearnerData.firstNameController.text.trim(),
-        'learner_last_name': _individualLearnerData.lastNameController.text.trim(),
-        'learner_full_name': '${_individualLearnerData.firstNameController.text.trim()} ${_individualLearnerData.lastNameController.text.trim()}',
+        'learner_first_name':
+            _individualLearnerData.firstNameController.text.trim(),
+        'learner_last_name':
+            _individualLearnerData.lastNameController.text.trim(),
+        'learner_full_name':
+            '${_individualLearnerData.firstNameController.text.trim()} ${_individualLearnerData.lastNameController.text.trim()}',
         'learner_email': _individualLearnerData.emailController.text.trim(),
         'learner_phone': _individualLearnerData.phoneController.text.trim(),
-        'learner_id_number': _individualLearnerData.idNumberController.text.trim(),
+        'learner_id_number':
+            _individualLearnerData.idNumberController.text.trim(),
         'learner_dob': _individualLearnerData.dobController.text.trim(),
         'learner_gender': _individualLearnerData.selectedGender ?? '',
         'learner_address': _individualLearnerData.addressController.text.trim(),
         'learner_city': _individualLearnerData.selectedCity?.name ?? '',
         'learner_country': _individualLearnerData.selectedCountry?.code ?? 'ZA',
-        'learner_postal_code': _individualLearnerData.postalCodeController.text.trim(),
+        'learner_postal_code':
+            _individualLearnerData.postalCodeController.text.trim(),
 
         // ===== PROFESSIONAL/EDUCATIONAL INFORMATION =====
-        'current_occupation': _individualLearnerData.occupationController.text.trim(),
+        'current_occupation':
+            _individualLearnerData.occupationController.text.trim(),
         'education_level': _individualLearnerData.selectedEducationLevel ?? '',
         'institution': _individualLearnerData.institutionController.text.trim(),
 
         // ===== EMERGENCY CONTACT =====
-        'emergency_contact_name': _individualLearnerData.emergencyNameController.text.trim(),
-        'emergency_contact_phone': _individualLearnerData.emergencyPhoneController.text.trim(),
-        'emergency_contact_relationship': _individualLearnerData.selectedEmergencyRelationship ?? '',
+        'emergency_contact_name':
+            _individualLearnerData.emergencyNameController.text.trim(),
+        'emergency_contact_phone':
+            _individualLearnerData.emergencyPhoneController.text.trim(),
+        'emergency_contact_relationship':
+            _individualLearnerData.selectedEmergencyRelationship ?? '',
 
         // ===== SETA COMPLIANCE FIELDS (Required for Learnerships) =====
         'race': _individualLearnerData.selectedRace ?? '',
         'disability': _individualLearnerData.selectedDisability ?? '',
         'nationality': _individualLearnerData.selectedNationality ?? 'ZA',
-        'highest_qualification': _individualLearnerData.highestQualificationController.text.trim(),
-        'qualification_institution': _individualLearnerData.qualificationInstitutionController.text.trim(),
-        'qualification_year': _individualLearnerData.qualificationYearController.text.trim(),
+        'highest_qualification':
+            _individualLearnerData.highestQualificationController.text.trim(),
+        'qualification_institution': _individualLearnerData
+            .qualificationInstitutionController.text
+            .trim(),
+        'qualification_year':
+            _individualLearnerData.qualificationYearController.text.trim(),
         'employer': _individualLearnerData.employerController.text.trim(),
         'job_title': _individualLearnerData.jobTitleController.text.trim(),
-        'employment_status': _individualLearnerData.employmentStatusController.text.trim(),
-        'monthly_income': _individualLearnerData.monthlyIncomeController.text.trim(),
+        'employment_status':
+            _individualLearnerData.employmentStatusController.text.trim(),
+        'monthly_income':
+            _individualLearnerData.monthlyIncomeController.text.trim(),
         'existing_skills': _individualLearnerData.skillsController.text.trim(),
 
         // ===== NEXT OF KIN (Separate from Emergency Contact) =====
-        'next_of_kin_name': _individualLearnerData.nextOfKinNameController.text.trim(),
-        'next_of_kin_phone': _individualLearnerData.nextOfKinPhoneController.text.trim(),
-        'next_of_kin_relationship': _individualLearnerData.selectedNextOfKinRelationship ?? '',
-        'next_of_kin_email': _individualLearnerData.nextOfKinEmailController.text.trim(),
-        'next_of_kin_address': _individualLearnerData.nextOfKinAddressController.text.trim(),
+        'next_of_kin_name':
+            _individualLearnerData.nextOfKinNameController.text.trim(),
+        'next_of_kin_phone':
+            _individualLearnerData.nextOfKinPhoneController.text.trim(),
+        'next_of_kin_relationship':
+            _individualLearnerData.selectedNextOfKinRelationship ?? '',
+        'next_of_kin_email':
+            _individualLearnerData.nextOfKinEmailController.text.trim(),
+        'next_of_kin_address':
+            _individualLearnerData.nextOfKinAddressController.text.trim(),
 
         // ===== MEDICAL & ACCESSIBILITY =====
-        'medical_conditions': _individualLearnerData.medicalConditionsController.text.trim(),
+        'medical_conditions':
+            _individualLearnerData.medicalConditionsController.text.trim(),
         'allergies': _individualLearnerData.allergiesController.text.trim(),
         'medications': _individualLearnerData.medicationsController.text.trim(),
-        'accessibility_needs': _individualLearnerData.accessibilityController.text.trim(),
-        'dietary_requirements': _individualLearnerData.dietaryController.text.trim(),
+        'accessibility_needs':
+            _individualLearnerData.accessibilityController.text.trim(),
+        'dietary_requirements':
+            _individualLearnerData.dietaryController.text.trim(),
 
         // ===== LEARNING SUPPORT =====
-        'requires_learning_support': _individualLearnerData.requiresLearningSupport ?? '',
-        'learning_support_details': _individualLearnerData.learningSupportDetailsController.text.trim(),
-        'has_previous_learnership_experience': _individualLearnerData.hasPreviousLearnershipExperience ?? '',
-        'previous_learnership_details': _individualLearnerData.previousLearnershipDetailsController.text.trim(),
+        'requires_learning_support':
+            _individualLearnerData.requiresLearningSupport ?? '',
+        'learning_support_details':
+            _individualLearnerData.learningSupportDetailsController.text.trim(),
+        'has_previous_learnership_experience':
+            _individualLearnerData.hasPreviousLearnershipExperience ?? '',
+        'previous_learnership_details': _individualLearnerData
+            .previousLearnershipDetailsController.text
+            .trim(),
 
         // ===== DOCUMENTATION CHECKLIST =====
         'has_id_copy': _individualLearnerData.hasIDCopy == 'Yes',
-        'has_qualification_certificates': _individualLearnerData.hasQualificationCertificates == 'Yes',
-        'has_proof_of_residence': _individualLearnerData.hasProofOfResidence == 'Yes',
+        'has_qualification_certificates':
+            _individualLearnerData.hasQualificationCertificates == 'Yes',
+        'has_proof_of_residence':
+            _individualLearnerData.hasProofOfResidence == 'Yes',
         'has_cv': _individualLearnerData.hasCV == 'Yes',
-        'has_motivational_letter': _individualLearnerData.hasMotivationalLetter == 'Yes',
+        'has_motivational_letter':
+            _individualLearnerData.hasMotivationalLetter == 'Yes',
 
         // ===== PAYMENT & FUNDING =====
         'funding_source': _individualLearnerData.fundingSource ?? 'self_funded',
-        'company_vat_number': _individualLearnerData.companyVATController.text.trim(),
-        'purchase_order_number': _individualLearnerData.purchaseOrderNumberController.text.trim(),
+        'company_vat_number':
+            _individualLearnerData.companyVATController.text.trim(),
+        'purchase_order_number':
+            _individualLearnerData.purchaseOrderNumberController.text.trim(),
         if (_activeCoupon != null) ...{
           'coupon_code': _activeCoupon!.code,
           'coupon_id': _activeCoupon!.couponId,
@@ -2628,20 +2798,29 @@ class _MultiStepLearnershipEnrollmentModalState
         // ===== DEBIT ORDER BANKING DETAILS =====
         'requires_debit_order': _individualLearnerData.requiresDebitOrder ?? '',
         'bank_name': _individualLearnerData.bankNameController.text.trim(),
-        'bank_account_number': _individualLearnerData.bankAccountNumberController.text.trim(),
-        'bank_branch_code': _individualLearnerData.bankBranchCodeController.text.trim(),
-        'bank_account_type': _individualLearnerData.bankAccountTypeController.text.trim(),
-        'bank_account_holder_name': _individualLearnerData.bankAccountHolderNameController.text.trim(),
+        'bank_account_number':
+            _individualLearnerData.bankAccountNumberController.text.trim(),
+        'bank_branch_code':
+            _individualLearnerData.bankBranchCodeController.text.trim(),
+        'bank_account_type':
+            _individualLearnerData.bankAccountTypeController.text.trim(),
+        'bank_account_holder_name':
+            _individualLearnerData.bankAccountHolderNameController.text.trim(),
 
         // ===== LEGAL DECLARATIONS =====
         'terms_accepted': _individualLearnerData.termsAccepted,
-        'data_protection_accepted': _individualLearnerData.dataProtectionAccepted,
-        'certification_declaration_accepted': _individualLearnerData.certificationDeclarationAccepted,
-        'seta_declaration_accepted': _individualLearnerData.setaDeclarationAccepted,
+        'data_protection_accepted':
+            _individualLearnerData.dataProtectionAccepted,
+        'certification_declaration_accepted':
+            _individualLearnerData.certificationDeclarationAccepted,
+        'seta_declaration_accepted':
+            _individualLearnerData.setaDeclarationAccepted,
 
         // ===== ADDITIONAL INFORMATION =====
-        'referral_source': _individualLearnerData.referralSourceController.text.trim(),
-        'additional_notes': _individualLearnerData.additionalNotesController.text.trim(),
+        'referral_source':
+            _individualLearnerData.referralSourceController.text.trim(),
+        'additional_notes':
+            _individualLearnerData.additionalNotesController.text.trim(),
 
         // Prerequisites evidence
         'evidence': evidenceData,
@@ -2718,14 +2897,15 @@ class LearnerFormData {
   final emailController = TextEditingController();
   final phoneController = TextEditingController();
   final idNumberController = TextEditingController();
-  final idTypeController = TextEditingController(); // ID/Passport/Asylum/Refugee
+  final idTypeController =
+      TextEditingController(); // ID/Passport/Asylum/Refugee
   final dobController = TextEditingController();
   DateTime? selectedDob; // For date picker
   String? selectedGender;
   String? selectedRace; // For employment equity
   String? selectedDisability; // Yes/No
   String? selectedNationality;
-  
+
   // ===== PHYSICAL ADDRESS =====
   final addressController = TextEditingController();
   final suburbController = TextEditingController();
@@ -2738,17 +2918,19 @@ class LearnerFormData {
   final postalSuburbController = TextEditingController();
   final postalPostalCodeController = TextEditingController();
   bool sameAsPhysical = true;
-  
+
   // ===== ACADEMIC INFORMATION =====
   final highestQualificationController = TextEditingController();
   final qualificationInstitutionController = TextEditingController();
   final qualificationYearController = TextEditingController();
   String? selectedEducationLevel;
   final occupationController = TextEditingController();
-  final institutionController = TextEditingController(); // For current institution
+  final institutionController =
+      TextEditingController(); // For current institution
   final employerController = TextEditingController();
   final jobTitleController = TextEditingController();
-  final employmentStatusController = TextEditingController(); // Employed/Unemployed/Student
+  final employmentStatusController =
+      TextEditingController(); // Employed/Unemployed/Student
   final monthlyIncomeController = TextEditingController(); // For SETA reporting
   final skillsController = TextEditingController(); // Existing skills
 
@@ -2778,39 +2960,41 @@ class LearnerFormData {
   final learningSupportDetailsController = TextEditingController();
   String? hasPreviousLearnershipExperience; // Yes/No
   final previousLearnershipDetailsController = TextEditingController();
-  
+
   // ===== ADDITIONAL NOTES =====
   final notesController = TextEditingController();
-  
+
   // ===== DOCUMENTATION =====
   String? hasIDCopy; // Checkbox
   String? hasQualificationCertificates; // Checkbox
   String? hasProofOfResidence; // Checkbox
   String? hasCV; // Checkbox
   String? hasMotivationalLetter; // Checkbox
-  
+
   // ===== PAYMENT & FUNDING =====
   String? fundingSource; // Self-funded/Company-funded/SETA/NSFAS/Other
   final companyNameController = TextEditingController(); // If company-funded
   final companyRegistrationController = TextEditingController();
   final companyVATController = TextEditingController();
-  final purchaseOrderNumberController = TextEditingController(); // If company-funded
+  final purchaseOrderNumberController =
+      TextEditingController(); // If company-funded
   String? requiresDebitOrder; // Yes/No
   final bankNameController = TextEditingController();
   final bankAccountNumberController = TextEditingController();
   final bankBranchCodeController = TextEditingController();
   final bankAccountTypeController = TextEditingController(); // Savings/Cheque
   final bankAccountHolderNameController = TextEditingController();
-  
+
   // ===== DECLARATIONS =====
   bool termsAccepted = false;
   bool dataProtectionAccepted = false;
   bool certificationDeclarationAccepted = false;
   bool setaDeclarationAccepted = false; // For SETA-funded learnerships
-  
+
   // ===== ADDITIONAL =====
   final additionalNotesController = TextEditingController();
-  final referralSourceController = TextEditingController(); // How did you hear about us?
+  final referralSourceController =
+      TextEditingController(); // How did you hear about us?
 
   // ===== OTP VERIFICATION =====
   bool emailVerified = false;
@@ -2818,7 +3002,8 @@ class LearnerFormData {
 
   bool validate() {
     // Personal Details (required — rendered in form)
-    if (firstNameController.text.isEmpty || lastNameController.text.isEmpty ||
+    if (firstNameController.text.isEmpty ||
+        lastNameController.text.isEmpty ||
         emailController.text.isEmpty ||
         phoneController.text.isEmpty ||
         idNumberController.text.isEmpty ||
@@ -2835,8 +3020,7 @@ class LearnerFormData {
     }
 
     // Professional (required — rendered in form)
-    if (selectedEducationLevel == null ||
-        occupationController.text.isEmpty) {
+    if (selectedEducationLevel == null || occupationController.text.isEmpty) {
       return false;
     }
 
@@ -2907,7 +3091,7 @@ class LearnerFormData {
     // Learning Support
     learningSupportDetailsController.dispose();
     previousLearnershipDetailsController.dispose();
-    
+
     // Additional Notes
     notesController.dispose();
 
@@ -2978,28 +3162,28 @@ class LearnerInformationForm extends StatefulWidget {
 
 class _LearnerInformationFormState extends State<LearnerInformationForm> {
   bool _companyLocationApplied = false;
-  
+
   @override
   void initState() {
     super.initState();
-    
+
     // Auto-fill location from company if provided
     if (widget.companyLocation != null && !_companyLocationApplied) {
       _applyCompanyLocation();
     }
   }
-  
+
   void _applyCompanyLocation() {
     final companyLoc = widget.companyLocation;
     if (companyLoc == null) return;
-    
+
     setState(() {
       // Apply country, state, city from company location
       final countryId = companyLoc['country_id'] as int?;
       final stateId = companyLoc['state_id'] as int?;
       final cityId = companyLoc['city_id'] as int?;
       final countryCode = companyLoc['country_code'] as String?;
-      
+
       if (countryId != null) {
         widget.learnerData.selectedCountry = location_models.Country(
           id: countryId,
@@ -3021,17 +3205,17 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           stateId: stateId!,
         );
       }
-      
+
       // Update phone ISO code based on company's country
       if (countryCode != null && countryCode.isNotEmpty) {
         widget.learnerData.phoneIsoCode = countryCode;
         widget.learnerData.emergencyPhoneIsoCode = countryCode;
       }
-      
+
       _companyLocationApplied = true;
     });
   }
-  
+
   @override
   Widget build(BuildContext context) {
     final learnerData = widget.learnerData;
@@ -3078,7 +3262,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
         ContactOtpField(
           contactController: learnerData.emailController,
           contactType: 'email',
-          onVerifiedChanged: (verified) => setState(() => learnerData.emailVerified = verified),
+          onVerifiedChanged: (verified) =>
+              setState(() => learnerData.emailVerified = verified),
         ),
         const SizedBox(height: 12),
         _buildPhoneField(
@@ -3093,200 +3278,204 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
         ContactOtpField(
           contactController: learnerData.phoneController,
           contactType: 'phone',
-          phoneDialCode: AfricanPhoneValidator.getInfoForCountry(learnerData.phoneIsoCode)?.countryCode,
-          onVerifiedChanged: (verified) => setState(() => learnerData.phoneVerified = verified),
+          phoneDialCode:
+              AfricanPhoneValidator.getInfoForCountry(learnerData.phoneIsoCode)
+                  ?.countryCode,
+          onVerifiedChanged: (verified) =>
+              setState(() => learnerData.phoneVerified = verified),
         ),
         if (learnerData.emailVerified && learnerData.phoneVerified) ...[
-        const SizedBox(height: 12),
-        _buildTextField(
-          controller: learnerData.idNumberController,
-          label: 'ID / Passport Number *',
-          icon: Icons.badge_outlined,
-          colors: colors,
-          required: true,
-        ),
-        const SizedBox(height: 12),
-        _buildDatePickerField(
-          controller: learnerData.dobController,
-          label: 'Date of Birth *',
-          icon: Icons.calendar_today_outlined,
-          hint: 'Select your date of birth',
-          colors: colors,
-          onDateSelected: (DateTime picked) {
-            setState(() {
-              learnerData.selectedDob = picked;
-            });
-          },
-          selectedDate: learnerData.selectedDob,
-        ),
-        const SizedBox(height: 12),
-        _buildDropdownField(
-          value: learnerData.selectedGender,
-          label: 'Gender *',
-          icon: Icons.wc_outlined,
-          items: ['Male', 'Female', 'Other', 'Prefer not to say'],
-          onChanged: (value) {
-            setState(() {
-              learnerData.selectedGender = value;
-            });
-          },
-          colors: colors,
-        ),
-        const SizedBox(height: 24),
-        _buildSectionHeader('Address Information', Icons.location_on, colors),
-        const SizedBox(height: 16),
-        _buildTextField(
-          controller: learnerData.addressController,
-          label: 'Physical Address *',
-          icon: Icons.home_outlined,
-          maxLines: 2,
-          colors: colors,
-          required: true,
-        ),
-        const SizedBox(height: 12),
-        BlocProvider(
-          create: (context) => LocationBloc(),
-          child: CascadingLocationDropdowns(
-            key: ObjectKey(learnerData),
-            isRequired: true,
-            initialCountry: learnerData.selectedCountry,
-            initialState: learnerData.selectedState,
-            initialCity: learnerData.selectedCity,
-            onLocationChanged: (country, state, city) {
+          const SizedBox(height: 12),
+          _buildTextField(
+            controller: learnerData.idNumberController,
+            label: 'ID / Passport Number *',
+            icon: Icons.badge_outlined,
+            colors: colors,
+            required: true,
+          ),
+          const SizedBox(height: 12),
+          _buildDatePickerField(
+            controller: learnerData.dobController,
+            label: 'Date of Birth *',
+            icon: Icons.calendar_today_outlined,
+            hint: 'Select your date of birth',
+            colors: colors,
+            onDateSelected: (DateTime picked) {
               setState(() {
-                learnerData.selectedCountry = country;
-                learnerData.selectedState = state;
-                learnerData.selectedCity = city;
-                if (country != null) {
-                  learnerData.phoneIsoCode = country.code;
-                  learnerData.emergencyPhoneIsoCode = country.code;
-                }
+                learnerData.selectedDob = picked;
               });
             },
+            selectedDate: learnerData.selectedDob,
           ),
-        ),
-        const SizedBox(height: 12),
-        _buildTextField(
-          controller: learnerData.postalCodeController,
-          label: 'Postal Code *',
-          icon: Icons.markunread_mailbox_outlined,
-          colors: colors,
-          required: true,
-        ),
-        const SizedBox(height: 24),
-        _buildSectionHeader('Professional Information', Icons.work, colors),
-        const SizedBox(height: 16),
-        _buildTextField(
-          controller: learnerData.occupationController,
-          label: 'Current Occupation *',
-          icon: Icons.work_outline,
-          colors: colors,
-          required: true,
-        ),
-        const SizedBox(height: 12),
-        _buildDropdownField(
-          value: learnerData.selectedEducationLevel,
-          label: 'Education Level *',
-          icon: Icons.school_outlined,
-          items: [
-            'High School',
-            'Some College',
-            'Associate Degree',
-            'Bachelor\'s Degree',
-            'Master\'s Degree',
-            'Doctorate',
-            'Other',
-          ],
-          onChanged: (value) {
-            setState(() {
-              learnerData.selectedEducationLevel = value;
-            });
-          },
-          colors: colors,
-        ),
-        const SizedBox(height: 12),
-        _buildTextField(
-          controller: learnerData.institutionController,
-          label: 'Institution/Company *',
-          icon: Icons.business_outlined,
-          colors: colors,
-        ),
-        const SizedBox(height: 24),
-        _buildSectionHeader('Emergency Contact', Icons.emergency, colors),
-        const SizedBox(height: 16),
-        _buildTextField(
-          controller: learnerData.emergencyNameController,
-          label: 'Emergency Contact Name *',
-          icon: Icons.person_outline,
-          colors: colors,
-          required: true,
-        ),
-        const SizedBox(height: 12),
-        _buildPhoneField(
-          controller: learnerData.emergencyPhoneController,
-          label: 'Emergency Contact Phone *',
-          currentIso: learnerData.emergencyPhoneIsoCode,
-          onIsoChanged: (String newIso) {
-            setState(() => learnerData.emergencyPhoneIsoCode = newIso);
-          },
-          colors: colors,
-        ),
-        const SizedBox(height: 12),
-        _buildDropdownField(
-          value: learnerData.selectedEmergencyRelationship,
-          label: 'Relationship to Emergency Contact *',
-          icon: Icons.family_restroom_outlined,
-          items: ['Parent', 'Spouse', 'Sibling', 'Friend', 'Other'],
-          onChanged: (value) {
-            setState(() {
-              learnerData.selectedEmergencyRelationship = value;
-            });
-          },
-          colors: colors,
-        ),
-        const SizedBox(height: 24),
-        _buildSectionHeader('Additional Information (Optional)', Icons.info_outline, colors),
-        const SizedBox(height: 16),
-        _buildTextField(
-          controller: learnerData.dietaryController,
-          label: 'Dietary Requirements',
-          icon: Icons.restaurant_outlined,
-          maxLines: 2,
-          colors: colors,
-        ),
-        const SizedBox(height: 12),
-        _buildTextField(
-          controller: learnerData.accessibilityController,
-          label: 'Accessibility Needs',
-          icon: Icons.accessible_outlined,
-          maxLines: 2,
-          colors: colors,
-        ),
-        const SizedBox(height: 12),
-        _buildTextField(
-          controller: learnerData.notesController,
-          label: 'Additional Notes',
-          icon: Icons.note_outlined,
-          maxLines: 3,
-          colors: colors,
-        ),
-        const SizedBox(height: 24),
-        CheckboxListTile(
-          value: learnerData.termsAccepted,
-          onChanged: (value) {
-            setState(() {
-              learnerData.termsAccepted = value ?? false;
-            });
-          },
-          title: const Text('I accept the terms and conditions *'),
-          subtitle: Text(
-            'Required to complete enrollment',
-            style: theme.textTheme.bodySmall,
+          const SizedBox(height: 12),
+          _buildDropdownField(
+            value: learnerData.selectedGender,
+            label: 'Gender *',
+            icon: Icons.wc_outlined,
+            items: ['Male', 'Female', 'Other', 'Prefer not to say'],
+            onChanged: (value) {
+              setState(() {
+                learnerData.selectedGender = value;
+              });
+            },
+            colors: colors,
           ),
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
-          activeColor: colors.primary,
-        ),
+          const SizedBox(height: 24),
+          _buildSectionHeader('Address Information', Icons.location_on, colors),
+          const SizedBox(height: 16),
+          _buildTextField(
+            controller: learnerData.addressController,
+            label: 'Physical Address *',
+            icon: Icons.home_outlined,
+            maxLines: 2,
+            colors: colors,
+            required: true,
+          ),
+          const SizedBox(height: 12),
+          BlocProvider(
+            create: (context) => LocationBloc(),
+            child: CascadingLocationDropdowns(
+              key: ObjectKey(learnerData),
+              isRequired: true,
+              initialCountry: learnerData.selectedCountry,
+              initialState: learnerData.selectedState,
+              initialCity: learnerData.selectedCity,
+              onLocationChanged: (country, state, city) {
+                setState(() {
+                  learnerData.selectedCountry = country;
+                  learnerData.selectedState = state;
+                  learnerData.selectedCity = city;
+                  if (country != null) {
+                    learnerData.phoneIsoCode = country.code;
+                    learnerData.emergencyPhoneIsoCode = country.code;
+                  }
+                });
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildTextField(
+            controller: learnerData.postalCodeController,
+            label: 'Postal Code *',
+            icon: Icons.markunread_mailbox_outlined,
+            colors: colors,
+            required: true,
+          ),
+          const SizedBox(height: 24),
+          _buildSectionHeader('Professional Information', Icons.work, colors),
+          const SizedBox(height: 16),
+          _buildTextField(
+            controller: learnerData.occupationController,
+            label: 'Current Occupation *',
+            icon: Icons.work_outline,
+            colors: colors,
+            required: true,
+          ),
+          const SizedBox(height: 12),
+          _buildDropdownField(
+            value: learnerData.selectedEducationLevel,
+            label: 'Education Level *',
+            icon: Icons.school_outlined,
+            items: [
+              'High School',
+              'Some College',
+              'Associate Degree',
+              'Bachelor\'s Degree',
+              'Master\'s Degree',
+              'Doctorate',
+              'Other',
+            ],
+            onChanged: (value) {
+              setState(() {
+                learnerData.selectedEducationLevel = value;
+              });
+            },
+            colors: colors,
+          ),
+          const SizedBox(height: 12),
+          _buildTextField(
+            controller: learnerData.institutionController,
+            label: 'Institution/Company *',
+            icon: Icons.business_outlined,
+            colors: colors,
+          ),
+          const SizedBox(height: 24),
+          _buildSectionHeader('Emergency Contact', Icons.emergency, colors),
+          const SizedBox(height: 16),
+          _buildTextField(
+            controller: learnerData.emergencyNameController,
+            label: 'Emergency Contact Name *',
+            icon: Icons.person_outline,
+            colors: colors,
+            required: true,
+          ),
+          const SizedBox(height: 12),
+          _buildPhoneField(
+            controller: learnerData.emergencyPhoneController,
+            label: 'Emergency Contact Phone *',
+            currentIso: learnerData.emergencyPhoneIsoCode,
+            onIsoChanged: (String newIso) {
+              setState(() => learnerData.emergencyPhoneIsoCode = newIso);
+            },
+            colors: colors,
+          ),
+          const SizedBox(height: 12),
+          _buildDropdownField(
+            value: learnerData.selectedEmergencyRelationship,
+            label: 'Relationship to Emergency Contact *',
+            icon: Icons.family_restroom_outlined,
+            items: ['Parent', 'Spouse', 'Sibling', 'Friend', 'Other'],
+            onChanged: (value) {
+              setState(() {
+                learnerData.selectedEmergencyRelationship = value;
+              });
+            },
+            colors: colors,
+          ),
+          const SizedBox(height: 24),
+          _buildSectionHeader(
+              'Additional Information (Optional)', Icons.info_outline, colors),
+          const SizedBox(height: 16),
+          _buildTextField(
+            controller: learnerData.dietaryController,
+            label: 'Dietary Requirements',
+            icon: Icons.restaurant_outlined,
+            maxLines: 2,
+            colors: colors,
+          ),
+          const SizedBox(height: 12),
+          _buildTextField(
+            controller: learnerData.accessibilityController,
+            label: 'Accessibility Needs',
+            icon: Icons.accessible_outlined,
+            maxLines: 2,
+            colors: colors,
+          ),
+          const SizedBox(height: 12),
+          _buildTextField(
+            controller: learnerData.notesController,
+            label: 'Additional Notes',
+            icon: Icons.note_outlined,
+            maxLines: 3,
+            colors: colors,
+          ),
+          const SizedBox(height: 24),
+          CheckboxListTile(
+            value: learnerData.termsAccepted,
+            onChanged: (value) {
+              setState(() {
+                learnerData.termsAccepted = value ?? false;
+              });
+            },
+            title: const Text('I accept the terms and conditions *'),
+            subtitle: Text(
+              'Required to complete enrollment',
+              style: theme.textTheme.bodySmall,
+            ),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            activeColor: colors.primary,
+          ),
         ] else ...[
           _buildContactsLockedNotice(colors, learnerData),
         ],
@@ -3294,7 +3483,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
     );
   }
 
-  Widget _buildContactsLockedNotice(ColorScheme colors, LearnerFormData learnerData) {
+  Widget _buildContactsLockedNotice(
+      ColorScheme colors, LearnerFormData learnerData) {
     final emailDone = learnerData.emailVerified;
     final phoneDone = learnerData.phoneVerified;
     return Container(
@@ -3315,15 +3505,18 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
               children: [
                 Text(
                   'Verify your contact details to continue',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: colors.onSurface),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600, color: colors.onSurface),
                 ),
                 const SizedBox(height: 4),
                 if (!emailDone)
                   Text('• Email address not yet verified',
-                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                      style: TextStyle(
+                          fontSize: 12, color: colors.onSurfaceVariant)),
                 if (!phoneDone)
                   Text('• Phone number not yet verified',
-                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                      style: TextStyle(
+                          fontSize: 12, color: colors.onSurfaceVariant)),
               ],
             ),
           ),
@@ -3339,7 +3532,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
     required Function(String) onIsoChanged,
     required ColorScheme colors,
   }) {
-    final validatorCountries = AfricanPhoneValidator.africanPhoneInfo.keys.toList();
+    final validatorCountries =
+        AfricanPhoneValidator.africanPhoneInfo.keys.toList();
     final info = AfricanPhoneValidator.getInfoForCountry(currentIso);
 
     return Row(
@@ -3358,7 +3552,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
               isExpanded: true,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               items: validatorCountries.map((iso) {
-                final countryInfo = AfricanPhoneValidator.getInfoForCountry(iso);
+                final countryInfo =
+                    AfricanPhoneValidator.getInfoForCountry(iso);
                 return DropdownMenuItem<String>(
                   value: iso,
                   child: Row(
@@ -3366,7 +3561,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
                       Image.network(
                         'https://flagcdn.com/w20/${iso.toLowerCase()}.png',
                         width: 20,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.flag, size: 20),
+                        errorBuilder: (_, __, ___) =>
+                            const Icon(Icons.flag, size: 20),
                       ),
                       const SizedBox(width: 8),
                       Text(countryInfo?.countryCode ?? ''),
@@ -3398,7 +3594,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
             maxLength: info?.maxDigits,
             validator: (value) {
               if (value == null || value.isEmpty) return 'Required';
-              final phoneInfo = AfricanPhoneValidator.getInfoForCountry(currentIso);
+              final phoneInfo =
+                  AfricanPhoneValidator.getInfoForCountry(currentIso);
               if (phoneInfo != null) {
                 final digits = value.replaceAll(RegExp(r'\D'), '');
                 if (digits.length < phoneInfo.minDigits) {
@@ -3443,7 +3640,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
     required ColorScheme colors,
     bool required = false,
   }) {
-    final isRequiredAndEmpty = required && widget.showErrors && controller.text.trim().isEmpty;
+    final isRequiredAndEmpty =
+        required && widget.showErrors && controller.text.trim().isEmpty;
     return TextField(
       controller: controller,
       decoration: InputDecoration(
@@ -3520,7 +3718,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
           onPressed: () async {
             final DateTime? picked = await showDatePicker(
               context: context,
-              initialDate: selectedDate ?? DateTime.now().subtract(const Duration(days: 365 * 25)),
+              initialDate: selectedDate ??
+                  DateTime.now().subtract(const Duration(days: 365 * 25)),
               firstDate: DateTime(1900),
               lastDate: DateTime.now(),
               helpText: 'Select Date of Birth',
@@ -3537,7 +3736,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
               if (age < 16) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('You must be at least 16 years old to enroll'),
+                    content:
+                        Text('You must be at least 16 years old to enroll'),
                     backgroundColor: Colors.orange,
                   ),
                 );
@@ -3549,7 +3749,8 @@ class _LearnerInformationFormState extends State<LearnerInformationForm> {
       onTap: () async {
         final DateTime? picked = await showDatePicker(
           context: context,
-          initialDate: selectedDate ?? DateTime.now().subtract(const Duration(days: 365 * 25)),
+          initialDate: selectedDate ??
+              DateTime.now().subtract(const Duration(days: 365 * 25)),
           firstDate: DateTime(1900),
           lastDate: DateTime.now(),
           helpText: 'Select Date of Birth',

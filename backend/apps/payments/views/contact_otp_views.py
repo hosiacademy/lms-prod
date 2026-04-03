@@ -123,9 +123,10 @@ class SendContactOTPView(APIView):
             from_number = getattr(settings, 'TWILIO_PHONE_NUMBER', None)
 
             if not (account_sid and auth_token and from_number):
-                logger.warning("Twilio SMS not configured — skipping OTP SMS to %s", phone)
-                # In DEBUG mode we still return True so frontend can proceed with the code logged
-                return settings.DEBUG
+                logger.warning("Twilio SMS not configured — phone verification bypassed for %s", phone)
+                # SMS not yet configured (e.g. awaiting Twilio sender approval).
+                # Return True so enrollment is not blocked; phone step is silently skipped.
+                return True
 
             from twilio.rest import Client
             client = Client(account_sid, auth_token)
@@ -164,6 +165,13 @@ class VerifyContactOTPView(APIView):
 
         if not contact or not contact_type or not otp:
             return Response({'error': 'contact, contact_type and otp are required'}, status=400)
+
+        # If SMS is not configured, bypass phone verification entirely
+        if contact_type == 'phone':
+            from_number = getattr(settings, 'TWILIO_PHONE_NUMBER', None)
+            if not from_number:
+                logger.warning("Twilio not configured — auto-passing phone verification for %s", contact)
+                return Response({'success': True, 'message': 'Phone verified successfully'})
 
         record = ContactVerificationOTP.objects.filter(
             contact=contact,

@@ -41,7 +41,8 @@ class MultiStepEnrollmentModal extends StatefulWidget {
   }) : assert(masterclass != null || courses != null,
             'Either masterclass or courses must be provided');
 
-  final bool allowPrefill; // NEW: If false, no pre-population from profile (for onboarding enrollments)
+  final bool
+      allowPrefill; // NEW: If false, no pre-population from profile (for onboarding enrollments)
 
   @override
   State<MultiStepEnrollmentModal> createState() =>
@@ -54,7 +55,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   bool _isCorporate = false;
   bool _isOnline = false;
   bool _isProcessing = false;
-  Promotion? _activePromo;  // Applied promo — persists through all payment steps
+  Promotion? _activePromo; // Applied promo — persists through all payment steps
   CouponValidation? _activeCoupon; // Applied coupon code
   bool _isCouponValidating = false;
   String? _couponError;
@@ -62,8 +63,11 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
   String get _enrollmentType {
     if (widget.masterclass != null) return 'masterclass';
-    if (widget.industry != null && widget.industry != 'all') return 'industry_training';
-    if (widget.courses?.length == 1 && widget.courses!.first.courseType == 'industry_training') return 'industry_training';
+    if (widget.industry != null && widget.industry != 'all')
+      return 'industry_training';
+    if (widget.courses?.length == 1 &&
+        widget.courses!.first.courseType == 'industry_training')
+      return 'industry_training';
     return 'custom_selection';
   }
 
@@ -129,8 +133,10 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     }
 
     // Auto-apply AICERTS10 for AICERTS / Custom / Industry enrollments
-    if (_enrollmentType == 'custom_selection' || _enrollmentType == 'industry_training') {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _autoApplyCoupon('AICERTS10'));
+    if (_enrollmentType == 'custom_selection' ||
+        _enrollmentType == 'industry_training') {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _autoApplyCoupon('AICERTS10'));
     }
   }
 
@@ -146,7 +152,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
           'country': CurrencyService.instance.countryCode ?? 'ZA',
         },
       );
-      final validation = CouponValidation.fromJson(response.data as Map<String, dynamic>);
+      final validation =
+          CouponValidation.fromJson(response.data as Map<String, dynamic>);
       if (validation.valid && mounted) {
         setState(() {
           _activeCoupon = validation;
@@ -183,9 +190,11 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         _fillString(l.institutionController, p['qualification_institution']);
         _fillString(l.emergencyNameController, p['emergency_contact_name']);
         _fillString(l.emergencyPhoneController, p['emergency_contact_phone']);
-        if ((p['gender'] as String? ?? '').isNotEmpty) l.selectedGender = p['gender'] as String;
+        if ((p['gender'] as String? ?? '').isNotEmpty)
+          l.selectedGender = p['gender'] as String;
         if ((p['emergency_contact_relationship'] as String? ?? '').isNotEmpty)
-          l.selectedEmergencyRelationship = p['emergency_contact_relationship'] as String;
+          l.selectedEmergencyRelationship =
+              p['emergency_contact_relationship'] as String;
         if ((p['highest_qualification'] as String? ?? '').isNotEmpty)
           l.selectedEducationLevel = p['highest_qualification'] as String;
 
@@ -198,15 +207,18 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         final cityName = p['city_name'] as String? ?? '';
 
         if (countryId != null && countryId > 0) {
-          l.selectedCountry = location_models.Country(id: countryId, name: countryName, code: '');
+          l.selectedCountry = location_models.Country(
+              id: countryId, name: countryName, code: '');
           context.read<LocationBloc>().add(SelectCountry(l.selectedCountry!));
         }
         if (stateId != null && stateId > 0 && countryId != null) {
-          l.selectedState = location_models.State(id: stateId, name: stateName, countryId: countryId);
+          l.selectedState = location_models.State(
+              id: stateId, name: stateName, countryId: countryId);
           context.read<LocationBloc>().add(SelectState(l.selectedState!));
         }
         if (cityId != null && cityId > 0 && stateId != null) {
-          l.selectedCity = location_models.City(id: cityId, name: cityName, stateId: stateId);
+          l.selectedCity = location_models.City(
+              id: cityId, name: cityName, stateId: stateId);
           context.read<LocationBloc>().add(SelectCity(l.selectedCity!));
         }
       }
@@ -303,8 +315,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         try {
           final learner = _learners[_currentLearnerIndex];
           final email = learner.emailController.text.trim().toLowerCase();
-          final isOwnEmail = _prefillEmail != null &&
-              email == _prefillEmail!.toLowerCase();
+          final isOwnEmail =
+              _prefillEmail != null && email == _prefillEmail!.toLowerCase();
           if (!isOwnEmail) {
             final exists = await ApiClient.checkEmailExists(email);
             if (exists) {
@@ -413,7 +425,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       case 2: // Learner details
         final learner = _learners[_currentLearnerIndex];
         if (!learner.validate()) {
-          if (learner.firstNameController.text.trim().isEmpty || learner.lastNameController.text.trim().isEmpty) {
+          if (learner.firstNameController.text.trim().isEmpty ||
+              learner.lastNameController.text.trim().isEmpty) {
             _showError('First and Last Name are required');
           } else if (learner.emailController.text.trim().isEmpty) {
             _showError('Email is required');
@@ -551,7 +564,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             'email': firstLearner.emailController.text.trim(),
             'first_name': firstLearner.firstNameController.text.trim(),
             'last_name': firstLearner.lastNameController.text.trim(),
-            'full_name': '${firstLearner.firstNameController.text.trim()} ${firstLearner.lastNameController.text.trim()}',
+            'full_name':
+                '${firstLearner.firstNameController.text.trim()} ${firstLearner.lastNameController.text.trim()}',
           }
       };
 
@@ -577,7 +591,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       final paymentEmail = _isCorporate
           ? _companyEmailController.text.trim()
           : firstLearner.emailController.text.trim();
-      final displayAmount = CurrencyService.instance.convertFromUSD(finalAmount);
+      final displayAmount =
+          CurrencyService.instance.convertFromUSD(finalAmount);
 
       final paymentToken = await _showOTPDialog(
         email: paymentEmail,
@@ -636,7 +651,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       // When _isOnline = true → use priceOnlineUsd from API
       // When _isOnline = false → use pricePhysicalUsd from API
       final masterclass = widget.masterclass!;
-      
+
       if (_isOnline) {
         // Online mode: use priceOnlineUsd from API
         final onlinePriceUsd = masterclass.priceOnlineUsd;
@@ -664,13 +679,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       }
     }
     // For custom course selection, use AICERTS pricing (online/self-paced only)
-    return widget.courses
-            ?.fold<double>(0.0, (sum, c) {
-              final streamType = c.industry ?? 'professional';
-              return sum + PricingConstants.getAICertsPrice(
+    return widget.courses?.fold<double>(0.0, (sum, c) {
+          final streamType = c.industry ?? 'professional';
+          return sum +
+              PricingConstants.getAICertsPrice(
                 streamType: streamType,
               );
-            }) ??
+        }) ??
         0.0;
   }
 
@@ -678,11 +693,14 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   double get _discountedBaseAmount {
     final base = _baseAmount;
     // Coupon takes priority
-    if (_activeCoupon != null && _activeCoupon!.valid && _activeCoupon!.discountAmount != null) {
+    if (_activeCoupon != null &&
+        _activeCoupon!.valid &&
+        _activeCoupon!.discountAmount != null) {
       return (base - _activeCoupon!.discountAmount!).clamp(0, double.infinity);
     }
     // Fallback: legacy promo
-    if (_activePromo?.discountPercentage != null && _activePromo!.discountPercentage! > 0) {
+    if (_activePromo?.discountPercentage != null &&
+        _activePromo!.discountPercentage! > 0) {
       return base * (1 - _activePromo!.discountPercentage! / 100);
     }
     return base;
@@ -692,7 +710,10 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
   Future<void> _validateCoupon() async {
     final code = _couponController.text.trim().toUpperCase();
     if (code.isEmpty) return;
-    setState(() { _isCouponValidating = true; _couponError = null; });
+    setState(() {
+      _isCouponValidating = true;
+      _couponError = null;
+    });
     try {
       final response = await ApiClient.post(
         '/api/v1/payments/coupons/validate/',
@@ -701,10 +722,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
           'amount': _baseAmount,
           'enrollment_type': _enrollmentType,
           'country': CurrencyService.instance.countryCode ?? 'ZA',
-          'email': _learners.isNotEmpty ? _learners.first.emailController.text.trim() : '',
+          'email': _learners.isNotEmpty
+              ? _learners.first.emailController.text.trim()
+              : '',
         },
       );
-      final validation = CouponValidation.fromJson(response.data as Map<String, dynamic>);
+      final validation =
+          CouponValidation.fromJson(response.data as Map<String, dynamic>);
       setState(() {
         if (validation.valid) {
           _activeCoupon = validation;
@@ -716,7 +740,9 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         }
       });
     } catch (e) {
-      setState(() { _couponError = 'Could not validate coupon. Try again.'; });
+      setState(() {
+        _couponError = 'Could not validate coupon. Try again.';
+      });
     } finally {
       setState(() => _isCouponValidating = false);
     }
@@ -729,7 +755,9 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
   /// Get unit price label showing attendance mode
   String get _unitPriceLabel {
-    return _isOnline ? 'Online Price per Participant' : 'Physical Price per Participant';
+    return _isOnline
+        ? 'Online Price per Participant'
+        : 'Physical Price per Participant';
   }
 
   Future<void> _showPromoSheet() async {
@@ -739,7 +767,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     if (!mounted) return;
     if (promos.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No active promotions available right now.')),
+        const SnackBar(
+            content: Text('No active promotions available right now.')),
       );
       return;
     }
@@ -782,7 +811,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                           : colors.surfaceContainer,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: isSelected ? colors.primary : colors.outlineVariant,
+                        color:
+                            isSelected ? colors.primary : colors.outlineVariant,
                         width: isSelected ? 2 : 1,
                       ),
                     ),
@@ -806,7 +836,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                             children: [
                               Text(p.title,
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w700, fontSize: 15)),
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15)),
                               if (p.discountPercentage != null)
                                 Text(
                                   '${p.discountPercentage!.toStringAsFixed(0)}% off your total',
@@ -817,7 +848,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                                 ),
                               Text(p.description,
                                   style: TextStyle(
-                                      color: colors.onSurface.withValues(alpha: 0.6),
+                                      color: colors.onSurface
+                                          .withValues(alpha: 0.6),
                                       fontSize: 12),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis),
@@ -825,7 +857,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                           ),
                         ),
                         if (isSelected)
-                          Icon(Icons.check_circle_rounded, color: colors.primary),
+                          Icon(Icons.check_circle_rounded,
+                              color: colors.primary),
                       ],
                     ),
                   ),
@@ -851,7 +884,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       return {
         'first_name': learner.firstNameController.text.trim(),
         'last_name': learner.lastNameController.text.trim(),
-        'full_name': '${learner.firstNameController.text.trim()} ${learner.lastNameController.text.trim()}',
+        'full_name':
+            '${learner.firstNameController.text.trim()} ${learner.lastNameController.text.trim()}',
         'email': learner.emailController.text.trim(),
         'phone': AfricanPhoneValidator.formatWithCountryCode(
             learner.phoneController.text.trim(), learner.phoneIsoCode),
@@ -889,7 +923,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
     final baseAmount = _baseAmount;
     final discountAmount = _activeCoupon?.discountAmount ?? 0.0;
-    final discountedBase = (baseAmount - discountAmount).clamp(0.0, double.infinity);
+    final discountedBase =
+        (baseAmount - discountAmount).clamp(0.0, double.infinity);
 
     final data = {
       'quantity': _quantity,
@@ -954,12 +989,21 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
+    final mq = MediaQuery.of(context);
+    final keyboardH = mq.viewInsets.bottom;
+    final sw = mq.size.width;
+    final sh = mq.size.height;
+    final hInset = sw < 380 ? 6.0 : (sw < 600 ? 10.0 : 16.0);
+
     return Dialog(
       backgroundColor: colors.surface,
-      insetPadding: const EdgeInsets.all(16),
+      insetPadding: EdgeInsets.fromLTRB(hInset, 16, hInset, keyboardH + 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800, maxHeight: 800),
+        constraints: BoxConstraints(
+          maxWidth: 800,
+          maxHeight: sh - keyboardH - 40,
+        ),
         child: Container(
           decoration: BoxDecoration(
             color: colors.surface,
@@ -971,12 +1015,17 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             children: [
               _buildHeader(colors),
               Expanded(
-                child: Container(
-                  color: colors.surface,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: _buildStepContent(colors),
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final w = constraints.maxWidth;
+                    final hPad = (w * 0.05).clamp(10.0, 24.0);
+                    return SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 20),
+                      child: _buildStepContent(colors, w),
+                    );
+                  },
                 ),
               ),
               _buildNavigationButtons(colors),
@@ -1024,15 +1073,22 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                           ? 'Enroll in ${widget.masterclass!.title}'
                           : 'Enroll in Course Bundle (${widget.courses!.length} items)',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: (MediaQuery.of(context).size.width * 0.048)
+                            .clamp(14.0, 20.0),
                         fontWeight: FontWeight.bold,
                         color: colors.onSurface,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Step ${_currentStep + 1} of ${steps.length}',
-                      style: TextStyle(fontSize: 14, color: colors.onSurface),
+                      style: TextStyle(
+                        fontSize: (MediaQuery.of(context).size.width * 0.034)
+                            .clamp(11.0, 14.0),
+                        color: colors.onSurface,
+                      ),
                     ),
                   ],
                 ),
@@ -1074,27 +1130,27 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     );
   }
 
-  Widget _buildStepContent(ColorScheme colors) {
+  Widget _buildStepContent(ColorScheme colors, double w) {
     switch (_currentStep) {
       case 0:
-        return Form(key: _formKey0, child: _buildQuantityStep(colors));
+        return Form(key: _formKey0, child: _buildQuantityStep(colors, w));
       case 1:
-        return Form(key: _formKey1, child: _buildEnrollmentTypeStep(colors));
+        return Form(key: _formKey1, child: _buildEnrollmentTypeStep(colors, w));
       case 2:
-        return Form(key: _formKey2, child: _buildLearnerInfoStep(colors));
+        return Form(key: _formKey2, child: _buildLearnerInfoStep(colors, w));
       case 3:
-        return _buildReviewStep(colors);
+        return _buildReviewStep(colors, w);
       default:
         return const SizedBox.shrink();
     }
   }
 
-  Widget _buildQuantityStep(ColorScheme colors) {
+  Widget _buildQuantityStep(ColorScheme colors, double w) {
     final isCustomSelection = widget.courses != null;
     final streamType = widget.masterclass?.streamType ??
-                       (widget.courses?.isNotEmpty == true
-                           ? (widget.courses!.first.industry ?? 'professional')
-                           : 'professional');
+        (widget.courses?.isNotEmpty == true
+            ? (widget.courses!.first.industry ?? 'professional')
+            : 'professional');
     final isTechnical = streamType == 'technical';
 
     // Get prices based on course type
@@ -1106,18 +1162,19 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       onlinePrice = isTechnical
           ? PricingConstants.aicertsTechnical
           : PricingConstants.aicertsProfessional;
-      physicalPrice = onlinePrice; // Same price, but physical option won't be shown
+      physicalPrice =
+          onlinePrice; // Same price, but physical option won't be shown
     } else if (widget.masterclass != null) {
       // Masterclass pricing - use ACTUAL API price from database
       // For $5 masterclass and other special pricing, use the real price from API
-      onlinePrice = widget.masterclass!.priceOnlineUsd ?? 
-                    (isTechnical
-                        ? PricingConstants.masterclassTechnicalOnline
-                        : PricingConstants.masterclassProfessionalOnline);
-      physicalPrice = widget.masterclass!.pricePhysicalUsd ?? 
-                      (isTechnical
-                          ? PricingConstants.masterclassTechnicalPhysical
-                          : PricingConstants.masterclassProfessionalPhysical);
+      onlinePrice = widget.masterclass!.priceOnlineUsd ??
+          (isTechnical
+              ? PricingConstants.masterclassTechnicalOnline
+              : PricingConstants.masterclassProfessionalOnline);
+      physicalPrice = widget.masterclass!.pricePhysicalUsd ??
+          (isTechnical
+              ? PricingConstants.masterclassTechnicalPhysical
+              : PricingConstants.masterclassProfessionalPhysical);
     } else {
       // Fallback to PricingConstants
       onlinePrice = isTechnical
@@ -1127,7 +1184,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
           ? PricingConstants.masterclassTechnicalPhysical
           : PricingConstants.masterclassProfessionalPhysical;
     }
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1140,14 +1197,14 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         // Attendance Mode Selection with Costs
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all((w * 0.054).clamp(12.0, 20.0)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Select Attendance Mode',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: (w * 0.052).clamp(13.0, 18.0),
                     fontWeight: FontWeight.bold,
                     color: colors.onSurface,
                   ),
@@ -1158,7 +1215,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       ? 'Choose how you want to attend this ${isTechnical ? 'Technical' : 'Professional'} course.'
                       : 'Choose how you want to attend this ${isTechnical ? 'Technical' : 'Professional'} masterclass.',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: (w * 0.038).clamp(11.0, 14.0),
                     color: colors.onSurface.withValues(alpha: 0.7),
                   ),
                 ),
@@ -1171,17 +1228,19 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       child: _buildAttendanceModeButton(
                         title: 'Online',
                         icon: Icons.laptop,
-                        subtitle: isCustomSelection 
+                        subtitle: isCustomSelection
                             ? 'Self-paced online learning'
                             : 'Live virtual classes',
                         price: onlinePrice,
                         isSelected: _isOnline,
                         onTap: () => setState(() => _isOnline = true),
                         colors: colors,
+                        w: w,
                       ),
                     ),
                     // Only show Physical option for masterclasses (not custom selection)
-                    if (!isCustomSelection && (widget.masterclass?.hasOnlineOption ?? true)) ...[
+                    if (!isCustomSelection &&
+                        (widget.masterclass?.hasOnlineOption ?? true)) ...[
                       const SizedBox(width: 16),
                       Expanded(
                         child: _buildAttendanceModeButton(
@@ -1192,6 +1251,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                           isSelected: !_isOnline,
                           onTap: () => setState(() => _isOnline = false),
                           colors: colors,
+                          w: w,
                         ),
                       ),
                     ],
@@ -1208,7 +1268,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   decoration: BoxDecoration(
                     color: colors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
+                    border: Border.all(
+                        color: colors.primary.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1246,9 +1307,10 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                             ),
                           ),
                           Text(
-                            CurrencyService.instance.formatUSDAmount(_baseAmount),
+                            CurrencyService.instance
+                                .formatUSDAmount(_baseAmount),
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: (w * 0.05).clamp(12.0, 18.0),
                               fontWeight: FontWeight.bold,
                               color: colors.primary,
                             ),
@@ -1348,7 +1410,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                             height: 16,
                             child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation(Colors.white)),
+                                valueColor:
+                                    AlwaysStoppedAnimation(Colors.white)),
                           )
                         : const Text('Apply',
                             style: TextStyle(
@@ -1373,8 +1436,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
               if (_activeCoupon != null && _activeCoupon!.valid) ...[
                 const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: Colors.green.shade50,
                     borderRadius: BorderRadius.circular(8),
@@ -1401,8 +1464,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                               Text(
                                 'Expires in ${_activeCoupon!.daysRemaining} day(s)',
                                 style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.green.shade600),
+                                    fontSize: 11, color: Colors.green.shade600),
                               ),
                           ],
                         ),
@@ -1420,14 +1482,14 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         // Quantity Selection
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all((w * 0.054).clamp(12.0, 20.0)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Number of Participants',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: (w * 0.052).clamp(13.0, 18.0),
                     fontWeight: FontWeight.bold,
                     color: colors.onSurface,
                   ),
@@ -1445,8 +1507,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     const SizedBox(width: 16),
                     Text(
                       '$_quantity',
-                      style: const TextStyle(
-                        fontSize: 32,
+                      style: TextStyle(
+                        fontSize: (w * 0.09).clamp(20.0, 32.0),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -1467,13 +1529,14 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                             color: colors.onSurface,
                           ),
                         ),
-                        if (_activeCoupon != null || _activePromo?.discountPercentage != null) ...[
+                        if (_activeCoupon != null ||
+                            _activePromo?.discountPercentage != null) ...[
                           // Strikethrough original price
                           Text(
                             CurrencyService.instance
                                 .formatUSDAmount(_baseAmount * _quantity),
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: (w * 0.045).clamp(12.0, 16.0),
                               decoration: TextDecoration.lineThrough,
                               color: colors.onSurface.withValues(alpha: 0.5),
                             ),
@@ -1483,9 +1546,10 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                           CurrencyService.instance
                               .formatUSDAmount(_totalAmount),
                           style: TextStyle(
-                            fontSize: 24,
+                            fontSize: (w * 0.068).clamp(16.0, 24.0),
                             fontWeight: FontWeight.bold,
-                            color: (_activeCoupon != null || _activePromo?.discountPercentage != null)
+                            color: (_activeCoupon != null ||
+                                    _activePromo?.discountPercentage != null)
                                 ? Colors.green.shade700
                                 : colors.onSurface,
                           ),
@@ -1570,7 +1634,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                         Text(
                           CurrencyService.instance.formatUSDAmount(_baseAmount),
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: (w * 0.05).clamp(12.0, 18.0),
                             fontWeight: FontWeight.bold,
                             color: colors.primary,
                           ),
@@ -1586,11 +1650,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     decoration: BoxDecoration(
                       color: colors.primaryContainer.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
+                      border: Border.all(
+                          color: colors.primary.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.info_outline, color: colors.primary, size: 16),
+                        Icon(Icons.info_outline,
+                            color: colors.primary, size: 16),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1621,6 +1687,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     required bool isSelected,
     required VoidCallback onTap,
     required ColorScheme colors,
+    required double w,
   }) {
     return GestureDetector(
       onTap: onTap,
@@ -1649,7 +1716,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   color: isSelected
                       ? colors.primary
                       : colors.onSurface.withValues(alpha: 0.5),
-                  size: 24,
+                  size: (w * 0.065).clamp(18.0, 24.0),
                 ),
                 if (isSelected)
                   Icon(
@@ -1663,7 +1730,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             Text(
               title,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: (w * 0.040).clamp(12.0, 14.0),
                 fontWeight: FontWeight.w600,
                 color: isSelected ? colors.primary : colors.onSurface,
               ),
@@ -1672,17 +1739,23 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             Text(
               subtitle,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: (w * 0.030).clamp(10.0, 11.0),
                 color: colors.onSurface.withValues(alpha: 0.6),
               ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 8),
-            Text(
-              CurrencyService.instance.formatUSDAmount(price),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? colors.primary : colors.onSurface,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                CurrencyService.instance.formatUSDAmount(price),
+                style: TextStyle(
+                  fontSize: (w * 0.05).clamp(13.0, 18.0),
+                  fontWeight: FontWeight.bold,
+                  color: isSelected ? colors.primary : colors.onSurface,
+                ),
               ),
             ),
           ],
@@ -1693,11 +1766,11 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
 
   Widget _buildMasterclassInfoCard(ColorScheme colors) {
     final mc = widget.masterclass;
-    
+
     // Check if this is the $5 masterclass
-    final isFiveDollarMasterclass = mc?.priceOnlineUsd != null && 
+    final isFiveDollarMasterclass = mc?.priceOnlineUsd != null &&
         (mc!.priceOnlineUsd! == 5.0 || mc.priceOnlineUsd! == 5);
-    
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -1730,7 +1803,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 // SPECIAL $5 BADGE
                 if (isFiveDollarMasterclass)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: Colors.amber.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
@@ -1739,7 +1813,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.local_offer_rounded, color: Colors.amber, size: 18),
+                        Icon(Icons.local_offer_rounded,
+                            color: Colors.amber, size: 18),
                         const SizedBox(width: 6),
                         Text(
                           'SPECIAL PRICE',
@@ -1773,15 +1848,20 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Colors.amber.withValues(alpha: 0.2), Colors.orange.withValues(alpha: 0.1)],
+                    colors: [
+                      Colors.amber.withValues(alpha: 0.2),
+                      Colors.orange.withValues(alpha: 0.1)
+                    ],
                   ),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.5), width: 1.5),
+                  border: Border.all(
+                      color: Colors.amber.withValues(alpha: 0.5), width: 1.5),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.celebration_rounded, color: Colors.amber, size: 24),
+                    Icon(Icons.celebration_rounded,
+                        color: Colors.amber, size: 24),
                     const SizedBox(width: 8),
                     Text(
                       'ONLY \$5 USD',
@@ -1792,7 +1872,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Icon(Icons.celebration_rounded, color: Colors.amber, size: 24),
+                    Icon(Icons.celebration_rounded,
+                        color: Colors.amber, size: 24),
                   ],
                 ),
               ),
@@ -1904,7 +1985,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     );
   }
 
-  Widget _buildEnrollmentTypeStep(ColorScheme colors) {
+  Widget _buildEnrollmentTypeStep(ColorScheme colors, double w) {
     return BlocProvider(
       create: (context) => LocationBloc(),
       child: Column(
@@ -1913,7 +1994,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
           Text(
             'Select Enrollment Type',
             style: TextStyle(
-              fontSize: 20,
+              fontSize: (w * 0.055).clamp(14.0, 20.0),
               fontWeight: FontWeight.bold,
               color: colors.onSurface,
             ),
@@ -1929,6 +2010,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   !_isCorporate,
                   () => setState(() => _isCorporate = false),
                   colors,
+                  w,
                 ),
               ),
               const SizedBox(width: 16),
@@ -1940,6 +2022,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   _isCorporate,
                   () => setState(() => _isCorporate = true),
                   colors,
+                  w,
                 ),
               ),
             ],
@@ -1948,14 +2031,14 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             const SizedBox(height: 24),
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all((w * 0.054).clamp(12.0, 20.0)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Company Information for Billing',
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: (w * 0.052).clamp(13.0, 18.0),
                         fontWeight: FontWeight.bold,
                         color: colors.primary,
                       ),
@@ -1993,6 +2076,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       onIsoChanged: (String newIso) {
                         setState(() => _companyPhoneIsoCode = newIso);
                       },
+                      w: w,
                     ),
                     const SizedBox(height: 16),
                     TextField(
@@ -2058,7 +2142,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     Text(
                       'Billing Contact Information',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: (w * 0.046).clamp(12.0, 16.0),
                         fontWeight: FontWeight.bold,
                         color: colors.primary,
                       ),
@@ -2090,12 +2174,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                       onIsoChanged: (String newIso) {
                         setState(() => _billingContactPhoneIsoCode = newIso);
                       },
+                      w: w,
                     ),
                     const SizedBox(height: 24),
                     Text(
                       'Additional Company Details',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: (w * 0.046).clamp(12.0, 16.0),
                         fontWeight: FontWeight.bold,
                         color: colors.primary,
                       ),
@@ -2112,7 +2197,9 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       key: ValueKey('company_size_$_selectedCompanySize'),
-                      value: (_selectedCompanySize ?? '').isEmpty ? null : _selectedCompanySize,
+                      value: (_selectedCompanySize ?? '').isEmpty
+                          ? null
+                          : _selectedCompanySize,
                       decoration: const InputDecoration(
                         labelText: 'Company Size',
                         border: OutlineInputBorder(),
@@ -2136,7 +2223,9 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       key: ValueKey('payment_terms_$_selectedPaymentTerms'),
-                      value: (_selectedPaymentTerms ?? '').isEmpty ? null : _selectedPaymentTerms,
+                      value: (_selectedPaymentTerms ?? '').isEmpty
+                          ? null
+                          : _selectedPaymentTerms,
                       decoration: const InputDecoration(
                         labelText: 'Preferred Payment Terms',
                         border: OutlineInputBorder(),
@@ -2175,12 +2264,13 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     bool selected,
     VoidCallback onTap,
     ColorScheme colors,
+    double w,
   ) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all((w * 0.054).clamp(12.0, 20.0)),
         decoration: BoxDecoration(
           color: selected ? colors.primaryContainer : colors.surface,
           border: Border.all(
@@ -2193,14 +2283,14 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
           children: [
             Icon(
               icon,
-              size: 48,
+              size: (w * 0.13).clamp(32.0, 48.0),
               color: selected ? colors.primary : colors.onSurface,
             ),
             const SizedBox(height: 12),
             Text(
               title,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: (w * 0.052).clamp(13.0, 18.0),
                 fontWeight: FontWeight.bold,
                 color: selected ? colors.primary : colors.onSurface,
               ),
@@ -2209,7 +2299,12 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
             Text(
               description,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: colors.onSurface),
+              style: TextStyle(
+                fontSize: (w * 0.034).clamp(11.0, 12.0),
+                color: colors.onSurface,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -2217,7 +2312,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     );
   }
 
-  Widget _buildLearnerInfoStep(ColorScheme colors) {
+  Widget _buildLearnerInfoStep(ColorScheme colors, double w) {
     final learner = _learners[_currentLearnerIndex];
 
     return Column(
@@ -2227,7 +2322,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
           Text(
             'Learner ${_currentLearnerIndex + 1} of $_quantity',
             style: TextStyle(
-              fontSize: 20,
+              fontSize: (w * 0.055).clamp(14.0, 20.0),
               fontWeight: FontWeight.bold,
               color: colors.onSurface,
             ),
@@ -2236,46 +2331,78 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
         ],
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all((w * 0.054).clamp(12.0, 24.0)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ✅ Always show input fields - Clean, simple input
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: learner.firstNameController,
-                        decoration: const InputDecoration(
-                          labelText: 'First Name *',
-                          border: OutlineInputBorder(),
-                          hintText: 'First name',
+                // First/Last name: side-by-side on wide screens, stacked on narrow
+                if (w >= 360) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: learner.firstNameController,
+                          decoration: const InputDecoration(
+                            labelText: 'First Name *',
+                            border: OutlineInputBorder(),
+                            hintText: 'First name',
+                          ),
+                          textCapitalization: TextCapitalization.words,
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty)
+                              return 'Required';
+                            return null;
+                          },
                         ),
-                        textCapitalization: TextCapitalization.words,
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) return 'Required';
-                          return null;
-                        },
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: learner.lastNameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Last Name *',
-                          border: OutlineInputBorder(),
-                          hintText: 'Last name',
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: learner.lastNameController,
+                          decoration: const InputDecoration(
+                            labelText: 'Last Name *',
+                            border: OutlineInputBorder(),
+                            hintText: 'Last name',
+                          ),
+                          textCapitalization: TextCapitalization.words,
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty)
+                              return 'Required';
+                            return null;
+                          },
                         ),
-                        textCapitalization: TextCapitalization.words,
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) return 'Required';
-                          return null;
-                        },
                       ),
+                    ],
+                  ),
+                ] else ...[
+                  TextFormField(
+                    controller: learner.firstNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'First Name *',
+                      border: OutlineInputBorder(),
+                      hintText: 'First name',
                     ),
-                  ],
-                ),
+                    textCapitalization: TextCapitalization.words,
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Required';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: learner.lastNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Last Name *',
+                      border: OutlineInputBorder(),
+                      hintText: 'Last name',
+                    ),
+                    textCapitalization: TextCapitalization.words,
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Required';
+                      return null;
+                    },
+                  ),
+                ],
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: learner.emailController,
@@ -2290,14 +2417,16 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                     if (!val.contains('@') || !val.contains('.')) {
                       return 'Enter a valid email';
                     }
-                    if (!learner.emailVerified) return 'Please verify your email first';
+                    if (!learner.emailVerified)
+                      return 'Please verify your email first';
                     return null;
                   },
                 ),
                 ContactOtpField(
                   contactController: learner.emailController,
                   contactType: 'email',
-                  onVerifiedChanged: (verified) => setState(() => learner.emailVerified = verified),
+                  onVerifiedChanged: (verified) =>
+                      setState(() => learner.emailVerified = verified),
                 ),
                 const SizedBox(height: 16),
                 _buildPhoneField(
@@ -2307,256 +2436,270 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                   onIsoChanged: (String newIso) {
                     setState(() => learner.phoneIsoCode = newIso);
                   },
+                  w: w,
                 ),
                 ContactOtpField(
                   contactController: learner.phoneController,
                   contactType: 'phone',
-                  phoneDialCode: AfricanPhoneValidator.getInfoForCountry(learner.phoneIsoCode)?.countryCode,
-                  onVerifiedChanged: (verified) => setState(() => learner.phoneVerified = verified),
+                  phoneDialCode: AfricanPhoneValidator.getInfoForCountry(
+                          learner.phoneIsoCode)
+                      ?.countryCode,
+                  onVerifiedChanged: (verified) =>
+                      setState(() => learner.phoneVerified = verified),
                 ),
                 if (learner.emailVerified && learner.phoneVerified) ...[
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.idNumberController,
-                  decoration: const InputDecoration(
-                    labelText: 'ID / Passport Number *',
-                    border: OutlineInputBorder(),
-                    hintText: 'Enter ID or passport number',
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) return 'Required';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.dobController,
-                  decoration: InputDecoration(
-                    labelText: 'Date of Birth *',
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.calendar_today),
-                      onPressed: () => _selectDate(context, learner),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.idNumberController,
+                    decoration: const InputDecoration(
+                      labelText: 'ID / Passport Number *',
+                      border: OutlineInputBorder(),
+                      hintText: 'Enter ID or passport number',
                     ),
-                  ),
-                  readOnly: true,
-                  validator: (val) {
-                    if (val == null || val.isEmpty) return 'Required';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: ValueKey(
-                      'learner_gender_${_currentLearnerIndex}_${learner.selectedGender}'),
-                  value: (learner.selectedGender ?? '').isEmpty ? null : learner.selectedGender,
-                  decoration: const InputDecoration(
-                    labelText: 'Gender *',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'Male', child: Text('Male')),
-                    DropdownMenuItem(value: 'Female', child: Text('Female')),
-                    DropdownMenuItem(value: 'Other', child: Text('Other')),
-                    DropdownMenuItem(
-                      value: 'Prefer not to say',
-                      child: Text('Prefer not to say'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() => learner.selectedGender = value);
-                  },
-                  validator: (val) {
-                    if (val == null) return 'Required';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                BlocProvider(
-                  key: ValueKey('learner_location_bloc_$_currentLearnerIndex'),
-                  create: (context) => LocationBloc(),
-                  child: CascadingLocationDropdowns(
-                    key: ValueKey('learner_location_$_currentLearnerIndex'),
-                    initialCountry: learner.selectedCountry,
-                    initialState: learner.selectedState,
-                    initialCity: learner.selectedCity,
-                    onLocationChanged: (country, state, city) {
-                      setState(() {
-                        learner.selectedCountry = country;
-                        learner.selectedState = state;
-                        learner.selectedCity = city;
-                        learner.selectedCountryName = country?.name;
-                        if (country != null) {
-                          learner.phoneIsoCode = country.code;
-                          learner.emergencyPhoneIsoCode = country.code;
-                        }
-                      });
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Required';
+                      return null;
                     },
-                    isRequired: true,
-                    countryLabel: 'Country *',
-                    cityLabel: 'City',
                   ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.addressController,
-                  decoration: const InputDecoration(
-                    labelText: 'Physical Address',
-                    border: OutlineInputBorder(),
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.postalCodeController,
-                  decoration: const InputDecoration(
-                    labelText: 'Postal Code',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.occupationController,
-                  decoration: const InputDecoration(
-                    labelText: 'Occupation / Job Title',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: ValueKey(
-                      'learner_edu_${_currentLearnerIndex}_${learner.selectedEducationLevel}'),
-                  value: (learner.selectedEducationLevel ?? '').isEmpty ? null : learner.selectedEducationLevel,
-                  decoration: const InputDecoration(
-                    labelText: 'Highest Education Level',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'High School',
-                      child: Text('High School'),
-                    ),
-                    DropdownMenuItem(value: 'Diploma', child: Text('Diploma')),
-                    DropdownMenuItem(
-                      value: 'Bachelor’s Degree',
-                      child: Text('Bachelor’s Degree'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Honours Degree',
-                      child: Text('Honours Degree'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Master’s Degree',
-                      child: Text('Master’s Degree'),
-                    ),
-                    DropdownMenuItem(value: 'PhD', child: Text('PhD')),
-                  ],
-                  onChanged: (value) {
-                    setState(() => learner.selectedEducationLevel = value);
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.institutionController,
-                  decoration: const InputDecoration(
-                    labelText: 'Institution (if applicable)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Emergency Contact',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: colors.primary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.emergencyNameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Emergency Contact Name',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _buildPhoneField(
-                  controller: learner.emergencyPhoneController,
-                  label: 'Emergency Contact Phone *',
-                  currentIso: learner.emergencyPhoneIsoCode,
-                  onIsoChanged: (String newIso) {
-                    setState(() => learner.emergencyPhoneIsoCode = newIso);
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: ValueKey(
-                      'learner_rel_${_currentLearnerIndex}_${learner.selectedEmergencyRelationship}'),
-                  value: (learner.selectedEmergencyRelationship ?? '').isEmpty ? null : learner.selectedEmergencyRelationship,
-                  decoration: const InputDecoration(
-                    labelText: 'Relationship to Emergency Contact',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'Parent', child: Text('Parent')),
-                    DropdownMenuItem(value: 'Spouse', child: Text('Spouse')),
-                    DropdownMenuItem(value: 'Sibling', child: Text('Sibling')),
-                    DropdownMenuItem(value: 'Friend', child: Text('Friend')),
-                    DropdownMenuItem(
-                        value: 'Colleague', child: Text('Colleague')),
-                    DropdownMenuItem(value: 'Other', child: Text('Other')),
-                  ],
-                  onChanged: (value) {
-                    setState(
-                      () => learner.selectedEmergencyRelationship = value,
-                    );
-                  },
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: learner.dietaryController,
-                  decoration: const InputDecoration(
-                    labelText: 'Dietary Requirements (if any)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.accessibilityController,
-                  decoration: const InputDecoration(
-                    labelText: 'Accessibility / Special Needs',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: learner.notesController,
-                  decoration: const InputDecoration(
-                    labelText: 'Additional Notes',
-                    border: OutlineInputBorder(),
-                  ),
-                  maxLines: 3,
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Checkbox(
-                      value: learner.termsAccepted,
-                      onChanged: (value) {
-                        setState(() {
-                          learner.termsAccepted = value ?? false;
-                        });
-                      },
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'I accept the terms and conditions and privacy policy',
-                        style: TextStyle(fontSize: 14),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.dobController,
+                    decoration: InputDecoration(
+                      labelText: 'Date of Birth *',
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.calendar_today),
+                        onPressed: () => _selectDate(context, learner),
                       ),
                     ),
-                  ],
-                ),
+                    readOnly: true,
+                    validator: (val) {
+                      if (val == null || val.isEmpty) return 'Required';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(
+                        'learner_gender_${_currentLearnerIndex}_${learner.selectedGender}'),
+                    value: (learner.selectedGender ?? '').isEmpty
+                        ? null
+                        : learner.selectedGender,
+                    decoration: const InputDecoration(
+                      labelText: 'Gender *',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Male', child: Text('Male')),
+                      DropdownMenuItem(value: 'Female', child: Text('Female')),
+                      DropdownMenuItem(value: 'Other', child: Text('Other')),
+                      DropdownMenuItem(
+                        value: 'Prefer not to say',
+                        child: Text('Prefer not to say'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      setState(() => learner.selectedGender = value);
+                    },
+                    validator: (val) {
+                      if (val == null) return 'Required';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  BlocProvider(
+                    key:
+                        ValueKey('learner_location_bloc_$_currentLearnerIndex'),
+                    create: (context) => LocationBloc(),
+                    child: CascadingLocationDropdowns(
+                      key: ValueKey('learner_location_$_currentLearnerIndex'),
+                      initialCountry: learner.selectedCountry,
+                      initialState: learner.selectedState,
+                      initialCity: learner.selectedCity,
+                      onLocationChanged: (country, state, city) {
+                        setState(() {
+                          learner.selectedCountry = country;
+                          learner.selectedState = state;
+                          learner.selectedCity = city;
+                          learner.selectedCountryName = country?.name;
+                          if (country != null) {
+                            learner.phoneIsoCode = country.code;
+                            learner.emergencyPhoneIsoCode = country.code;
+                          }
+                        });
+                      },
+                      isRequired: true,
+                      countryLabel: 'Country *',
+                      cityLabel: 'City',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.addressController,
+                    decoration: const InputDecoration(
+                      labelText: 'Physical Address',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.postalCodeController,
+                    decoration: const InputDecoration(
+                      labelText: 'Postal Code',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.occupationController,
+                    decoration: const InputDecoration(
+                      labelText: 'Occupation / Job Title',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(
+                        'learner_edu_${_currentLearnerIndex}_${learner.selectedEducationLevel}'),
+                    value: (learner.selectedEducationLevel ?? '').isEmpty
+                        ? null
+                        : learner.selectedEducationLevel,
+                    decoration: const InputDecoration(
+                      labelText: 'Highest Education Level',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'High School',
+                        child: Text('High School'),
+                      ),
+                      DropdownMenuItem(
+                          value: 'Diploma', child: Text('Diploma')),
+                      DropdownMenuItem(
+                        value: 'Bachelor’s Degree',
+                        child: Text('Bachelor’s Degree'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Honours Degree',
+                        child: Text('Honours Degree'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Master’s Degree',
+                        child: Text('Master’s Degree'),
+                      ),
+                      DropdownMenuItem(value: 'PhD', child: Text('PhD')),
+                    ],
+                    onChanged: (value) {
+                      setState(() => learner.selectedEducationLevel = value);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.institutionController,
+                    decoration: const InputDecoration(
+                      labelText: 'Institution (if applicable)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Emergency Contact',
+                    style: TextStyle(
+                      fontSize: (w * 0.046).clamp(12.0, 16.0),
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.emergencyNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Emergency Contact Name',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildPhoneField(
+                    controller: learner.emergencyPhoneController,
+                    label: 'Emergency Contact Phone *',
+                    currentIso: learner.emergencyPhoneIsoCode,
+                    onIsoChanged: (String newIso) {
+                      setState(() => learner.emergencyPhoneIsoCode = newIso);
+                    },
+                    w: w,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(
+                        'learner_rel_${_currentLearnerIndex}_${learner.selectedEmergencyRelationship}'),
+                    value: (learner.selectedEmergencyRelationship ?? '').isEmpty
+                        ? null
+                        : learner.selectedEmergencyRelationship,
+                    decoration: const InputDecoration(
+                      labelText: 'Relationship to Emergency Contact',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Parent', child: Text('Parent')),
+                      DropdownMenuItem(value: 'Spouse', child: Text('Spouse')),
+                      DropdownMenuItem(
+                          value: 'Sibling', child: Text('Sibling')),
+                      DropdownMenuItem(value: 'Friend', child: Text('Friend')),
+                      DropdownMenuItem(
+                          value: 'Colleague', child: Text('Colleague')),
+                      DropdownMenuItem(value: 'Other', child: Text('Other')),
+                    ],
+                    onChanged: (value) {
+                      setState(
+                        () => learner.selectedEmergencyRelationship = value,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  TextFormField(
+                    controller: learner.dietaryController,
+                    decoration: const InputDecoration(
+                      labelText: 'Dietary Requirements (if any)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.accessibilityController,
+                    decoration: const InputDecoration(
+                      labelText: 'Accessibility / Special Needs',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: learner.notesController,
+                    decoration: const InputDecoration(
+                      labelText: 'Additional Notes',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: learner.termsAccepted,
+                        onChanged: (value) {
+                          setState(() {
+                            learner.termsAccepted = value ?? false;
+                          });
+                        },
+                      ),
+                      const Expanded(
+                        child: Text(
+                          'I accept the terms and conditions and privacy policy',
+                          style: TextStyle(fontSize: 14),
+                        ),
+                      ),
+                    ],
+                  ),
                 ] else ...[
                   _buildContactsLockedNotice(colors, learner),
                 ],
@@ -2568,7 +2711,8 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     );
   }
 
-  Widget _buildContactsLockedNotice(ColorScheme colors, LearnerFormData learner) {
+  Widget _buildContactsLockedNotice(
+      ColorScheme colors, LearnerFormData learner) {
     final emailDone = learner.emailVerified;
     final phoneDone = learner.phoneVerified;
     return Container(
@@ -2589,15 +2733,18 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
               children: [
                 Text(
                   'Verify your contact details to continue',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: colors.onSurface),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600, color: colors.onSurface),
                 ),
                 const SizedBox(height: 4),
                 if (!emailDone)
                   Text('• Email address not yet verified',
-                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                      style: TextStyle(
+                          fontSize: 12, color: colors.onSurfaceVariant)),
                 if (!phoneDone)
                   Text('• Phone number not yet verified',
-                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                      style: TextStyle(
+                          fontSize: 12, color: colors.onSurfaceVariant)),
               ],
             ),
           ),
@@ -2606,14 +2753,14 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     );
   }
 
-  Widget _buildReviewStep(ColorScheme colors) {
+  Widget _buildReviewStep(ColorScheme colors, double w) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Review Your Enrollment',
           style: TextStyle(
-            fontSize: 20,
+            fontSize: (w * 0.055).clamp(14.0, 20.0),
             fontWeight: FontWeight.bold,
             color: colors.onSurface,
           ),
@@ -2628,7 +2775,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 Text(
                   'Enrollment Summary',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: (w * 0.052).clamp(13.0, 18.0),
                     fontWeight: FontWeight.bold,
                     color: colors.primary,
                   ),
@@ -2690,18 +2837,35 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.grey)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
+          Text(label,
+              style: const TextStyle(color: Colors.grey),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+              textAlign: TextAlign.end,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildNavigationButtons(ColorScheme colors) {
+    final sw = MediaQuery.of(context).size.width;
+    final isNarrow = sw < 400;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.symmetric(
+        horizontal: isNarrow ? 12 : 20,
+        vertical: isNarrow ? 12 : 16,
+      ),
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border(top: BorderSide(color: colors.outlineVariant)),
@@ -2709,9 +2873,16 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       child: Row(
         children: [
           if (_currentStep > 0)
-            OutlinedButton(
+            OutlinedButton.icon(
               onPressed: _isProcessing ? null : _previousStep,
-              child: const Text('Back'),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
+              label: const Text('Back'),
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isNarrow ? 10 : 16,
+                  vertical: isNarrow ? 10 : 12,
+                ),
+              ),
             ),
           const Spacer(),
           ElevatedButton(
@@ -2719,15 +2890,25 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
                 ? null
                 : (_currentStep == 3 ? _proceedToPayment : _nextStep),
             style: ElevatedButton.styleFrom(
-              minimumSize: const Size(140, 48),
+              minimumSize: Size(isNarrow ? 100 : 120, isNarrow ? 42 : 48),
+              padding: EdgeInsets.symmetric(
+                horizontal: isNarrow ? 12 : 16,
+                vertical: isNarrow ? 10 : 12,
+              ),
             ),
             child: _isProcessing
                 ? const SizedBox(
-                    height: 20,
-                    width: 20,
+                    height: 18,
+                    width: 18,
                     child: CircularProgressIndicator(strokeWidth: 2.5),
                   )
-                : Text(_currentStep == 3 ? 'Proceed to Payment' : 'Next'),
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _currentStep == 3 ? 'Proceed to Payment' : 'Next',
+                      maxLines: 1,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -2739,6 +2920,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
     required String label,
     required String currentIso,
     required Function(String) onIsoChanged,
+    double w = 400,
   }) {
     final colors = Theme.of(context).colorScheme;
     final validatorCountries =
@@ -2749,7 +2931,7 @@ class _MultiStepEnrollmentModalState extends State<MultiStepEnrollmentModal> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 130,
+          width: (w * 0.30).clamp(90.0, 130.0),
           height: 56,
           decoration: BoxDecoration(
             border: Border.all(color: colors.outline.withValues(alpha: 0.5)),
@@ -2888,7 +3070,8 @@ class LearnerFormData {
   }
 
   bool validate() {
-    if (firstNameController.text.trim().isEmpty || lastNameController.text.trim().isEmpty) return false;
+    if (firstNameController.text.trim().isEmpty ||
+        lastNameController.text.trim().isEmpty) return false;
     if (emailController.text.trim().isEmpty) return false;
     if (phoneController.text.trim().isEmpty) return false;
 

@@ -84,6 +84,7 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
+      resizeToAvoidBottomInset: true,
       body: Row(
         children: [
           // Left Side: Branding (Desktop)
@@ -133,7 +134,12 @@ class _LoginPageState extends State<LoginPage> {
             flex: 1,
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(48),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.symmetric(
+                  horizontal: MediaQuery.of(context).size.width < 480 ? 20 : 48,
+                  vertical: 24,
+                ),
                 child: Container(
                   constraints: const BoxConstraints(maxWidth: 450),
                   child: Form(

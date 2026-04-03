@@ -175,10 +175,19 @@ class _PaymentModalState extends State<PaymentModal> {
 
   @override
   Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final keyboardH = mq.viewInsets.bottom;
+    final sw = mq.size.width;
+    final sh = mq.size.height;
+    final hInset = sw < 380 ? 8.0 : 16.0;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      insetPadding: EdgeInsets.fromLTRB(hInset, 16, hInset, keyboardH + 8),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 800),
+        constraints: BoxConstraints(
+          maxWidth: 600,
+          maxHeight: sh - keyboardH - 40,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

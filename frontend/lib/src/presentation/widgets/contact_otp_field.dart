@@ -265,45 +265,56 @@ class _ContactOtpFieldState extends State<ContactOtpField> {
         children: [
           Text(label, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _otpController,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 6),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-                  decoration: InputDecoration(
-                    hintText: '------',
-                    hintStyle: TextStyle(color: colors.onSurfaceVariant.withValues(alpha: 0.4), letterSpacing: 6),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                    isDense: true,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 300;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _otpController,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: isNarrow ? 16 : 20,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: isNarrow ? 4 : 6,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(6),
+                      ],
+                      decoration: InputDecoration(
+                        hintText: '------',
+                        hintStyle: TextStyle(color: colors.onSurfaceVariant.withValues(alpha: 0.4), letterSpacing: isNarrow ? 4 : 6),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: EdgeInsets.symmetric(vertical: isNarrow ? 10 : 12, horizontal: 8),
+                        isDense: true,
+                      ),
+                      onChanged: (v) { if (v.length == 6) _verifyCode(); },
+                    ),
                   ),
-                  onChanged: (v) { if (v.length == 6) _verifyCode(); },
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 44,
-                child: ElevatedButton(
-                  onPressed: _otpState == _OtpState.verifying ? null : _verifyCode,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: isNarrow ? 40 : 44,
+                    child: ElevatedButton(
+                      onPressed: _otpState == _OtpState.verifying ? null : _verifyCode,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: colors.primary,
+                        foregroundColor: colors.onPrimary,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: EdgeInsets.symmetric(horizontal: isNarrow ? 10 : 16),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: _otpState == _OtpState.verifying
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : Text('Verify', style: TextStyle(fontWeight: FontWeight.bold, fontSize: isNarrow ? 12 : 14)),
+                    ),
                   ),
-                  child: _otpState == _OtpState.verifying
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Text('Verify', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
           const SizedBox(height: 4),
           Row(
