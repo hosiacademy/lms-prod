@@ -36,7 +36,7 @@ class TrainingOptionsModal extends StatelessWidget {
               subtitle: 'NQF-accredited cybersecurity skills programmes',
               icon: Icons.school_rounded,
               color: successGreen,
-              route: '/enroll/learnerships',
+              route: '/enroll/cybersecurity',
             ),
             _TrainingOption(
               title: 'Corporate Training',

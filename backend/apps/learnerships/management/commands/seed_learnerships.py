@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 
 class Command(BaseCommand):
-    help = 'Seed the database with 10 Technical AI Learnership Programmes'
+    help = 'Seed the database with AI & Blockchain Learnership Programmes'
 
     def handle(self, *args, **kwargs):
         self.stdout.write('Seeding Technical AI Learnership Programmes...')
@@ -39,7 +39,7 @@ from $77,311 (entry) to $125,439 (certified). High demand in tech companies, sta
 and enterprise organizations.
                 '''.strip(),
                 'target_audience': 'University graduates and professionals with basic programming knowledge',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 30,
                 'current_participants': 0,
@@ -89,7 +89,7 @@ AI Engineer, Deep Learning Specialist, LLM Engineer. Work on cutting-edge
 AI systems, transformer models, and generative AI applications. High-growth career path.
                 '''.strip(),
                 'target_audience': 'Developers and engineers with ML foundation seeking DL specialization',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 25,
                 'current_participants': 0,
@@ -138,7 +138,7 @@ Cloud AI Engineer, MLOps Specialist, ML Platform Engineer. Build and maintain sc
 ML systems, automate deployment pipelines, ensure AI reliability in production environments.
                 '''.strip(),
                 'target_audience': 'Engineers interested in production AI systems and cloud platforms',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 30,
                 'current_participants': 0,
@@ -187,7 +187,7 @@ Data Scientist, AI Data Engineer, Analytics Engineer. Build data pipelines, deve
 predictive models, extract insights from complex datasets for business decisions.
                 '''.strip(),
                 'target_audience': 'Analysts, statisticians, and developers interested in data-driven AI',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 30,
                 'current_participants': 0,
@@ -236,7 +236,7 @@ AI Security Engineer, Ethical Hacker, ML Security Specialist. Protect AI systems
 conduct penetration testing, build secure AI applications. High-demand field.
                 '''.strip(),
                 'target_audience': 'Security professionals and developers interested in AI security',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 20,
                 'current_participants': 0,
@@ -285,7 +285,7 @@ Robotics AI Engineer, Autonomous Systems Developer. Design and develop intellige
 autonomous vehicles, and industrial automation systems. Emerging high-growth field.
                 '''.strip(),
                 'target_audience': 'Engineers and developers interested in robotics and autonomous systems',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 20,
                 'current_participants': 0,
@@ -334,7 +334,7 @@ Computer Vision Engineer, Visual AI Specialist. Develop facial recognition, obje
 autonomous vehicle vision systems, medical imaging AI, and industrial inspection systems.
                 '''.strip(),
                 'target_audience': 'Developers interested in visual AI and image processing applications',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 25,
                 'current_participants': 0,
@@ -383,7 +383,7 @@ NLP Engineer, Conversational AI Engineer, LLM Developer. Build chatbots, virtual
 translation systems, content generation tools, and text analytics platforms.
                 '''.strip(),
                 'target_audience': 'Developers and linguists interested in language AI and chatbot development',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 25,
                 'current_participants': 0,
@@ -432,7 +432,7 @@ Blockchain AI Developer, DApp Developer, Smart Contract Engineer. Build decentra
 marketplaces, blockchain analytics, AI-powered DeFi systems, and Web3 applications.
                 '''.strip(),
                 'target_audience': 'Developers interested in blockchain, Web3, and decentralized AI systems',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 20,
                 'current_participants': 0,
@@ -481,7 +481,7 @@ AI QA Engineer, ML Testing Specialist, AI Validation Engineer. Test AI models, e
 data quality, detect biases, monitor model performance in production environments.
                 '''.strip(),
                 'target_audience': 'QA professionals and developers interested in AI testing and quality assurance',
-                'category': 'Technical AI',
+                'category': 'AI & Blockchain',
                 'status': 'open',
                 'max_participants': 25,
                 'current_participants': 0,

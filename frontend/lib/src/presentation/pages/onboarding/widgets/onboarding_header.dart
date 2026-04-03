@@ -668,7 +668,7 @@ class _OnboardingHeaderState extends State<OnboardingHeader> {
                           }),
                           _MenuOption('Learnerships', () {
                             Navigator.pop(context);
-                            widget.onNavigate('/enroll/learnerships');
+                            widget.onNavigate('/enroll/cybersecurity');
                           }),
                           _MenuOption('Industry Training', () {
                             Navigator.pop(context);
