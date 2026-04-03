@@ -60,12 +60,6 @@ class LearnershipFilters extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   _buildRoleButton(
-                    label: 'AI Developer',
-                    role: 'ai_developer_ml_engineer',
-                    context: context,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildRoleButton(
                     label: 'AI Engineer',
                     role: 'ai_engineer_ai_architect',
                     context: context,

@@ -655,7 +655,7 @@ class _LearnershipEnrollmentPageState extends State<LearnershipEnrollmentPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: isMobile ? constraints.maxWidth : 400,
-                  childAspectRatio: isMobile ? 0.68 : 0.62,
+                  childAspectRatio: isMobile ? 0.62 : 0.58,
                   crossAxisSpacing: isMobile ? 12 : 20,
                   mainAxisSpacing: isMobile ? 12 : 20,
                 ),
@@ -1011,9 +1011,25 @@ class _LearnershipCardState extends State<_LearnershipCard> {
       Learnership learnership, IconData courseIcon, Color cardColor) {
     final isDark = theme.brightness == Brightness.dark;
     final isOpen = learnership.isEnrollmentOpen;
-    final certList = (learnership.modules?.isNotEmpty == true)
-        ? learnership.modules!
-        : (learnership.skills ?? []);
+    final isAI = learnership.category == 'AI & Blockchain';
+    final skillList = (learnership.skills?.isNotEmpty == true)
+        ? learnership.skills!
+        : (learnership.modules ?? []);
+
+    // AI & Blockchain: deep midnight-to-indigo; Cybersecurity: deep slate-to-teal
+    final headerTop = isAI
+        ? const Color(0xFF0D1B2A)
+        : const Color(0xFF0A1628);
+    final headerBot = isAI
+        ? const Color(0xFF1A0A3D)
+        : const Color(0xFF0D2B3E);
+    final accentGlow = isAI
+        ? const Color(0xFF7C3AED)  // vivid violet
+        : const Color(0xFF0EA5E9); // sky blue
+
+    final nqf = learnership.nqfLevel ?? (isAI ? 'NQF 6' : 'NQF 5');
+    final role = learnership.role ?? learnership.specialization ?? '';
+    final desc = learnership.focus ?? learnership.description ?? 'Work-integrated learning programme';
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -1021,326 +1037,347 @@ class _LearnershipCardState extends State<_LearnershipCard> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: cardColor.withValues(alpha: _isHovered ? 0.35 : 0.12),
-            blurRadius: _isHovered ? 22 : 8,
-            offset: const Offset(0, 6),
-            spreadRadius: _isHovered ? 2 : 0,
+            color: accentGlow.withValues(alpha: _isHovered ? 0.45 : 0.18),
+            blurRadius: _isHovered ? 28 : 10,
+            offset: const Offset(0, 8),
+            spreadRadius: _isHovered ? 3 : 0,
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: Material(
-          color: colors.surface,
+          color: isDark ? const Color(0xFF111827) : Colors.white,
           child: InkWell(
             onTap: widget.onCardTap,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Gradient banner header ──────────────────────────
+
+                // ── HEADER: dark hero panel with glow icon ───────────
                 Container(
-                  height: 140,
+                  height: 168,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [
-                        cardColor,
-                        Color.lerp(cardColor, Colors.black, 0.25)!,
-                      ],
+                      colors: [headerTop, headerBot],
                     ),
                   ),
                   child: Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      // Decorative circle
+                      // Background dot-grid texture
+                      Positioned.fill(
+                        child: CustomPaint(painter: _DotGridPainter(
+                          color: Colors.white.withValues(alpha: 0.03),
+                        )),
+                      ),
+
+                      // Large blurred glow blob
                       Positioned(
-                        right: -28,
-                        top: -28,
+                        right: -30,
+                        bottom: -30,
                         child: Container(
-                          width: 110,
-                          height: 110,
+                          width: 140,
+                          height: 140,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.07),
+                            gradient: RadialGradient(colors: [
+                              accentGlow.withValues(alpha: 0.35),
+                              accentGlow.withValues(alpha: 0),
+                            ]),
                           ),
                         ),
                       ),
-                      Positioned(
-                        left: -16,
-                        bottom: -20,
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.05),
-                          ),
-                        ),
-                      ),
-                      // NQF badge top-right
+
+                      // NQF chip — top right
                       Positioned(
                         top: 12,
                         right: 12,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.22),
+                            color: accentGlow.withValues(alpha: 0.25),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                            border: Border.all(color: accentGlow.withValues(alpha: 0.55)),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.workspace_premium_rounded, size: 11, color: accentGlow.withValues(alpha: 0.9)),
+                            const SizedBox(width: 4),
+                            Text(nqf, style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.95),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.3,
+                            )),
+                          ]),
+                        ),
+                      ),
+
+                      // Category ribbon — top left
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                          ),
+                          child: Text(
+                            isAI ? 'AI & BLOCKCHAIN' : 'CYBERSECURITY',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.75),
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Central glowing icon
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 32,
+                        child: Center(
+                          child: Stack(
+                            alignment: Alignment.center,
                             children: [
-                              const Icon(Icons.verified_rounded, size: 12, color: Colors.white),
-                              const SizedBox(width: 4),
-                              Text(
-                                learnership.nqfLevel ?? 'NQF 5',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                              // Outer ring
+                              Container(
+                                width: 70,
+                                height: 70,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: accentGlow.withValues(alpha: 0.3),
+                                    width: 1.5,
+                                  ),
                                 ),
+                              ),
+                              // Inner glow circle
+                              Container(
+                                width: 54,
+                                height: 54,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(colors: [
+                                    accentGlow.withValues(alpha: 0.5),
+                                    accentGlow.withValues(alpha: 0.2),
+                                  ]),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: accentGlow.withValues(alpha: 0.6),
+                                      blurRadius: 18,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(courseIcon, color: Colors.white, size: 26),
                               ),
                             ],
                           ),
                         ),
                       ),
-                      // Featured star top-left
-                      if (learnership.isFeatured)
-                        Positioned(
-                          top: 12,
-                          left: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.amber.withValues(alpha: 0.9),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.star_rounded, size: 12, color: Colors.white),
-                                SizedBox(width: 3),
-                                Text('FEATURED', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      // Icon + title
+
+                      // Title at bottom of header
                       Positioned(
-                        bottom: 14,
-                        left: 16,
-                        right: 16,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
-                              ),
-                              child: Icon(courseIcon, color: Colors.white, size: 24),
+                        bottom: 12,
+                        left: 14,
+                        right: 14,
+                        child: GestureDetector(
+                          onTap: widget.onTitleTap,
+                          child: Text(
+                            learnership.displayName,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              height: 1.3,
+                              letterSpacing: -0.1,
+                              shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: widget.onTitleTap,
-                                child: Text(
-                                  learnership.displayName,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14,
-                                    height: 1.25,
-                                    shadows: [Shadow(color: Colors.black26, blurRadius: 4)],
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ],
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
 
-                // ── Body — spaceEvenly so every row gets an equal share ──
+                // ── ROLE STRIPE ─────────────────────────────────────
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
+                  color: accentGlow.withValues(alpha: isDark ? 0.12 : 0.07),
+                  child: Row(children: [
+                    Icon(Icons.badge_outlined, size: 12, color: accentGlow),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        role.isNotEmpty ? role : learnership.displayName,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentGlow,
+                          letterSpacing: 0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    // Status dot
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isOpen ? Colors.green.shade400 : colors.error,
+                        boxShadow: [BoxShadow(
+                          color: (isOpen ? Colors.green : colors.error).withValues(alpha: 0.5),
+                          blurRadius: 4,
+                        )],
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isOpen ? 'Open' : learnership.statusDisplay,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: isOpen ? Colors.green.shade600 : colors.error,
+                      ),
+                    ),
+                  ]),
+                ),
+
+                // ── BODY ────────────────────────────────────────────
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ① Status pill + delivery/duration
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: isOpen
-                                    ? Colors.green.withValues(alpha: 0.12)
-                                    : colors.error.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: isOpen
-                                      ? Colors.green.withValues(alpha: 0.5)
-                                      : colors.error.withValues(alpha: 0.4),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    isOpen ? Icons.radio_button_checked : Icons.block_rounded,
-                                    size: 9,
-                                    color: isOpen ? Colors.green : colors.error,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    isOpen ? 'ENROLLING NOW' : learnership.statusDisplay.toUpperCase(),
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      color: isOpen ? Colors.green.shade700 : colors.error,
-                                      letterSpacing: 0.4,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Spacer(),
-                            Icon(CourseIcons.getDeliveryModeIcon(learnership.deliveryMode),
-                                size: 12, color: colors.onSurface.withValues(alpha: 0.5)),
-                            const SizedBox(width: 3),
-                            Text(
-                              '${learnership.deliveryModeDisplay} · ${learnership.formattedDuration}',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: colors.onSurface.withValues(alpha: 0.55),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
 
-                        // ② Description — clamped to 3 lines, fills its row
+                        // ① Description
                         SizedBox(
-                          height: 52,
+                          height: 46,
                           child: Text(
-                            learnership.focus ?? learnership.description ?? 'Work-integrated learning programme',
+                            desc,
                             style: TextStyle(
-                              fontSize: 11.5,
-                              color: colors.onSurface.withValues(alpha: 0.78),
-                              height: 1.45,
+                              fontSize: 11,
+                              color: colors.onSurface.withValues(alpha: 0.72),
+                              height: 1.5,
                             ),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
 
-                        // ③ Certification chips — clamped height so wrap never overflows
+                        // ② Stats row: duration · mode · NQF
+                        Row(children: [
+                          _StatChip(
+                            icon: Icons.schedule_rounded,
+                            label: learnership.formattedDuration,
+                            color: accentGlow,
+                          ),
+                          const SizedBox(width: 6),
+                          _StatChip(
+                            icon: CourseIcons.getDeliveryModeIcon(learnership.deliveryMode),
+                            label: learnership.deliveryModeDisplay,
+                            color: accentGlow,
+                          ),
+                        ]),
+
+                        // ③ Top 3 skills as compact pills
                         SizedBox(
-                          height: 54,
+                          height: 52,
                           child: Wrap(
                             spacing: 5,
                             runSpacing: 5,
-                            children: certList.take(3).map((cert) => Container(
+                            children: skillList.take(3).map((s) => Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: cardColor.withValues(alpha: isDark ? 0.18 : 0.09),
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : Colors.grey.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: cardColor.withValues(alpha: 0.25)),
+                                border: Border.all(
+                                  color: accentGlow.withValues(alpha: 0.2),
+                                ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.verified_outlined, size: 10, color: cardColor),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    cert,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      color: isDark ? cardColor.withValues(alpha: 0.9) : cardColor,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                s,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.onSurface.withValues(alpha: 0.7),
+                                ),
                               ),
                             )).toList(),
                           ),
                         ),
 
-                        // ④ Accreditation — always present, fills its row
-                        Row(
-                          children: [
-                            Icon(Icons.gavel_rounded, size: 11, color: colors.onSurface.withValues(alpha: 0.38)),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                (learnership.accreditationBody?.isNotEmpty == true)
-                                    ? learnership.accreditationBody!
-                                    : 'Hosi Academy',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: colors.onSurface.withValues(alpha: 0.45),
-                                  fontStyle: FontStyle.italic,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                        // ④ Accreditation
+                        Row(children: [
+                          Icon(Icons.school_outlined, size: 11,
+                              color: colors.onSurface.withValues(alpha: 0.35)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              (learnership.accreditationBody?.isNotEmpty == true)
+                                  ? learnership.accreditationBody!
+                                  : 'Hosi Academy Accredited',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: colors.onSurface.withValues(alpha: 0.4),
+                                fontStyle: FontStyle.italic,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ],
-                        ),
+                          ),
+                        ]),
                       ],
                     ),
                   ),
                 ),
 
-                // ── Footer CTA ──────────────────────────────────────
-                Container(
+                // ── FOOTER CTA ──────────────────────────────────────
+                Padding(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: cardColor.withValues(alpha: 0.15), width: 1),
-                    ),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        cardColor.withValues(alpha: isDark ? 0.06 : 0.03),
-                        cardColor.withValues(alpha: isDark ? 0.1 : 0.05),
-                      ],
-                    ),
-                  ),
                   child: Row(
                     children: [
-                      // Price
+                      // Price block
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              (learnership.isFunded == true) ? 'STIPEND FUNDED' : 'PROGRAMME FEE',
+                              (learnership.isFunded == true) ? 'FULLY FUNDED' : 'PROGRAMME FEE',
                               style: TextStyle(
-                                fontSize: 8.5,
-                                color: colors.onSurface.withValues(alpha: 0.45),
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.5,
+                                fontSize: 8,
+                                color: colors.onSurface.withValues(alpha: 0.4),
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.7,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               learnership.formattedPrice,
                               style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: cardColor,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: accentGlow,
+                                letterSpacing: -0.3,
                               ),
                             ),
                           ],
@@ -1351,32 +1388,42 @@ class _LearnershipCardState extends State<_LearnershipCard> {
                         onTap: isOpen ? widget.onEnroll : null,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                           decoration: BoxDecoration(
-                            color: isOpen ? cardColor : colors.onSurface.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(10),
+                            gradient: isOpen
+                                ? LinearGradient(
+                                    colors: [accentGlow, Color.lerp(accentGlow, Colors.black, 0.2)!],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  )
+                                : null,
+                            color: isOpen ? null : colors.onSurface.withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(12),
                             boxShadow: isOpen && _isHovered
-                                ? [BoxShadow(color: cardColor.withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 4))]
+                                ? [BoxShadow(
+                                    color: accentGlow.withValues(alpha: 0.5),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 5),
+                                  )]
                                 : [],
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                isOpen ? 'ENROLL NOW' : 'CLOSED',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: isOpen ? Colors.white : colors.onSurface.withValues(alpha: 0.35),
-                                  letterSpacing: 0.4,
-                                ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(
+                              isOpen ? 'ENROLL' : 'CLOSED',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                color: isOpen
+                                    ? Colors.white
+                                    : colors.onSurface.withValues(alpha: 0.3),
+                                letterSpacing: 0.5,
                               ),
-                              if (isOpen) ...[
-                                const SizedBox(width: 6),
-                                const Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
-                              ],
+                            ),
+                            if (isOpen) ...[
+                              const SizedBox(width: 6),
+                              const Icon(Icons.arrow_forward_rounded, size: 15, color: Colors.white),
                             ],
-                          ),
+                          ]),
                         ),
                       ),
                     ],
@@ -1389,4 +1436,56 @@ class _LearnershipCardState extends State<_LearnershipCard> {
       ),
     );
   }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+class _StatChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  const _StatChip({required this.icon, required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 11, color: color.withValues(alpha: 0.8)),
+        const SizedBox(width: 4),
+        Text(label, style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: colors.onSurface.withValues(alpha: 0.65),
+        )),
+      ]),
+    );
+  }
+}
+
+/// Simple dot-grid painter for header texture.
+class _DotGridPainter extends CustomPainter {
+  final Color color;
+  const _DotGridPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    const spacing = 18.0;
+    const radius = 1.2;
+    for (double x = spacing; x < size.width; x += spacing) {
+      for (double y = spacing; y < size.height; y += spacing) {
+        canvas.drawCircle(Offset(x, y), radius, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotGridPainter old) => old.color != color;
 }
