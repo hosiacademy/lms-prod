@@ -34,3 +34,74 @@ Thumbs.db
 *.tmp
 *.bak
 *.backup
+
+# ===========================================
+# SENSITIVE DATA - NEVER COMMIT THESE
+# ===========================================
+
+# Credentials and secrets
+*credentials*
+*secret*
+*password*
+*token*
+*api_key*
+*private_key*
+*ssh_key*
+*.pem
+*.key
+
+# Banking and payment data
+*bank_account*
+*card_number*
+*payment_details*
+*wallet_seed*
+*merchant_id*
+*merchant_key*
+
+# Personal information
+*personal_info*
+*user_data_private*
+*students_personal*
+
+# Database dumps with real data
+*.sql
+*.dump
+db_backup/
+database_exports/
+
+# Testing data files
+test_*credentials*
+test_*data*_private*
+
+# Deployment scripts with sensitive data
+deploy_*.sh
+push_to_github.sh
+push_via_ssh.sh
+smart_push.sh
+
+# Documentation with sensitive details
+*_GUIDE.md
+*_REPORT.md
+*_SUMMARY.md
+*_INSTRUCTION*.md
+*_DOCUMENTATION.md
+FRONTEND_CONTAINER_COMMANDS.md
+PAYMENT_SYSTEM_SOURCE_OF_TRUTH.md
+
+# Admin/user credential files
+admin_credentials.txt
+test_*credentials.txt
+*_users_list.txt
+
+# Seed files with production data
+seed_*.py
+
+# Other sensitive
+*.env.local
+*.env.development.local
+*.env.test.local
+*.env.production.local
+backend/.env*
+frontend/.env.local
+
+# ===========================================
