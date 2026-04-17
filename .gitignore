@@ -105,3 +105,9 @@ backend/.env*
 frontend/.env.local
 
 # ===========================================
+
+# Large archives
+*.tar.xz
+*.tar.gz
+build_web.tar.gz
+frontend_build.tar.gz
