@@ -75,11 +75,11 @@ class _PaymentMethodsMarqueeState extends State<PaymentMethodsMarquee> {
           curve: Curves.linear,
         )
         .then((_) {
-      if (!_isDisposed && mounted && _scrollController.hasClients) {
-        _scrollController.jumpTo(0);
-        _animate();
-      }
-    });
+          if (!_isDisposed && mounted && _scrollController.hasClients) {
+            _scrollController.jumpTo(0);
+            _animate();
+          }
+        });
   }
 
   @override
@@ -95,15 +95,48 @@ class _PaymentMethodsMarqueeState extends State<PaymentMethodsMarquee> {
       padding: const EdgeInsets.symmetric(vertical: 20),
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Text(
-              'Secure Payment Options',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: colors.onSurface.withValues(alpha: 0.5),
-                letterSpacing: 1.0,
-              ),
+          // SmatPay branding header
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF172E3D),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: colors.primary.withAlpha(40), width: 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.lock_outline_rounded,
+                  color: colors.primary,
+                  size: 14,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Secure Payments',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '|',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurface.withAlpha(80),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Powered by SmatPay AFRICA',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: const Color(0xFFF79150),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
           SizedBox(
@@ -114,7 +147,10 @@ class _PaymentMethodsMarqueeState extends State<PaymentMethodsMarquee> {
               physics: const NeverScrollableScrollPhysics(),
               itemCount: allAssets.length,
               itemBuilder: (context, index) {
-                return _PaymentLogoItem(asset: allAssets[index], colors: colors);
+                return _PaymentLogoItem(
+                  asset: allAssets[index],
+                  colors: colors,
+                );
               },
             ),
           ),
@@ -140,8 +176,7 @@ class _PaymentLogoItem extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-              color: colors.outline.withValues(alpha: 0.12)),
+          border: Border.all(color: colors.outline.withValues(alpha: 0.12)),
           boxShadow: [
             BoxShadow(
               color: colors.shadow.withValues(alpha: 0.06),

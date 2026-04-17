@@ -56,11 +56,13 @@ class PaymentProviderSelectionPage extends StatefulWidget {
       barrierDismissible: false,
       builder: (context) => Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(10), // Reduced from 16 for wider modal
+        insetPadding:
+            const EdgeInsets.all(10), // Reduced from 16 for wider modal
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720, maxHeight: 800), // 20% wider: 600 → 720
+            constraints: const BoxConstraints(
+                maxWidth: 720, maxHeight: 800), // 20% wider: 600 → 720
             child: PaymentProviderSelectionPage(
               reference: reference,
               amount: amount,
@@ -94,8 +96,9 @@ class _PaymentProviderSelectionPageState
   String? _paymentUrl;
   bool _showSuccess = false;
   Timer? _statusTimer;
-  String? _selectedPaymentCategory; // 'card', 'mobile_money', 'eft', 'qr', 'cash'
-  
+  String?
+      _selectedPaymentCategory; // 'card', 'mobile_money', 'eft', 'qr', 'cash'
+
   // Bank selection for EFT
   String? _selectedBankCode;
   AfricanBank? _selectedBank;
@@ -130,8 +133,8 @@ class _PaymentProviderSelectionPageState
         },
       );
 
-      final providers = List<Map<String, dynamic>>.from(
-          response.data['providers'] ?? []);
+      final providers =
+          List<Map<String, dynamic>>.from(response.data['providers'] ?? []);
 
       setState(() {
         _providers = providers;
@@ -173,22 +176,20 @@ class _PaymentProviderSelectionPageState
           'name': 'Cash / In-Person Payment',
           'methods': ['cash', 'bank_transfer'],
           'fees': {'percentage': 0, 'fixed': 0},
-          'description': 'Visit our office to pay. Provisional enrollment created instantly.',
+          'description':
+              'Visit our office to pay. Provisional enrollment created instantly.',
         });
       }
 
-      // Only add Card option for Zimbabwe (SmatPay only)
-      // Per session logs (Mar 21, 09:26): "smatpay covers Zimbabwe only"
-      if (detectedCountry.toUpperCase() == 'ZW') {
-        providers.add({
-          'code': 'smatpay_card',
-          'name': 'Card Payment (SmatPay)',
-          'methods': ['card', 'credit_card', 'debit_card'],
-          'fees': {'percentage': 2.5, 'fixed': 0},
-          'description': '🇿🇼 Zimbabwe only - Secure card payment via SmatPay',
-          'country_restriction': 'ZW',
-        });
-      }
+      // Card payment available globally via SmatPay
+      providers.add({
+        'code': 'smatpay_card',
+        'name': 'Card Payment',
+        'methods': ['card', 'credit_card', 'debit_card'],
+        'fees': {'percentage': 2.5, 'fixed': 0},
+        'description':
+            'Secure card payment via SmatPay (Visa/Mastercard worldwide)',
+      });
 
       setState(() {
         _providers = providers;
@@ -227,7 +228,7 @@ class _PaymentProviderSelectionPageState
 
       final result = await ApiClient.initiatePayment(
         programId: widget.programId,
-        type: backendEnrollmentType,  // Use mapped type
+        type: backendEnrollmentType, // Use mapped type
         amount: widget.amount,
         currency: widget.currency,
         country: widget.country,
@@ -269,7 +270,8 @@ class _PaymentProviderSelectionPageState
         context,
         enrollmentType: widget.programType,
         programId: widget.programId,
-        programTitle: widget.paymentMetadata?['program_title'] as String? ?? 'Selected Programme',
+        programTitle: widget.paymentMetadata?['program_title'] as String? ??
+            'Selected Programme',
         reference: widget.reference,
         amount: widget.amount,
         currency: widget.currency,
@@ -313,174 +315,175 @@ class _PaymentProviderSelectionPageState
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.1),
-                    border: Border.all(color: Colors.red, width: 2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '⚠️ SEAT NOT SECURED UNTIL PAYMENT',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: Colors.red,
-                          fontSize: 13,
-                        ),
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        'Your seat is NOT reserved. Seats are allocated on a first-come-first-served basis AFTER payment is received.',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Colors.red,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Training: $trainingTitle',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-                if (trainingDate != null) ...[
-                  const SizedBox(height: 4),
-                  Text('Date: $trainingDate',
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                ],
-                const SizedBox(height: 16),
-                if (reference != null)
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.blue.withValues(alpha: 0.1),
+                      color: Colors.red.withValues(alpha: 0.1),
+                      border: Border.all(color: Colors.red, width: 2),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Column(
+                    child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Payment Reference:',
-                            style: TextStyle(fontSize: 12, color: Colors.grey)),
-                        const SizedBox(height: 4),
-                        SelectableText(
-                          reference,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 18,
-                            color: Colors.blue,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Quote this reference when making payment',
-                          style: TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (expiresAt != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.access_time,
-                                size: 16, color: Colors.orange),
-                            SizedBox(width: 8),
-                            Text(
-                              'Payment Deadline:',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
                         Text(
-                          expiresAt,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: Colors.orange,
+                          '⚠️ SEAT NOT SECURED UNTIL PAYMENT',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: Colors.red,
+                            fontSize: 13,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          '7 working days OR before training commencement date (whichever is earlier)',
+                        SizedBox(height: 8),
+                        Text(
+                          'Your seat is NOT reserved. Seats are allocated on a first-come-first-served basis AFTER payment is received.',
                           style: TextStyle(
-                              fontSize: 11, fontStyle: FontStyle.italic),
+                            fontWeight: FontWeight.w600,
+                            color: Colors.red,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ],
-                const SizedBox(height: 16),
-                const Text(
-                  'Payment Instructions:',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const Text('• Visit Hosi Training Centre - Pretoria CBD'),
-                const Text('• Bring ID/Passport and payment reference'),
-                const Text('• Cash or bank transfer accepted'),
-                const Text('• Request receipt for payment confirmation'),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Training: $trainingTitle',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 14),
                   ),
-                  child: const Text(
-                    '✓ Your enrollment will be confirmed and seat secured ONLY after payment is verified by our admin team.',
-                    style: TextStyle(
-                      color: Colors.green,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
+                  if (trainingDate != null) ...[
+                    const SizedBox(height: 4),
+                    Text('Date: $trainingDate',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ],
+                  const SizedBox(height: 16),
+                  if (reference != null)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Payment Reference:',
+                              style:
+                                  TextStyle(fontSize: 12, color: Colors.grey)),
+                          const SizedBox(height: 4),
+                          SelectableText(
+                            reference,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 18,
+                              color: Colors.blue,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Quote this reference when making payment',
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (expiresAt != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.access_time,
+                                  size: 16, color: Colors.orange),
+                              SizedBox(width: 8),
+                              Text(
+                                'Payment Deadline:',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            expiresAt,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.orange,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            '7 working days OR before training commencement date (whichever is earlier)',
+                            style: TextStyle(
+                                fontSize: 11, fontStyle: FontStyle.italic),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Payment Instructions:',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('• Visit Hosi Training Centre - Pretoria CBD'),
+                  const Text('• Bring ID/Passport and payment reference'),
+                  const Text('• Cash or bank transfer accepted'),
+                  const Text('• Request receipt for payment confirmation'),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      '✓ Your enrollment will be confirmed and seat secured ONLY after payment is verified by our admin team.',
+                      style: TextStyle(
+                        color: Colors.green,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.white,
+                ],
               ),
-              child: const Text('I Understand'),
             ),
-          ],
-        ),
-      );
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.orange,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('I Understand'),
+              ),
+            ],
+          ),
+        );
 
-      if (completed == true && mounted) {
-        setState(() {
-          _showSuccess = true;
-          // For cash, we update the reference to the one returned (if any) or keep existing
-          // But typically reference is updated before calling this?
-          // Actually _handleCashPayment response has 'reference'. We should use it?
-          // The widget.reference is final. Safe to just use it if unchanged,
-          // or we can pass a new reference to PaymentSuccessPage if we had it.
-          // For now, let's stick to simple state switch.
-        });
-      }
+        if (completed == true && mounted) {
+          setState(() {
+            _showSuccess = true;
+            // For cash, we update the reference to the one returned (if any) or keep existing
+            // But typically reference is updated before calling this?
+            // Actually _handleCashPayment response has 'reference'. We should use it?
+            // The widget.reference is final. Safe to just use it if unchanged,
+            // or we can pass a new reference to PaymentSuccessPage if we had it.
+            // For now, let's stick to simple state switch.
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -616,8 +619,8 @@ class _PaymentProviderSelectionPageState
   Widget _buildPaymentCategoryBar(ThemeData theme, ColorScheme colorScheme) {
     // Determine detected country for Zimbabwe-only card restriction
     final detectedCountry = widget.country.toUpperCase();
-    final isZimbabwe = detectedCountry == 'ZW';
-    
+    // Card payment now available globally via SmatPay
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -634,13 +637,12 @@ class _PaymentProviderSelectionPageState
             _buildCategoryButton(
               theme: theme,
               icon: Icons.credit_card,
-              label: isZimbabwe ? 'Card (ZW)' : 'Card',
+              label: 'Card',
               category: 'card',
               isSelected: _selectedPaymentCategory == 'card',
-              onTap: isZimbabwe ? () => _loadProvidersForCategory('card') : null,
+              onTap: () => _loadProvidersForCategory('card'),
               colorScheme: colorScheme,
-              disabled: !isZimbabwe,
-              disabledTooltip: 'Card payment via SmatPay is only available for Zimbabwe',
+              disabled: false,
             ),
             _buildCategoryButton(
               theme: theme,
@@ -703,10 +705,18 @@ class _PaymentProviderSelectionPageState
           margin: const EdgeInsets.symmetric(horizontal: 4),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
-            color: isSelected ? colorScheme.primary : (disabled ? colorScheme.surfaceContainerHighest : colorScheme.surface),
+            color: isSelected
+                ? colorScheme.primary
+                : (disabled
+                    ? colorScheme.surfaceContainerHighest
+                    : colorScheme.surface),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? colorScheme.primary : (disabled ? colorScheme.outline.withOpacity(0.3) : colorScheme.outline),
+              color: isSelected
+                  ? colorScheme.primary
+                  : (disabled
+                      ? colorScheme.outline.withOpacity(0.3)
+                      : colorScheme.outline),
               width: isSelected ? 2 : 1,
             ),
             boxShadow: isSelected
@@ -724,7 +734,11 @@ class _PaymentProviderSelectionPageState
             children: [
               Icon(
                 icon,
-                color: disabled ? colorScheme.onSurface.withOpacity(0.3) : (isSelected ? colorScheme.onPrimary : colorScheme.onSurface),
+                color: disabled
+                    ? colorScheme.onSurface.withOpacity(0.3)
+                    : (isSelected
+                        ? colorScheme.onPrimary
+                        : colorScheme.onSurface),
                 size: 28,
               ),
               const SizedBox(height: 6),
@@ -732,10 +746,12 @@ class _PaymentProviderSelectionPageState
                 label,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
-                color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                fontSize: 11,
-              ),
+                  color: isSelected
+                      ? colorScheme.onPrimary
+                      : colorScheme.onSurface,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 11,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -747,7 +763,8 @@ class _PaymentProviderSelectionPageState
     return button;
   }
 
-  Widget _buildProvidersForSelectedCategory(ThemeData theme, ColorScheme colorScheme) {
+  Widget _buildProvidersForSelectedCategory(
+      ThemeData theme, ColorScheme colorScheme) {
     if (_selectedPaymentCategory == null) {
       return Center(
         child: Padding(
@@ -777,7 +794,7 @@ class _PaymentProviderSelectionPageState
     if (_selectedPaymentCategory == 'card') {
       return _buildCardForm(theme, colorScheme);
     }
-    
+
     if (_selectedPaymentCategory == 'eft') {
       return _buildEftForm(theme, colorScheme);
     }
@@ -934,7 +951,9 @@ class _PaymentProviderSelectionPageState
                 'programType': widget.programType,
                 'amount': widget.amount,
                 'currency': widget.currency,
-                'programTitle': widget.paymentMetadata?['program_title'] as String? ?? 'Selected Program',
+                'programTitle':
+                    widget.paymentMetadata?['program_title'] as String? ??
+                        'Selected Program',
               },
             );
           },
@@ -951,7 +970,8 @@ class _PaymentProviderSelectionPageState
     );
   }
 
-  Widget _buildOrganizedPaymentSections(ThemeData theme, ColorScheme colorScheme) {
+  Widget _buildOrganizedPaymentSections(
+      ThemeData theme, ColorScheme colorScheme) {
     if (_providers.isEmpty) {
       return Card(
         color: Colors.orange.shade50,
@@ -983,15 +1003,16 @@ class _PaymentProviderSelectionPageState
     }
 
     // ✅ Group providers by category
-    final cardProviders = _providers.where((p) =>
-      p['category'] == 'aggregator' ||
-      p['category'] == 'international' ||
-      p['name'].toString().toLowerCase().contains('pay') ||
-      p['name'].toString().toLowerCase().contains('flutterwave') ||
-      p['name'].toString().toLowerCase().contains('stripe') ||
-      p['name'].toString().toLowerCase().contains('yoco') ||
-      p['methods']?.contains('card') == true
-    ).toList();
+    final cardProviders = _providers
+        .where((p) =>
+            p['category'] == 'aggregator' ||
+            p['category'] == 'international' ||
+            p['name'].toString().toLowerCase().contains('pay') ||
+            p['name'].toString().toLowerCase().contains('flutterwave') ||
+            p['name'].toString().toLowerCase().contains('stripe') ||
+            p['name'].toString().toLowerCase().contains('yoco') ||
+            p['methods']?.contains('card') == true)
+        .toList();
 
     // Country-specific mobile money providers
     // Kenya → M-Pesa, Zimbabwe → PayNow/EcoCash, Others → All mobile money
@@ -1000,21 +1021,27 @@ class _PaymentProviderSelectionPageState
       final category = p['category'].toString().toLowerCase();
       final name = p['name'].toString().toLowerCase();
       final country = widget.country.toUpperCase();
-      
+
       // Kenya: Show only M-Pesa
       if (country == 'KE') {
         return code == 'mpesa' || name.contains('mpesa');
       }
       // Zimbabwe: Show PayNow and EcoCash
       if (country == 'ZW') {
-        return code == 'paynow' || code == 'ecocash' || 
-               code == 'onemoney' || code == 'telecash' ||
-               name.contains('paynow') || name.contains('ecocash');
+        return code == 'paynow' ||
+            code == 'ecocash' ||
+            code == 'onemoney' ||
+            code == 'telecash' ||
+            name.contains('paynow') ||
+            name.contains('ecocash');
       }
       // Other countries: Show all mobile money
       return category == 'mobile_money' ||
-             name.contains('mpesa') || name.contains('ecocash') ||
-             name.contains('mtn') || name.contains('airtel') || name.contains('orange');
+          name.contains('mpesa') ||
+          name.contains('ecocash') ||
+          name.contains('mtn') ||
+          name.contains('airtel') ||
+          name.contains('orange');
     }).toList();
 
     // Auto-select appropriate provider based on country
@@ -1031,25 +1058,25 @@ class _PaymentProviderSelectionPageState
         _selectedProviderCode = mobileMoneyProviders.first['code'] as String?;
       }
     }
-    
-    final eftProviders = _providers.where((p) => 
-      p['category'] == 'bank_api' || 
-      p['name'].toString().toLowerCase().contains('bank') ||
-      p['name'].toString().toLowerCase().contains('ozow') ||
-      p['name'].toString().toLowerCase().contains('eft') ||
-      p['methods']?.contains('bank_transfer') == true
-    ).toList();
-    
-    final qrProviders = _providers.where((p) => 
-      p['category'] == 'pos_qr' || 
-      p['name'].toString().toLowerCase().contains('snap') || 
-      p['name'].toString().toLowerCase().contains('zapper') ||
-      p['methods']?.contains('qr') == true
-    ).toList();
-    
-    final cashProviders = _providers.where((p) => 
-      p['code'] == 'cash'
-    ).toList();
+
+    final eftProviders = _providers
+        .where((p) =>
+            p['category'] == 'bank_api' ||
+            p['name'].toString().toLowerCase().contains('bank') ||
+            p['name'].toString().toLowerCase().contains('ozow') ||
+            p['name'].toString().toLowerCase().contains('eft') ||
+            p['methods']?.contains('bank_transfer') == true)
+        .toList();
+
+    final qrProviders = _providers
+        .where((p) =>
+            p['category'] == 'pos_qr' ||
+            p['name'].toString().toLowerCase().contains('snap') ||
+            p['name'].toString().toLowerCase().contains('zapper') ||
+            p['methods']?.contains('qr') == true)
+        .toList();
+
+    final cashProviders = _providers.where((p) => p['code'] == 'cash').toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1138,7 +1165,7 @@ class _PaymentProviderSelectionPageState
           ),
           const SizedBox(height: 24),
         ],
-        
+
         // ✅ EFT/Bank Transfer Section - Show EFT Widget
         _buildSectionHeader(
           theme,
@@ -1166,7 +1193,9 @@ class _PaymentProviderSelectionPageState
                 'programType': widget.programType,
                 'amount': widget.amount,
                 'currency': widget.currency,
-                'programTitle': widget.paymentMetadata?['program_title'] as String? ?? 'Selected Program',
+                'programTitle':
+                    widget.paymentMetadata?['program_title'] as String? ??
+                        'Selected Program',
               },
             );
           },
@@ -1202,7 +1231,7 @@ class _PaymentProviderSelectionPageState
           ),
           const SizedBox(height: 24),
         ],
-        
+
         // ✅ Cash Payment Section (if available)
         if (cashProviders.isNotEmpty) ...[
           _buildSectionHeader(
@@ -1212,7 +1241,8 @@ class _PaymentProviderSelectionPageState
             title: 'Cash / In-Person Payment',
             subtitle: 'Pay at office or authorized agent',
           ),
-          ...cashProviders.map((p) => _buildProviderCard(p, theme, colorScheme)),
+          ...cashProviders
+              .map((p) => _buildProviderCard(p, theme, colorScheme)),
         ],
       ],
     );
@@ -1271,7 +1301,8 @@ class _PaymentProviderSelectionPageState
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Card(
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Center(child: CircularProgressIndicator()),
@@ -1282,7 +1313,8 @@ class _PaymentProviderSelectionPageState
         if (snapshot.hasError || !snapshot.hasData) {
           return Card(
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Text(
@@ -1295,7 +1327,7 @@ class _PaymentProviderSelectionPageState
 
         final data = snapshot.data!;
         final banks = List<Map<String, dynamic>>.from(data['banks'] ?? []);
-        
+
         if (banks.isEmpty) {
           return const SizedBox.shrink();
         }
@@ -1313,15 +1345,18 @@ class _PaymentProviderSelectionPageState
               children: [
                 Row(
                   children: [
-                    Icon(Icons.account_balance, color: colorScheme.primary, size: 20),
+                    Icon(Icons.account_balance,
+                        color: colorScheme.primary, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       'Select Your Bank',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const Spacer(),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: colorScheme.primary.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(4),
@@ -1341,13 +1376,15 @@ class _PaymentProviderSelectionPageState
                   value: _selectedBankCode,
                   decoration: InputDecoration(
                     hintText: 'Choose your bank',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     prefixIcon: const Icon(Icons.account_balance),
                     filled: true,
                     fillColor: colorScheme.surfaceContainerHighest,
                   ),
                   items: banks.map((bank) {
-                    final isRecommended = bank['is_recommended'] as bool? ?? false;
+                    final isRecommended =
+                        bank['is_recommended'] as bool? ?? false;
                     return DropdownMenuItem(
                       value: bank['code'] as String,
                       child: Row(
@@ -1370,7 +1407,8 @@ class _PaymentProviderSelectionPageState
                   onChanged: (value) {
                     setState(() {
                       _selectedBankCode = value;
-                      final selectedBank = banks.firstWhere((b) => b['code'] == value);
+                      final selectedBank =
+                          banks.firstWhere((b) => b['code'] == value);
                       _selectedBank = AfricanBank(
                         code: selectedBank['code'] as String,
                         name: selectedBank['name'] as String,
@@ -1387,7 +1425,8 @@ class _PaymentProviderSelectionPageState
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colorScheme.primary.withOpacity(0.3)),
+                      border: Border.all(
+                          color: colorScheme.primary.withOpacity(0.3)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1400,13 +1439,23 @@ class _PaymentProviderSelectionPageState
                           ),
                         ),
                         const SizedBox(height: 12),
-                        _buildBankDetailRow('Bank', _selectedBank!.name, theme, colorScheme),
-                        if (_selectedBank!.swiftCode != null && _selectedBank!.swiftCode!.isNotEmpty)
-                          _buildBankDetailRow('SWIFT Code', _selectedBank!.swiftCode!, theme, colorScheme),
-                        _buildBankDetailRow('Account Name', 'Hosi Academy', theme, colorScheme),
-                        _buildBankDetailRow('Account Number', '1234567890', theme, colorScheme),
-                        _buildBankDetailRow('Reference', widget.reference, theme, colorScheme),
-                        _buildBankDetailRow('Amount', '${widget.currency} ${widget.amount.toStringAsFixed(2)}', theme, colorScheme),
+                        _buildBankDetailRow(
+                            'Bank', _selectedBank!.name, theme, colorScheme),
+                        if (_selectedBank!.swiftCode != null &&
+                            _selectedBank!.swiftCode!.isNotEmpty)
+                          _buildBankDetailRow('SWIFT Code',
+                              _selectedBank!.swiftCode!, theme, colorScheme),
+                        _buildBankDetailRow(
+                            'Account Name', 'Hosi Academy', theme, colorScheme),
+                        _buildBankDetailRow(
+                            'Account Number', '1234567890', theme, colorScheme),
+                        _buildBankDetailRow(
+                            'Reference', widget.reference, theme, colorScheme),
+                        _buildBankDetailRow(
+                            'Amount',
+                            '${widget.currency} ${widget.amount.toStringAsFixed(2)}',
+                            theme,
+                            colorScheme),
                       ],
                     ),
                   ),
@@ -1419,7 +1468,8 @@ class _PaymentProviderSelectionPageState
                       },
                       icon: const Icon(Icons.upload_file),
                       label: const Text('Upload Proof of Payment'),
-                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                      style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14)),
                     ),
                   ),
                 ],
@@ -1444,7 +1494,8 @@ class _PaymentProviderSelectionPageState
     }
   }
 
-  Widget _buildBankDetailRow(String label, String value, ThemeData theme, ColorScheme? colorScheme) {
+  Widget _buildBankDetailRow(
+      String label, String value, ThemeData theme, ColorScheme? colorScheme) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -1493,9 +1544,19 @@ class _PaymentProviderSelectionPageState
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Image.network('https://img.icons8.com/color/48/visa.png', width: 28, height: 28, errorBuilder: (_, __, ___) => const Icon(Icons.credit_card, size: 24)),
+                          Image.network(
+                              'https://img.icons8.com/color/48/visa.png',
+                              width: 28,
+                              height: 28,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.credit_card, size: 24)),
                           const SizedBox(width: 2),
-                          Image.network('https://img.icons8.com/color/48/mastercard.png', width: 28, height: 28, errorBuilder: (_, __, ___) => const Icon(Icons.credit_card, size: 24)),
+                          Image.network(
+                              'https://img.icons8.com/color/48/mastercard.png',
+                              width: 28,
+                              height: 28,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.credit_card, size: 24)),
                         ],
                       ),
                     ],
@@ -1524,7 +1585,8 @@ class _PaymentProviderSelectionPageState
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Icon(Icons.security, size: 14, color: colorScheme.primary),
+                        Icon(Icons.security,
+                            size: 14, color: colorScheme.primary),
                         const SizedBox(width: 4),
                         Text(
                           'Processed by ${_getAutoSelectedProviderName()}',
@@ -1549,7 +1611,8 @@ class _PaymentProviderSelectionPageState
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
                       )
                     : const Icon(Icons.arrow_forward, color: Colors.white),
               ),
@@ -1663,7 +1726,8 @@ class _PaymentProviderSelectionPageState
       'pesapal': {'name': 'Pesapal', 'color': Colors.green},
     };
 
-    final info = providerInfo[providerCode] ?? {'name': 'Payment Gateway', 'color': colorScheme.primary};
+    final info = providerInfo[providerCode] ??
+        {'name': 'Payment Gateway', 'color': colorScheme.primary};
 
     showDialog(
       context: context,
@@ -1709,11 +1773,24 @@ class _PaymentProviderSelectionPageState
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Image.network('https://img.icons8.com/color/48/visa.png', width: 40, height: 40, errorBuilder: (_, __, ___) => Icon(Icons.credit_card, size: 40, color: Colors.grey[400])),
+                  Image.network('https://img.icons8.com/color/48/visa.png',
+                      width: 40,
+                      height: 40,
+                      errorBuilder: (_, __, ___) => Icon(Icons.credit_card,
+                          size: 40, color: Colors.grey[400])),
                   const SizedBox(width: 8),
-                  Image.network('https://img.icons8.com/color/48/mastercard.png', width: 40, height: 40, errorBuilder: (_, __, ___) => Icon(Icons.credit_card, size: 40, color: Colors.grey[400])),
+                  Image.network(
+                      'https://img.icons8.com/color/48/mastercard.png',
+                      width: 40,
+                      height: 40,
+                      errorBuilder: (_, __, ___) => Icon(Icons.credit_card,
+                          size: 40, color: Colors.grey[400])),
                   const SizedBox(width: 8),
-                  Image.network('https://img.icons8.com/color/48/amex.png', width: 40, height: 40, errorBuilder: (_, __, ___) => Icon(Icons.credit_card, size: 40, color: Colors.grey[400])),
+                  Image.network('https://img.icons8.com/color/48/amex.png',
+                      width: 40,
+                      height: 40,
+                      errorBuilder: (_, __, ___) => Icon(Icons.credit_card,
+                          size: 40, color: Colors.grey[400])),
                 ],
               ),
               const SizedBox(height: 24),
@@ -1812,7 +1889,7 @@ class _PaymentProviderSelectionPageState
                       ],
                     ),
                   ),
-                  Icon(Icons.arrow_forward_ios, 
+                  Icon(Icons.arrow_forward_ios,
                       size: 18, color: colorScheme.primary),
                 ],
               ),
@@ -1829,7 +1906,7 @@ class _PaymentProviderSelectionPageState
                   runSpacing: 8,
                   children: methods.map((method) {
                     return Chip(
-                      label: Text(_formatMethodName(method), 
+                      label: Text(_formatMethodName(method),
                           style: const TextStyle(fontSize: 11)),
                       avatar: Icon(_getMethodIcon(method), size: 16),
                       padding: EdgeInsets.zero,
@@ -1850,7 +1927,7 @@ class _PaymentProviderSelectionPageState
   String _getCountrySpecificProvider() {
     final country = widget.country.toUpperCase();
     if (country == 'KE') {
-      return 'mpesa';  // M-Pesa for Kenya
+      return 'mpesa'; // M-Pesa for Kenya
     } else if (country == 'ZW') {
       return 'paynow'; // PayNow for Zimbabwe
     }
@@ -1879,7 +1956,8 @@ class _PaymentProviderSelectionPageState
     return 'M-Pesa, EcoCash, MTN MoMo, Airtel, Orange';
   }
 
-  Future<void> _selectProviderAndPay(String providerCode, List<String> methods) async {
+  Future<void> _selectProviderAndPay(
+      String providerCode, List<String> methods) async {
     setState(() {
       _selectedProviderCode = providerCode;
       // Auto-select first method if available, otherwise null is fine

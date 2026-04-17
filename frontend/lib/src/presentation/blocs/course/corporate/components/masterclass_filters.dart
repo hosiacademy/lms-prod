@@ -383,48 +383,5 @@ class MasterclassFilters extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       alignment: AlignmentDirectional.centerStart,  // Ensure alignment
     );
-        }).toList(),
-      ],
-      onChanged: enabled ? onChanged : null,
-      decoration: InputDecoration(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(
-            color: colorScheme.outline.withValues(alpha: 0.2),
-            width: 1,
-          ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(
-            color: colorScheme.outline.withValues(alpha: 0.2),
-            width: 1,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(color: colorScheme.primary, width: 1),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 10,
-        ),
-        filled: true,
-        fillColor: enabled
-            ? colorScheme.surface
-            : colorScheme.surface.withValues(alpha: 0.5),
-        isDense: true,
-        constraints: const BoxConstraints(minHeight: 44),
-      ),
-      isExpanded: true,
-      style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurface),
-      icon: Icon(
-        Icons.arrow_drop_down,
-        size: 20,
-        color: colorScheme.onSurface.withValues(alpha: 0.8),
-      ),
-      dropdownColor: colorScheme.surface,
-      borderRadius: BorderRadius.circular(4),
-    );
   }
 }

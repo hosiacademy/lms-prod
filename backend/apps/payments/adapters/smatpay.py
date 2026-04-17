@@ -46,7 +46,8 @@ class SmatPayAdapter(BasePaymentAdapter):
         return {"Content-Type": "application/json"}
 
     def get_supported_countries(self):
-        return ['ZW']
+        # Global card payment support - Visa/Mastercard worldwide
+        return None  # None indicates global support
 
     def get_supported_currencies(self):
         return ['USD', 'ZAR']
